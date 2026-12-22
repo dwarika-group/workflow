@@ -32,28 +32,28 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
             await prisma.performanceDiscredit.update({ where: { id: credit.id }, data: { created_at: days[index] } });
         }
 
-        const oldest = await listDiscredits(deductee.id, 1, 'OLDEST');
+        const oldest = await listDiscredits(deductee.id, 1, 'OLD');
         expect(oldest.discredits[0]).toMatchObject({
             note: labels[0],
             deductor_id: issuer.id,
             deductee_id: deductee.id,
         });
         expect(oldest.discredits[0]).not.toHaveProperty('employee');
-        expect((await listDiscredits(deductee.id, 1, 'NEWEST')).discredits[0]?.note).toBe(labels[2]);
+        expect((await listDiscredits(deductee.id, 1, 'NEW')).discredits[0]?.note).toBe(labels[2]);
         expect(oldest.discredits).toHaveLength(Math.min(3, PAGINATION_MAX));
         if (PAGINATION_MAX === 2)
-            expect((await listDiscredits(deductee.id, 2, 'OLDEST')).discredits[0]?.note).toBe(labels[2]);
+            expect((await listDiscredits(deductee.id, 2, 'OLD')).discredits[0]?.note).toBe(labels[2]);
         expect(
-            (await searchDiscredits(deductee.id, '"john doe" monday March 2031 "night shift"', 1, 'NEWEST')).discredits,
+            (await searchDiscredits(deductee.id, '"john doe" monday March 2031 "night shift"', 1, 'NEW')).discredits,
         ).toHaveLength(Math.min(3, PAGINATION_MAX));
-        expect((await searchDiscredits(deductee.id, 'unknown "night shift', 1, 'NEWEST')).discredits).toHaveLength(
+        expect((await searchDiscredits(deductee.id, 'unknown "night shift', 1, 'NEW')).discredits).toHaveLength(
             Math.min(2, PAGINATION_MAX),
         );
-        expect((await searchDiscredits(deductee.id, '""', 1, 'NEWEST')).discredits).toHaveLength(0);
+        expect((await searchDiscredits(deductee.id, '""', 1, 'NEW')).discredits).toHaveLength(0);
         await modifyDiscredit(credits[0]!.id, { note: 'Day delivery changed', points: -5 });
-        expect((await searchDiscredits(deductee.id, '"night shift complete"', 1, 'NEWEST')).discredits).toHaveLength(0);
+        expect((await searchDiscredits(deductee.id, '"night shift complete"', 1, 'NEW')).discredits).toHaveLength(0);
 
-        const disputes = await listDisputes(deductee.id, start, end, 1, 'OLDEST');
+        const disputes = await listDisputes(deductee.id, start, end, 1, 'OLD');
         expect(disputes.disputes[0]).toMatchObject({
             name: labels[0],
             doer_id: issuer.id,
@@ -61,13 +61,13 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
         });
         expect(disputes.disputes).toHaveLength(Math.min(3, PAGINATION_MAX));
         if (PAGINATION_MAX === 2)
-            expect((await listDisputes(deductee.id, start, end, 2, 'OLDEST')).disputes[0]?.name).toBe(labels[2]);
+            expect((await listDisputes(deductee.id, start, end, 2, 'OLD')).disputes[0]?.name).toBe(labels[2]);
         expect(
             (
-                await searchDisputes(deductee.id, start, end, '"john doe" March 2031 "night shift"', 1, 'NEWEST')
+                await searchDisputes(deductee.id, start, end, '"john doe" March 2031 "night shift"', 1, 'NEW')
             ).disputes.map(({ name }) => name),
         ).toEqual([...labels].reverse().slice(0, PAGINATION_MAX));
-        expect((await searchDisputes(deductee.id, start, end, '""', 1, 'OLDEST')).disputes).toEqual([]);
+        expect((await searchDisputes(deductee.id, start, end, '""', 1, 'OLD')).disputes).toEqual([]);
     } finally {
         await prisma.performanceDiscredit.deleteMany({ where: { deductee_id: deductee.id } });
         await prisma.checklistTask.deleteMany({ where: { assigner_id: deductee.id } });

@@ -89,7 +89,7 @@ const everyListing = (ids: string[]) => ({
 describe('timeline row order', () => {
     it('drops cached pages after row removal', async () => {
         const s = await seedReceivings();
-        const initial = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
+        const initial = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEW');
         const initialSearch = await queryTimelineRows(s.projectId, ' #1 ', s.receivingId);
         const [listKey] = await scanKeys(`v1:chainlists:timeline:list:${s.projectId}:*`);
         const [searchKey] = await scanKeys(`v1:chainlists:timeline:search:${s.projectId}:*`);
@@ -111,15 +111,15 @@ describe('timeline row order', () => {
         });
 
         await expect(
-            queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEWEST', false, outsider.id),
+            queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEW', false, outsider.id),
         ).rejects.toMatchObject({ code: 403 });
 
         await removeRow(s.latest);
         expect(await redis.exists(listKey!, searchKey!)).toBe(0);
 
-        const refreshed = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEWEST');
+        const refreshed = await fetchTimelineRows(s.projectId, s.receivingId, 1, true, null, 'NEW');
         expect(refreshed.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.orderTwo, s.middle, s.earliest]);
-        const refreshedSearch = await queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEWEST');
+        const refreshedSearch = await queryTimelineRows(s.projectId, '#1', s.receivingId, 1, 'NEW');
         expect(refreshedSearch.blueprints[0]!.rows.map((row) => row.id)).toEqual([s.middle, s.earliest]);
     });
 
@@ -141,7 +141,7 @@ describe('timeline row order', () => {
     it('lists the latest entry first among entries that share a number, for Newest', async () => {
         const s = await seedReceivings();
 
-        expect(await listings(s.projectId, s.receivingId, 'NEWEST')).toEqual(
+        expect(await listings(s.projectId, s.receivingId, 'NEW')).toEqual(
             everyListing([s.orderTwo, s.latest, s.middle, s.earliest]),
         );
     });
@@ -149,7 +149,7 @@ describe('timeline row order', () => {
     it('lists the earliest entry first among entries that share a number, for Oldest', async () => {
         const s = await seedReceivings();
 
-        expect(await listings(s.projectId, s.receivingId, 'OLDEST')).toEqual(
+        expect(await listings(s.projectId, s.receivingId, 'OLD')).toEqual(
             everyListing([s.earliest, s.middle, s.latest, s.orderTwo]),
         );
     });

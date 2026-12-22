@@ -1,38 +1,55 @@
-import { redisRecord } from 'config/redisRecord.config';
-import { getCacheRevision, singleFlight, jitter } from 'config/cache.config';
-import { DEVICES_REVISION_KEY, DEVICES_LIST_KEY, DEVICE_BASIC_KEY } from './devices.constants';
-import { findDeviceBasic, findDeviceMetadata, type DeviceMetadata } from './devices.model';
-import { REDIS_TTL } from 'config/env.config';
+import { dropCached, dropCachedPattern } from 'util/cacheBuild.util';
+import { cacheAsideItems, cacheAsideList } from 'util/list.util';
+import { dropCachedItems, readCachedItems, storeCachedItems } from 'util/cacheItems.util';
+import {
+    DEVICE_ITEM_KEY,
+    DEVICE_ORDERS,
+    DEVICES_LIST_KEY,
+    DEVICES_SEARCH_KEY,
+    DEVICES_SEARCH_PATTERN,
+} from './devices.constants';
+import { findDevicesByIds, findDevicesForList, findOrderedDeviceIds, type DeviceRow } from './devices.model';
+import { shapeDevice } from './devices.view';
+import type { DeviceListResult, DeviceOrder, ShapedDevice } from './devices.types';
 
-export const loadDeviceMetadata = async (revision: string): Promise<DeviceMetadata[]> => {
-    const key = DEVICES_LIST_KEY(revision);
-    const cached = await redisRecord.get(key);
-    if (cached) {
-        const devices = JSON.parse(cached) as (Omit<DeviceMetadata, 'created_at'> & { created_at: string })[];
-        return devices.map((device) => ({ ...device, created_at: new Date(device.created_at) }));
-    }
-
-    return singleFlight(key, async () => {
-        const devices = await findDeviceMetadata();
-        await redisRecord.set(key, devices, jitter(REDIS_TTL));
-        return devices;
+export const loadDevices = (order: DeviceOrder): Promise<ShapedDevice[]> =>
+    cacheAsideItems({
+        idsKey: DEVICES_LIST_KEY(order),
+        itemKey: DEVICE_ITEM_KEY,
+        rebuild: () => findDevicesForList(order),
+        fetchMissing: findDevicesByIds,
+        shape: shapeDevice,
     });
+
+export const loadDeviceSearch = async (
+    terms: readonly string[],
+    page: number,
+    order: DeviceOrder,
+): Promise<DeviceListResult> => {
+    const { items, pagination } = await cacheAsideList({
+        idsKey: DEVICES_SEARCH_KEY(order, terms),
+        itemKey: DEVICE_ITEM_KEY,
+        page,
+        rebuild: async () => ({ ids: await findOrderedDeviceIds(order, terms), rows: [] }),
+        fetchMissing: findDevicesByIds,
+        shape: shapeDevice,
+    });
+    return { devices: items, pagination };
 };
 
-export const fetchCachedDeviceBasic = async (id: string) => {
-    const revision = await getCacheRevision(DEVICES_REVISION_KEY);
-    const devices = await loadDeviceMetadata(revision);
-    const device = devices.find((item) => item.id === id);
-    if (device) return device;
+export const fetchCachedDevice = async (id: string): Promise<ShapedDevice | null> =>
+    (await readCachedItems(DEVICE_ITEM_KEY, [id], findDevicesByIds, shapeDevice)).get(id) ?? null;
 
-    // The list is capped, so a valid device can be absent from it.
-    const key = DEVICE_BASIC_KEY(id, revision);
-    const cached = await redisRecord.get(key);
-    if (cached) return JSON.parse(cached) as Awaited<ReturnType<typeof findDeviceBasic>>;
+export const storeDevice = async (row: DeviceRow): Promise<ShapedDevice> => {
+    const [[shaped]] = await Promise.all([storeCachedItems(DEVICE_ITEM_KEY, [row], shapeDevice), dropDeviceList()]);
+    return shaped!;
+};
 
-    return singleFlight(key, async () => {
-        const basic = await findDeviceBasic(id);
-        if (basic) await redisRecord.set(key, basic, jitter(REDIS_TTL));
-        return basic;
-    });
+export const invalidateDeviceSearches = (): Promise<void> => dropCachedPattern(DEVICES_SEARCH_PATTERN);
+
+export const dropDeviceList = (): Promise<void> =>
+    dropCached(DEVICE_ORDERS.map(DEVICES_LIST_KEY)).then(invalidateDeviceSearches);
+
+export const dropDevice = async (id: string): Promise<void> => {
+    await Promise.all([dropDeviceList(), dropCachedItems(DEVICE_ITEM_KEY, [id])]);
 };

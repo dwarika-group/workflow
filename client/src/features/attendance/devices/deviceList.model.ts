@@ -1,35 +1,33 @@
+import { chainlistDateSearchFields } from '@shared/chainlist-search';
+import { TIMEZONE } from 'config/env';
+import { matchesSearchFields } from 'utils/searchKeywords';
+import { sortDevicesByName, type DeviceNameOrder } from '@shared/device-order';
 import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
-import type { DevicePendingChange } from 'features/attendance/devices/dialog/Device';
+import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device/DeviceDialog.model';
 
-export const sortDevicesByName = (devices: AttendanceDevice[]): AttendanceDevice[] =>
-    [...devices].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+export { sortDevicesByName };
 
-export const withCreatedDevice = (list: AttendanceDevice[], created: AttendanceDevice): AttendanceDevice[] => {
-    if (list.some((d) => d.id === created.id)) return list;
-    const twin = list.findIndex(
-        (d) => isTempDeviceId(d.id) && d.name === created.name && d.timezone === created.timezone,
-    );
-    return twin === -1 ? [...list, created] : list.map((d, i) => (i === twin ? created : d));
-};
+export type DeviceOrder = DeviceNameOrder;
 
-export const withSavedDevice = (
-    list: AttendanceDevice[],
-    saved: AttendanceDevice,
-    replacingId?: string,
+export const matchesDevice = (device: AttendanceDevice, terms: readonly string[]): boolean =>
+    matchesSearchFields(terms, [
+        device.name,
+        device.timezone,
+        device.timezone.replaceAll('_', ' ').replaceAll('/', ' '),
+        findCountryForTimezone(device.timezone)?.name,
+        chainlistDateSearchFields(device.created_at, TIMEZONE),
+    ]);
+
+export const mergeDeviceSearchResults = (
+    results: readonly AttendanceDevice[],
+    local: readonly AttendanceDevice[],
+    terms: readonly string[],
+    order: DeviceOrder,
 ): AttendanceDevice[] => {
-    const withoutTemp = replacingId ? list.filter((d) => d.id !== replacingId) : list;
-    if (withoutTemp.some((d) => d.id === saved.id)) return withoutTemp.map((d) => (d.id === saved.id ? saved : d));
-    const tempIndex = replacingId ? list.findIndex((d) => d.id === replacingId) : -1;
-    return tempIndex === -1
-        ? [...withoutTemp, saved]
-        : [...withoutTemp.slice(0, tempIndex), saved, ...withoutTemp.slice(tempIndex)];
-};
-
-export const withPendingDevice = (list: AttendanceDevice[], change: DevicePendingChange): AttendanceDevice[] => {
-    if (change.kind === 'drop')
-        return list.some((d) => d.id === change.id) ? list.filter((d) => d.id !== change.id) : list;
-    const { device } = change;
-    if (list.some((d) => d.id === device.id)) return list.map((d) => (d.id === device.id ? device : d));
-    return change.kind === 'show' ? [...list, device] : list;
+    const shown = new Set(results.map(({ id }) => id));
+    const temps = local.filter(
+        (device) => isTempDeviceId(device.id) && !shown.has(device.id) && matchesDevice(device, terms),
+    );
+    return sortDevicesByName([...results, ...temps], order);
 };

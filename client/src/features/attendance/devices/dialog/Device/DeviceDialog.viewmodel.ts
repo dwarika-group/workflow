@@ -1,19 +1,27 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import QRCode from 'qrcode';
+import deviceAppUrl from 'features/attendance/devices/assets/device.apk?url&no-inline';
 import { useDialogSourceSync } from 'components';
-import { useToastContext } from 'providers/ToastProvider';
+import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
+import { failureMessage } from 'services/apiClient';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { flattenFieldErrors } from 'utils/fieldErrors';
-import { AttendanceService } from 'features/attendance/shared/service/AttendanceService';
 import {
     COUNTRIES,
-    pickDefaultCountry,
-    findCountryForTimezone,
+    pickDefaultTimezone,
+    findCountryByName,
     deviceFormFromDevice,
+    deviceQrPayload,
     rebaseDeviceForm,
+    timezoneLabel,
 } from './DeviceDialog.model';
 import type { DeviceDialogProps, DeviceInitialForm } from './DeviceDialog.types';
-import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
-import { failureMessage } from 'services/apiClient';
+
+const EMPTY_FORM: DeviceInitialForm = { deviceName: '', country: '', timezone: '' };
+
+const QR_RETRY_MS = 10_000;
+
+type DeviceQrCode = { deviceId: string; src: string; error: null } | { deviceId: string; src: null; error: string };
 
 export function useDeviceDialogViewModel({
     isOpen,
@@ -21,44 +29,46 @@ export function useDeviceDialogViewModel({
     initialData,
     initialCreateData,
     serverFieldErrors,
-    onSave,
-    onCancel,
-    onRestore,
-    onRestoreEdit,
-    onSaveFailure,
-    onPending,
+    onConfirm,
 }: DeviceDialogProps) {
-    const { enqueue } = useToastContext();
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    const [qrCode, setQrCode] = useState<DeviceQrCode | null>(null);
 
     const frozenMode = useFrozenWhileOpen(mode, isOpen);
     const isView = frozenMode === 'view';
 
     const [deviceName, setDeviceName] = useState('');
-    const [countryCode, setCountryCode] = useState('');
+    const [country, setCountry] = useState('');
+    const [timezone, setTimezone] = useState('');
 
-    const countries = COUNTRIES;
+    const countryOptions = useMemo(() => COUNTRIES.map((c) => ({ label: c.name, value: c.name })), []);
+    const timezoneOptions = useMemo(
+        () => (findCountryByName(country)?.timezones ?? []).map((t) => ({ label: timezoneLabel(t), value: t.name })),
+        [country],
+    );
 
-    const initialFormRef = useRef<DeviceInitialForm>({ deviceName: '', country_code: '' });
+    const initialFormRef = useRef<DeviceInitialForm>(EMPTY_FORM);
 
     const deviceForm = useMemo(() => (initialData ? deviceFormFromDevice(initialData) : null), [initialData]);
+
+    const applyForm = (form: DeviceInitialForm) => {
+        setDeviceName(form.deviceName);
+        setCountry(form.country);
+        setTimezone(form.timezone);
+    };
 
     useDialogSourceSync({
         isOpen,
         source: deviceForm,
         isDirty: () =>
-            !isView &&
-            JSON.stringify({ deviceName, country_code: countryCode }) !== JSON.stringify(initialFormRef.current),
+            !isView && JSON.stringify({ deviceName, country, timezone }) !== JSON.stringify(initialFormRef.current),
         onChange: (incoming, previous) => {
             if (!incoming || !previous) return;
             if (isView) {
-                setDeviceName(incoming.deviceName);
-                setCountryCode(incoming.country_code);
+                applyForm(incoming);
                 return;
             }
-            const next = rebaseDeviceForm({ deviceName, country_code: countryCode }, previous, incoming);
-            setDeviceName(next.deviceName);
-            setCountryCode(next.country_code);
+            applyForm(rebaseDeviceForm({ deviceName, country, timezone }, previous, incoming));
             initialFormRef.current = incoming;
         },
     });
@@ -67,24 +77,86 @@ export function useDeviceDialogViewModel({
         if (!isOpen) return;
         setFieldErrors(flattenFieldErrors(serverFieldErrors));
         const restored = frozenMode !== 'view' ? initialCreateData : null;
-        if (restored) {
-            setDeviceName(restored.deviceName);
-            setCountryCode(restored.country_code);
-        } else if (initialData) {
-            setDeviceName(initialData.name);
-            setCountryCode(findCountryForTimezone(initialData.timezone)?.code ?? '');
-        } else {
-            setDeviceName('');
-            setCountryCode('');
-        }
-        initialFormRef.current = initialData ? deviceFormFromDevice(initialData) : { deviceName: '', country_code: '' };
+        if (restored) applyForm(restored);
+        else if (initialData) applyForm(deviceFormFromDevice(initialData));
+        else applyForm(EMPTY_FORM);
+        initialFormRef.current = initialData ? deviceFormFromDevice(initialData) : EMPTY_FORM;
+        setQrCode(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
+    const qrDeviceId = isView && initialData && !isTempDeviceId(initialData.id) ? initialData.id : null;
+    const pairingDeviceId = isOpen ? qrDeviceId : null;
+
     useEffect(() => {
-        if (!isOpen || frozenMode !== 'create' || countryCode || countries.length === 0) return;
-        setCountryCode(pickDefaultCountry(countries)?.code ?? '');
-    }, [isOpen, frozenMode, countryCode, countries]);
+        if (!pairingDeviceId) return;
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const schedule = (delay: number) => {
+            timer = setTimeout(() => void refresh(), Math.max(delay, 0));
+        };
+        const refresh = async () => {
+            try {
+                const { code, expires_at } = await AttendanceService.pairDevice(pairingDeviceId);
+                if (!active) return;
+                const svg = await QRCode.toString(deviceQrPayload(pairingDeviceId, code), {
+                    type: 'svg',
+                    margin: 1,
+                    errorCorrectionLevel: 'M',
+                });
+                if (!active) return;
+                setQrCode({
+                    deviceId: pairingDeviceId,
+                    src: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+                    error: null,
+                });
+                schedule(expires_at * 1000 - Date.now());
+            } catch (error) {
+                if (!active) return;
+                setQrCode({
+                    deviceId: pairingDeviceId,
+                    src: null,
+                    error: failureMessage(error, 'Failed to create pairing code'),
+                });
+                schedule(QR_RETRY_MS);
+            }
+        };
+        void refresh();
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [pairingDeviceId]);
+
+    const shownQrCode = qrCode && qrCode.deviceId === qrDeviceId ? qrCode : null;
+    const qrCodeSrc = shownQrCode?.src ?? null;
+    const qrCodeError = shownQrCode?.error ?? null;
+    const showQrCode = qrDeviceId !== null;
+
+    const [limitReached, setLimitReached] = useState(false);
+    const limitCheckRef = useRef(0);
+
+    useEffect(() => {
+        if (!isOpen || frozenMode !== 'create') {
+            setLimitReached(false);
+            return;
+        }
+        const requestId = ++limitCheckRef.current;
+        AttendanceService.checkDeviceLimit()
+            .then((limitReached) => {
+                if (limitCheckRef.current === requestId) setLimitReached(limitReached);
+            })
+            .catch(() => {
+                if (limitCheckRef.current === requestId) setLimitReached(false);
+            });
+    }, [isOpen, frozenMode]);
+
+    const handleDownloadApp = () => {
+        const link = document.createElement('a');
+        link.href = deviceAppUrl;
+        link.download = `${Date.now()}.apk`;
+        link.click();
+    };
 
     const clearFieldError = (field: string) =>
         setFieldErrors((prev) => {
@@ -94,62 +166,21 @@ export function useDeviceDialogViewModel({
             return next;
         });
 
-    const handleSave = async () => {
-        const payload = { deviceName: deviceName.trim(), country_code: countryCode };
-        const timezone = countries.find((c) => c.code === payload.country_code)?.timezones[0]?.name ?? '';
+    const handleCountryChange = (next: string) => {
+        setCountry(next);
+        setTimezone(pickDefaultTimezone(findCountryByName(next)));
+        clearFieldError('timezone');
+    };
 
-        if (mode === 'create') {
-            const tempDevice: AttendanceDevice = {
-                id: `temp_device_${Date.now()}`,
-                name: payload.deviceName,
-                timezone,
-                created_at: new Date().toISOString(),
-            };
-            onCancel();
-            onPending?.({ kind: 'show', device: tempDevice });
-            enqueue({
-                message: 'Device will be created',
-                undo: true,
-                onCommit: async () => {
-                    try {
-                        const created = await AttendanceService.createDevice({ name: payload.deviceName, timezone });
-                        onSave?.(created, tempDevice.id);
-                    } catch (e) {
-                        onPending?.({ kind: 'drop', id: tempDevice.id });
-                        onSaveFailure?.(e);
-                        enqueue({ message: failureMessage(e, 'Failed to create device'), immediate: true });
-                        throw e;
-                    }
-                },
-                onUndo: () => onPending?.({ kind: 'drop', id: tempDevice.id }),
-                restore: () => onRestore?.(payload),
-            });
-            return;
-        }
+    const handleTimezoneChange = (next: string) => {
+        setTimezone(next);
+        clearFieldError('timezone');
+    };
 
-        const targetDevice = initialData!;
-        onCancel();
-        onPending?.({ kind: 'show', device: { ...targetDevice, name: payload.deviceName, timezone } });
-        enqueue({
-            message: 'Device will be updated',
-            undo: true,
-            onCommit: async () => {
-                try {
-                    const device = await AttendanceService.updateDevice(targetDevice.id, {
-                        name: payload.deviceName,
-                        timezone,
-                    });
-                    onSave?.(device);
-                } catch (e) {
-                    onPending?.({ kind: 'restore', device: targetDevice });
-                    onSaveFailure?.(e);
-                    enqueue({ message: failureMessage(e, 'Failed to update device'), immediate: true });
-                    throw e;
-                }
-            },
-            onUndo: () => onPending?.({ kind: 'restore', device: targetDevice }),
-            restore: () => onRestoreEdit?.(targetDevice, payload),
-        });
+    const handleSave = () => {
+        if (limitReached) return;
+        const form = { deviceName: deviceName.trim(), country, timezone };
+        onConfirm?.({ form, data: { name: form.deviceName, timezone: form.timezone } });
     };
 
     return {
@@ -157,12 +188,20 @@ export function useDeviceDialogViewModel({
         isView,
         deviceName,
         setDeviceName,
-        countryCode,
-        setCountryCode,
-        countries,
+        country,
+        timezone,
+        countryOptions,
+        timezoneOptions,
+        handleCountryChange,
+        handleTimezoneChange,
         initialFormRef,
         fieldErrors,
         clearFieldError,
         handleSave,
+        showQrCode,
+        qrCodeSrc,
+        qrCodeError,
+        limitReached,
+        handleDownloadApp,
     };
 }

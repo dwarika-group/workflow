@@ -26,7 +26,7 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
 });
 
-type DisputeOrder = 'NEWEST' | 'OLDEST';
+type DisputeOrder = 'NEW' | 'OLD';
 
 const dayRange = (from: Date, to: Date) => {
     const start = toZonedUTCDay(from, TIMEZONE);
@@ -67,7 +67,7 @@ const loadDisputes = async (
             ? chainlistTasks
             : chainlistTasks.filter((task) => !task.completed_at || isChainlistTaskLate(task)),
     });
-    const direction = order === 'OLDEST' ? 1 : -1;
+    const direction = order === 'OLD' ? 1 : -1;
     return rows.sort(
         (a, b) => direction * (a.planned_at.getTime() - b.planned_at.getTime() || a.id.localeCompare(b.id)),
     );

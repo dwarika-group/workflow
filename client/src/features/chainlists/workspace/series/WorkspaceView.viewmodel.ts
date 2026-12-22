@@ -12,7 +12,7 @@ import {
 } from 'features/chainlists/shared/utility/repeatPreview';
 import { projectExcludesEmployee } from 'features/chainlists/layout/Main/ChainlistsLayout.model';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import { mergeById, jsonEqual, replaceByIdStable, restoreById } from 'utils/pagination';
 import type { PaginationMeta } from 'utils/pagination';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -75,7 +75,7 @@ interface WorkspaceViewModelInput {
     projects: ChainlistProjectData[];
     pendingIds: Set<string>;
     hasFreshBlueprints: boolean;
-    filters: SearchFilters;
+    filters: TimeFilters;
 }
 
 export function useWorkspaceViewModel({
@@ -185,7 +185,7 @@ export function useWorkspaceViewModel({
     }, [page, employeeId, filters.order, reconnectTick, workspaceRevision, enqueue, updateList]);
 
     const loadSearch = useCallback(
-        (query: string, order: SearchFilters['order']) => {
+        (query: string, order: TimeFilters['order']) => {
             const request = Symbol();
             searchRequest.current = request;
             const arrivals = new Map<string, WorkspaceTask>();
@@ -214,7 +214,7 @@ export function useWorkspaceViewModel({
         if (page === 'CHAINLISTS' && searchQueryRef.current) loadSearch(searchQueryRef.current, filters.order);
     }, [filters.order, reconnectTick, workspaceRevision, page, loadSearch]);
 
-    const searchTasks = (q: string, order: SearchFilters['order']) => {
+    const searchTasks = (q: string, order: TimeFilters['order']) => {
         const trimmed = q.trim();
         searchQueryRef.current = trimmed;
         searchRequest.current = null;

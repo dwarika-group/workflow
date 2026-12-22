@@ -1,6 +1,8 @@
 import { encodeSearchCacheTerm } from 'util/search.util';
 
-export type PipelineOrder = 'NEWEST' | 'OLDEST';
+export type PipelineTimeOrder = 'NEW' | 'OLD';
+export type PipelineNameOrder = 'ASC' | 'DSC';
+export type PipelineOrder = PipelineTimeOrder | PipelineNameOrder;
 export type PipelineSubmodule = 'blueprints' | 'projects' | 'repeating';
 
 const accessScope = (isWrite: boolean, employeeId: string | null) => (isWrite ? 'write' : `read:${employeeId}`);

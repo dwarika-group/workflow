@@ -74,6 +74,7 @@ import type { OfficeCalendarInput } from 'utils/officeCalendar';
 import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
 import { TIMEZONE } from 'config/env';
+import type { TimeOrder } from 'utils/sortOrder';
 
 interface RowsBucket {
     rows: TaskRow[];
@@ -169,7 +170,7 @@ const toBucketMap = (blueprints: BlueprintRows[]): Record<string, RowsBucket> =>
 const applyRowUpsert = (
     prev: BucketsByProject,
     { project_id, blueprint_id, row }: NewRowEvent,
-    order: 'NEWEST' | 'OLDEST',
+    order: TimeOrder,
 ): BucketsByProject => {
     const buckets = prev[project_id] ?? {};
     const bucket = buckets[blueprint_id] ?? { rows: [], page: 1, hasNext: false };
@@ -184,7 +185,7 @@ const replaceTempRow = (
     prev: BucketsByProject,
     event: NewRowEvent,
     tempId: string,
-    order: 'NEWEST' | 'OLDEST',
+    order: TimeOrder,
 ): BucketsByProject => {
     const { project_id, blueprint_id } = event;
     const buckets = prev[project_id] ?? {};
@@ -377,7 +378,7 @@ export function useTimelineViewModel({
 
     const searchRequestRef = useRef<symbol | null>(null);
     const submitSearch = useCallback(
-        (projectId: string, query: string, order: 'NEWEST' | 'OLDEST') => {
+        (projectId: string, query: string, order: TimeOrder) => {
             const request = Symbol();
             searchRequestRef.current = request;
             void ChainlistTimelineService.searchRows(projectId, query, order)
@@ -471,7 +472,7 @@ export function useTimelineViewModel({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [filters.order]);
 
-    const searchRows = (q: string, order: 'NEWEST' | 'OLDEST') => {
+    const searchRows = (q: string, order: TimeOrder) => {
         if (!selectedProjectId) return;
         const trimmed = q.trim();
         searchRequestRef.current = null;

@@ -13,17 +13,19 @@ import {
     PIPELINE_SEARCHES_PATTERN,
     PIPELINE_SUBMODULE_PATTERN,
     PIPELINES_SEARCH_PATTERN,
+    type PipelineNameOrder,
     type PipelineOrder,
     type PipelineSubmodule,
+    type PipelineTimeOrder,
 } from './pipelines.constants';
 import { PAGINATION_MAX } from 'config/env.config';
 
-export type { PipelineOrder, PipelineSubmodule };
+export type { PipelineNameOrder, PipelineOrder, PipelineSubmodule, PipelineTimeOrder };
 
 type Row = { id: string; name: string; created_at: string | Date };
 
-export function sortPipelineRows<T extends Row>(rows: readonly T[], order: PipelineOrder): T[] {
-    const direction = order === 'OLDEST' ? 1 : -1;
+export function sortPipelineRows<T extends Row>(rows: readonly T[], order: PipelineTimeOrder): T[] {
+    const direction = order === 'OLD' ? 1 : -1;
     return [...rows].sort(
         (a, b) =>
             direction *
@@ -31,17 +33,19 @@ export function sortPipelineRows<T extends Row>(rows: readonly T[], order: Pipel
     );
 }
 
-export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder, byName = false) =>
-    paginateRows(byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order), page, (row) => row);
+const isNameOrder = (order: PipelineOrder): order is PipelineNameOrder => order === 'ASC' || order === 'DSC';
+
+const sortRows = <T extends Row>(rows: readonly T[], order: PipelineOrder) =>
+    isNameOrder(order) ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order);
+
+export const paginatePipelineRows = <T extends Row>(rows: T[], page: number, order: PipelineOrder) =>
+    paginateRows(sortRows(rows, order), page, (row) => row);
 
 type PipelineSource<T extends Row> = {
     submodule: PipelineSubmodule;
     load: () => Promise<T[]>;
     loadByIds: (ids: string[]) => Promise<T[]>;
 };
-
-const sortRows = <T extends Row>(rows: T[], order: PipelineOrder, byName: boolean) =>
-    byName ? sortPipelineNames(rows, order) : sortPipelineRows(rows, order);
 
 export const loadPipelinePage = <T extends Row>(
     source: PipelineSource<T>,
@@ -62,14 +66,14 @@ export const loadPipelinePage = <T extends Row>(
 
 export const listPipelineRows = <T extends Row>(
     source: PipelineSource<T>,
-    { isWrite, employeeId, page, order, byName = false }: PipelineListQuery,
+    { isWrite, employeeId, page, order }: PipelineListQuery,
 ) =>
     loadPipelinePage(
         source,
         PIPELINE_LIST_KEY(source.submodule, isWrite, employeeId, order),
         page,
         PAGINATION_MAX,
-        async () => sortRows(await source.load(), order, byName),
+        async () => sortRows(await source.load(), order),
     );
 
 export const listPipelineOptions = async <T extends Row>(
@@ -89,7 +93,7 @@ export const listPipelineOptions = async <T extends Row>(
 
 export const searchPipelineRows = async <T extends Row>(
     source: PipelineSource<T>,
-    { isWrite, employeeId, page, order, byName = false }: PipelineListQuery,
+    { isWrite, employeeId, page, order }: PipelineListQuery,
     q: string,
     findIds: (rows: T[], terms: readonly string[]) => Promise<Set<string>>,
 ) => {
@@ -106,7 +110,6 @@ export const searchPipelineRows = async <T extends Row>(
             return sortRows(
                 rows.filter(({ id }) => matchedIds.has(id)),
                 order,
-                byName,
             );
         },
     );
@@ -117,7 +120,6 @@ export type PipelineListQuery = {
     employeeId: string | null;
     page: number;
     order: PipelineOrder;
-    byName?: boolean;
 };
 
 const dropPipelineLists = async (submodule: PipelineSubmodule): Promise<void> => {

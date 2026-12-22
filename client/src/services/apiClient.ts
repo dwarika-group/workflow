@@ -605,10 +605,13 @@ const apiRegistry = {
     },
     attendance: {
         listDevices: { method: 'GET', path: '/attendance/devices/list' },
+        searchDevices: { method: 'GET', path: '/attendance/devices/search' },
         listRecordDeviceOptions: { method: 'GET', path: '/attendance/records/device-options' },
-        createDevice: { method: 'POST', path: '/attendance/devices/create' },
-        updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify' },
-        removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove' },
+        createDevice: { method: 'POST', path: '/attendance/devices/create', reconcileOnConflict: true },
+        updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify', reconcileOnConflict: true },
+        removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove', reconcileOnConflict: true },
+        pairDevice: { method: 'POST', path: '/attendance/devices/:id/pair' },
+        checkDeviceLimit: { method: 'GET', path: '/attendance/devices/limit' },
         listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
     },
     chainlist: {

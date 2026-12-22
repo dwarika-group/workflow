@@ -21,6 +21,7 @@ import {
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
 import { SEARCH_MAX_CHARS } from './queryStore';
 import { ORG_NAME, ORG_TYPE } from 'config/env';
+import { SORT_ORDER_LABEL, flipSortOrder, isReversedOrder } from 'utils/sortOrder';
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -67,7 +68,6 @@ export default function AppBarLayout() {
         noteMenuOpen,
         query,
         searchPlaceholder,
-        alphabeticalSort,
         searchEnabled,
         orderDisabled,
         filters,
@@ -89,14 +89,8 @@ export default function AppBarLayout() {
         handleFillAndSearch,
     } = useAppBarLayoutViewModel(isDesktop);
 
-    const oldestFirst = filters.order === 'OLDEST';
-    const orderLabel = alphabeticalSort
-        ? oldestFirst
-            ? 'Descending'
-            : 'Ascending'
-        : oldestFirst
-          ? 'Oldest'
-          : 'Newest';
+    const reversed = isReversedOrder(filters.order);
+    const orderLabel = SORT_ORDER_LABEL[filters.order];
 
     const searchInput = (
         <Search>
@@ -155,10 +149,10 @@ export default function AppBarLayout() {
                             color="inherit"
                             size="small"
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => setFilters({ ...filters, order: oldestFirst ? 'NEWEST' : 'OLDEST' })}
+                            onClick={() => setFilters({ ...filters, order: flipSortOrder(filters.order) })}
                             sx={{ p: 0.75 }}
                         >
-                            {!orderDisabled && oldestFirst ? (
+                            {!orderDisabled && reversed ? (
                                 <ArrowUpwardIcon sx={{ fontSize: '1rem' }} />
                             ) : (
                                 <ArrowDownwardIcon sx={{ fontSize: '1rem' }} />

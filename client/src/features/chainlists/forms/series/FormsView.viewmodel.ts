@@ -2,7 +2,7 @@ import { sortPipelineNames } from '@shared/pipeline-search';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthContext, useHasWriteAccess } from 'providers/AuthProvider';
 import { useToastContext } from 'providers/ToastProvider';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { NameOrder } from 'utils/sortOrder';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useStoredList } from 'hooks/useStoredList';
@@ -15,7 +15,7 @@ import type { FormCard, FormsPage } from './FormsView.types';
 
 const FIRST_PAGE: PaginationMeta = { current_page: 1, total_pages: 1, has_next: false };
 
-export function useFormsViewModel(active: boolean, order: SearchFilters['order']) {
+export function useFormsViewModel(active: boolean, order: NameOrder) {
     const { user } = useAuthContext();
     const ownerId = user?.id;
     const write = useHasWriteAccess('CHAINLISTS');

@@ -26,7 +26,7 @@ import type {
 export const fetchDelegated = (
     employeeId: string,
     page = 1,
-    order: SearchQuery['order'] = 'OLDEST',
+    order: SearchQuery['order'] = 'OLD',
 ): Promise<DelegatedListResult> =>
     fetchChecklistList(
         'delegated',
@@ -41,7 +41,7 @@ export const searchDelegated = (
     employeeId: string,
     q: string,
     page: number = 1,
-    order: SearchQuery['order'] = 'NEWEST',
+    order: SearchQuery['order'] = 'NEW',
     taskId?: string,
 ): Promise<DelegatedSearchResult> =>
     searchChecklistTasks(employeeId, 'delegated', q, page, order, shapeDelegated, taskId);

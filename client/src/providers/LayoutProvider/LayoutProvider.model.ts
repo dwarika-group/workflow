@@ -69,4 +69,4 @@ export const avatarSx = {
     fontSize: '0.875rem',
 } as const;
 
-export const DEFAULT_FILTERS: SearchFilters = { order: 'NEWEST' };
+export const DEFAULT_FILTERS: SearchFilters = { order: 'NEW' };

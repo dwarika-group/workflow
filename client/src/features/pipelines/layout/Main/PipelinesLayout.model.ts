@@ -14,6 +14,7 @@ import type { BlueprintDialogPayload } from 'features/pipelines/blueprints/dialo
 import type { StepDialogPayload } from 'features/pipelines/blueprints/dialog/Step';
 import type { LinkStepDialogPayload } from 'features/pipelines/blueprints/dialog/LinkStep';
 import type { ModifyProjectPayload } from 'features/pipelines/projects/dialog/ModifyProject';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export const MAX_BLUEPRINTS = 100;
 export const MAX_STEPS_PER_BLUEPRINT = 100;
@@ -35,13 +36,13 @@ export function replaceWithPendingItems<T extends { id: string }>(
 
 export function sortNewestFirst<T extends { id: string; created_at: string }>(
     items: T[],
-    order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+    order: TimeOrder = 'NEW',
 ): T[] {
     const hasCreationDates = items.every((item) => item.created_at);
     const sorted = [...items].sort(
         (a, b) => (hasCreationDates ? b.created_at.localeCompare(a.created_at) : 0) || b.id.localeCompare(a.id),
     );
-    return order === 'OLDEST' ? sorted.reverse() : sorted;
+    return order === 'OLD' ? sorted.reverse() : sorted;
 }
 
 export const TABS = [

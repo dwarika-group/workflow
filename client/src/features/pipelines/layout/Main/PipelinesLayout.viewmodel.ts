@@ -13,7 +13,7 @@ import { pipelinePreviewStore } from 'features/chainlists/shared/utility/pending
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useNameFilters, useTimeFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { socket } from 'services/socketClient';
@@ -106,7 +106,16 @@ function pendingPipelineItemIds(ownerId: string | null, type: 'blueprint' | 'pro
 export function usePipelinesLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('PIPELINES');
-    const { query, filters, register, applyRegisteredConfig, setHistorySource, onSearch } = appBar.search;
+    const {
+        query,
+        filters: searchFilters,
+        register,
+        applyRegisteredConfig,
+        setHistorySource,
+        onSearch,
+    } = appBar.search;
+    const filters = useNameFilters(searchFilters);
+    const repeatingFilters = useTimeFilters(searchFilters);
     const { page } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('PIPELINES');
     const hasWriteAccess = useHasWriteAccess('PIPELINES');
@@ -271,7 +280,7 @@ export function usePipelinesLayoutViewModel() {
 
     const pipelinesRepeating = usePipelinesRepeating({
         page,
-        filters,
+        filters: repeatingFilters,
         projects,
         projectIdsBeingRemoved,
         ownerIdRef,

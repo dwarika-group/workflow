@@ -88,8 +88,8 @@ const guides: GuideDefinition[] = [
         key: 'ATTENDANCE',
         title: 'Attendance',
         description:
-            'Review monthly punch records, absences and leave. Download reports and manage the fingerprint devices used to check in.',
-        date: '14-12-2026',
+            'Review monthly punch records, absences and leave. Download reports and manage the devices used to check in.',
+        date: '22-12-2026',
         type: 'others',
         permission: 'ATTENDANCE',
     },

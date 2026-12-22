@@ -2,13 +2,14 @@ import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } 
 import type { SocketTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { Frequency } from 'components';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import type {
     UnplannedTaskData,
     DelegatedTaskData,
     RepeatingTaskData,
     TaskItemData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 type WithoutKind<T> = T extends unknown ? Omit<T, 'kind'> : never;
 
@@ -52,14 +53,14 @@ const writeTask = async (
 const removeTarget = async (endpoint: ApiEndpoint, id: string, fallback: string): Promise<null | undefined> =>
     writeResult(await apiCall<null>(endpoint, { params: { id }, queueOnOffline: true }), fallback);
 
-const listQuery = (page: number, filters?: Pick<SearchFilters, 'order'>): string => {
+const listQuery = (page: number, filters?: Pick<TimeFilters, 'order'>): string => {
     const params = new URLSearchParams({ page: String(page) });
     if (filters) params.set('order', filters.order);
     return params.toString();
 };
 
 export const ChecklistService = {
-    async getUnplanned(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<UnplannedTaskData>> {
+    async getUnplanned(page = 1, filters?: Pick<TimeFilters, 'order'>): Promise<TaskListPage<UnplannedTaskData>> {
         const res = await api.get<TaskListPage<Omit<UnplannedTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listUnplanned)}?${listQuery(page, filters)}`,
         );
@@ -70,7 +71,7 @@ export const ChecklistService = {
         };
     },
 
-    async getDelegated(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<DelegatedTaskData>> {
+    async getDelegated(page = 1, filters?: Pick<TimeFilters, 'order'>): Promise<TaskListPage<DelegatedTaskData>> {
         const res = await api.get<TaskListPage<Omit<DelegatedTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listDelegated)}?${listQuery(page, filters)}`,
         );
@@ -81,7 +82,7 @@ export const ChecklistService = {
         };
     },
 
-    async getRepeating(page = 1, filters?: Pick<SearchFilters, 'order'>): Promise<TaskListPage<RepeatingTaskData>> {
+    async getRepeating(page = 1, filters?: Pick<TimeFilters, 'order'>): Promise<TaskListPage<RepeatingTaskData>> {
         const res = await api.get<TaskListPage<Omit<RepeatingTaskData, 'kind'>>>(
             `${endpointPath(ApiEndpoint.checklist.listRepeating)}?${listQuery(page, filters)}`,
         );
@@ -151,7 +152,7 @@ export const ChecklistService = {
         q: string,
         type: 'unplanned' | 'repeating' | 'delegated',
         page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
         taskId?: string,
     ): Promise<{
         tasks: TaskItemData[];

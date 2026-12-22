@@ -1,4 +1,4 @@
-import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
+import type { PipelineNameListQuery, PipelineNameSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import type { ProjectBlueprintParam } from 'modules/chainlists/chainlists.validation';
 import {
@@ -24,13 +24,13 @@ import type {
 } from './projects.types';
 
 export const listProjects = async (req: Request, res: Response) => {
-    const { page, order } = req.query as unknown as PipelineListQuery;
+    const { page, order } = req.query as unknown as PipelineNameListQuery;
     const result = await fetchProjects(page, req.isWrite === true, req.user!.id, order);
     return sendSuccess(res).data(result).send();
 };
 
 export const searchProjects = async (req: Request, res: Response) => {
-    const { q, page, order } = req.query as unknown as PipelineSearchQuery;
+    const { q, page, order } = req.query as unknown as PipelineNameSearchQuery;
     const result = await queryProjects(q, page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };

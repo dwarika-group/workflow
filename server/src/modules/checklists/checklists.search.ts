@@ -73,7 +73,7 @@ export const findChecklistSearchIds = async (
         kind === 'delegated'
             ? Prisma.sql`task.assigner_id = ${employeeId} AND task.doer_id <> ${employeeId}`
             : Prisma.sql`task.doer_id = ${employeeId} AND task.repeating_id IS ${kind === 'unplanned' ? Prisma.sql`NULL` : Prisma.sql`NOT NULL`}`;
-    const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const rows = await prisma.$queryRaw<{ id: string }[]>`
         SELECT task.id FROM "ChecklistTask" task
         LEFT JOIN "ChecklistTaskRepeating" rule ON rule.id = task.repeating_id

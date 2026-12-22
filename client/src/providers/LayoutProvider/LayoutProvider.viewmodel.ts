@@ -20,6 +20,7 @@ import {
     setSearchFilters,
 } from 'hooks/useSearchHistory';
 import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHistory';
+import { toSortKind } from 'utils/sortOrder';
 import { DEFAULT_FILTERS, MIN_BUSY_MS } from './LayoutProvider.model';
 import { SEARCH_MAX_CHARS, setStoreQuery, getStoreQuery } from './queryStore';
 import type {
@@ -42,7 +43,12 @@ export function useSearchViewModel(page: ModuleId): AppBarContextValue {
     const filterKey = `${employeeId ?? ''}:${filterModule}`;
     const [storedFilters, setFiltersState] = useState<{ key: string; filters: SearchFilters } | null>(null);
     const filterRevision = useRef(0);
-    const filters = storedFilters?.key === filterKey ? storedFilters.filters : DEFAULT_FILTERS;
+    const savedFilters = storedFilters?.key === filterKey ? storedFilters.filters : DEFAULT_FILTERS;
+    const order = toSortKind(savedFilters.order, alphabeticalSort);
+    const filters = useMemo(
+        () => (order === savedFilters.order ? savedFilters : { ...savedFilters, order }),
+        [savedFilters, order],
+    );
     useEffect(() => {
         if (!employeeId) return;
         let cancelled = false;

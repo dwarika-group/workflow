@@ -20,6 +20,7 @@ import { resolvePermissions } from 'util/user.util';
 import { NEW_FILE, type ListQuery } from './employees.validation';
 import { emitToAll, emitToUser } from 'core/emitter';
 import { emitEmployeeRecords } from './employees.socket';
+import { emitDeviceEmployee, emitDeviceEmployeeRemoval } from 'modules/attendance/devices/devices.employees';
 import type {
     EmployeeParam,
     CreateBody,
@@ -57,7 +58,7 @@ export const show = async (req: Request, res: Response) => {
 export const create = async (req: Request, res: Response) => {
     const { employee, socketEmployee, records } = await createEmployee(req.body as CreateBody, req.user!.is_owner);
     emitToAll('employees:create', { employee: socketEmployee, profile_changed: true });
-    await emitEmployeeRecords(employee.id, records);
+    await Promise.all([emitEmployeeRecords(employee.id, records), emitDeviceEmployee('employees:create', employee.id)]);
     return sendSuccess(res).message('Employee created.').data(employee).code(201).send();
 };
 
@@ -65,7 +66,7 @@ export const update = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     const { employee, socketEmployee, records } = await updateEmployee(id, req.body as UpdateBody, req.user!.is_owner);
     emitToAll('employees:modify', { employee: socketEmployee, profile_changed: true });
-    await emitEmployeeRecords(id, records);
+    await Promise.all([emitEmployeeRecords(id, records), emitDeviceEmployee('employees:modify', id)]);
     return sendSuccess(res).message('Employee updated.').data(employee).send();
 };
 
@@ -73,6 +74,7 @@ export const deactivate = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     if (await deactivateEmployee(id)) {
         emitToAll('employees:deactivate', { id });
+        emitDeviceEmployeeRemoval(id);
         emitToUser(id, 'employees:session:invalidate', {});
     }
     return res.status(204).end();
@@ -82,6 +84,7 @@ export const reactivate = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     const employee = await restore(id);
     emitToAll('employees:reactivate', { id });
+    await emitDeviceEmployee('employees:reactivate', id);
     return sendSuccess(res).message('Employee reactivated.').data(employee).send();
 };
 
@@ -112,7 +115,10 @@ export const uploadRecordFile = async (req: Request, res: Response) => {
     const current = filename === NEW_FILE ? null : filename;
     const { name, socketEmployee, records } = await uploadEmployeeRecordFile(id, type, req.file, current, recordId);
     emitToAll('employees:modify', { employee: socketEmployee });
-    await emitEmployeeRecords(id, records);
+    await Promise.all([
+        emitEmployeeRecords(id, records),
+        type === 'photo' && emitDeviceEmployee('employees:modify', id),
+    ]);
     return sendSuccess(res)
         .message('File uploaded.')
         .data({ name })
@@ -125,7 +131,10 @@ export const removeRecordFile = async (req: Request, res: Response) => {
     const removed = await removeEmployeeRecordFile(id, type, filename);
     if (removed) {
         emitToAll('employees:modify', { employee: removed.socketEmployee });
-        await emitEmployeeRecords(id, removed.records);
+        await Promise.all([
+            emitEmployeeRecords(id, removed.records),
+            type === 'photo' && emitDeviceEmployee('employees:modify', id),
+        ]);
     }
     return res.status(204).end();
 };

@@ -5,7 +5,7 @@ import { toZonedUTCDay, toZonedUTCDayEnd, toZonedDateKey, naiveLocalToUTC } from
 import { invalidateAnalyze } from 'modules/performance/analyze/analyze.service';
 import { ANALYZE_ALL_PATTERN } from 'modules/performance/analyze/analyze.constants';
 import { findDevicesByIds } from 'modules/attendance/devices/devices.model';
-import { fetchCachedDeviceBasic } from 'modules/attendance/devices/devices.cache';
+import { fetchCachedDevice } from 'modules/attendance/devices/devices.cache';
 import {
     ATTENDANCE_RECORD_ITEM_KEY,
     ATTENDANCE_RECORDS_LIST_KEY,
@@ -44,6 +44,12 @@ export const invalidateEmployeeSummary = (employeeId: string): Promise<void> =>
 const invalidateEmployeeRecords = (employeeId: string): Promise<void> =>
     dropCachedPattern(ATTENDANCE_RECORDS_LIST_PATTERN(employeeId));
 
+export const invalidateEmployeesAttendance = async (employeeIds: readonly string[]): Promise<void> => {
+    await Promise.all(
+        employeeIds.flatMap((employeeId) => [invalidateEmployeeRecords(employeeId), invalidateAnalyze(employeeId)]),
+    );
+};
+
 const shapeRecordWithDevice = (row: AttendanceRowWithDevice): AttendanceRecordWithDevice => ({
     ...shapeAttendance(row),
     device: row.device,
@@ -68,7 +74,7 @@ export const listAttendance = async (
     ]);
 
     const deviceRecords = records.filter((r) => r.device.id === device_id);
-    const deviceInfo = deviceRecords[0]?.device ?? (await fetchCachedDeviceBasic(device_id));
+    const deviceInfo = deviceRecords[0]?.device ?? (await fetchCachedDevice(device_id));
     if (!deviceInfo) throw err('Device could not be found.', 404);
 
     return {
@@ -104,9 +110,7 @@ export const createAttendanceBatch = async (entries: CreateEntry[]): Promise<Sha
         })),
     );
 
-    await Promise.all(
-        employeeIds.flatMap((employeeId) => [invalidateEmployeeRecords(employeeId), invalidateAnalyze(employeeId)]),
-    );
+    await invalidateEmployeesAttendance(employeeIds);
 
     return rows.map(shapeAttendance);
 };

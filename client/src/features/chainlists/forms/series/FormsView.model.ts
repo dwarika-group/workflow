@@ -5,6 +5,7 @@ import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { FormCard } from './FormsView.types';
+import type { NameOrder } from 'utils/sortOrder';
 
 export function previewFormCards(
     items: FormCard[],
@@ -13,7 +14,7 @@ export function previewFormCards(
     pending: ReadonlySet<string>,
     employeeId: string | null,
     write: boolean,
-    order: 'NEWEST' | 'OLDEST',
+    order: NameOrder,
     query: string,
     getEmployeeById: (id: string) => PipelineSearchPerson | undefined,
 ): FormCard[] {

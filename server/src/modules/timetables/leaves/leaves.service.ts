@@ -50,7 +50,7 @@ const invalidateLeaveEmployees = (rows: readonly { employee_id: string }[]) =>
 
 export const fetchLeaves = async (
     page: number = 1,
-    order: ListQuery['order'] = 'NEWEST',
+    order: ListQuery['order'] = 'NEW',
     year?: number,
 ): Promise<LeaveListResult> => {
     const { items, pagination } = await cacheAsideList({

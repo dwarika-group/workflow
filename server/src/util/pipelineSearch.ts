@@ -116,8 +116,8 @@ export const repeatingPipelineSearchFields = (
 
 type NamedPipelineRecord = { id: string; name: string; blueprint?: { name: string } };
 
-export function sortPipelineNames<T extends NamedPipelineRecord>(rows: readonly T[], order: 'NEWEST' | 'OLDEST'): T[] {
-    const direction = order === 'OLDEST' ? -1 : 1;
+export function sortPipelineNames<T extends NamedPipelineRecord>(rows: readonly T[], order: 'ASC' | 'DSC'): T[] {
+    const direction = order === 'DSC' ? -1 : 1;
     return [...rows].sort(
         (a, b) =>
             direction *

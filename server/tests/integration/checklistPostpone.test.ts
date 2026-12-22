@@ -59,14 +59,14 @@ describe('postponing a checklist task', () => {
         });
         vi.setSystemTime(dueInDecember);
         try {
-            const idsFor = async (order: 'OLDEST' | 'NEWEST') =>
+            const idsFor = async (order: 'OLD' | 'NEW') =>
                 (await fetchUnplanned(employeeId, 1, order)).tasks.map((item) => item.id);
 
-            expect(await idsFor('OLDEST')).toEqual([other.id, id]);
-            expect(await idsFor('NEWEST')).toEqual([id, other.id]);
+            expect(await idsFor('OLD')).toEqual([other.id, id]);
+            expect(await idsFor('NEW')).toEqual([id, other.id]);
             await postponeTask(id, employeeId, dueInJanuary);
-            expect(await idsFor('OLDEST')).toEqual([other.id, id]);
-            expect(await idsFor('NEWEST')).toEqual([id, other.id]);
+            expect(await idsFor('OLD')).toEqual([other.id, id]);
+            expect(await idsFor('NEW')).toEqual([id, other.id]);
         } finally {
             await prisma.checklistTask.delete({ where: { id: other.id } });
         }

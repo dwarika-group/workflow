@@ -1,5 +1,5 @@
 import { emitProjectChange } from 'modules/pipelines/projects/projects.service';
-import type { PipelineListQuery, PipelineSearchQuery } from 'modules/pipelines/pipelines.validation';
+import type { PipelineNameListQuery, PipelineNameSearchQuery } from 'modules/pipelines/pipelines.validation';
 import type { Request, Response } from 'express';
 import {
     listBlueprints,
@@ -60,7 +60,7 @@ const emitAffectedProjects = (affectedProjects: ShapedProject[] | undefined) =>
     Promise.all((affectedProjects ?? []).map((project) => emitProjectChange('modify', project)));
 
 export const list = async (req: Request, res: Response) => {
-    const { page, order } = req.query as unknown as PipelineListQuery;
+    const { page, order } = req.query as unknown as PipelineNameListQuery;
     const result = await listBlueprints(page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };
@@ -71,7 +71,7 @@ export const options = async (req: Request, res: Response) => {
 };
 
 export const search = async (req: Request, res: Response) => {
-    const { q, page, order } = req.query as unknown as PipelineSearchQuery;
+    const { q, page, order } = req.query as unknown as PipelineNameSearchQuery;
     const result = await searchBlueprints(q, page, order, req.isWrite === true, req.user!.id);
     return sendSuccess(res).data(result).send();
 };

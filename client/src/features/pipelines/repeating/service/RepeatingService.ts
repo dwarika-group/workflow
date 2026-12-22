@@ -7,6 +7,7 @@ import type {
     RepeatingFrequency,
 } from 'features/pipelines/repeating/series/RepeatingItem.types';
 import type { NewRowEvent } from 'features/chainlists/timeline/series/TimelineView.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 interface RepeatingListResponse {
     repeating: PipelineRepeatingData[];
@@ -31,7 +32,7 @@ interface RepeatingCreateResponse {
 }
 
 export const RepeatingService = {
-    async list(page: number, order: 'NEWEST' | 'OLDEST'): Promise<RepeatingListResponse> {
+    async list(page: number, order: TimeOrder): Promise<RepeatingListResponse> {
         const res = await api.get<RepeatingListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.listRepeating)}?page=${page}&order=${order}`,
         );
@@ -39,7 +40,7 @@ export const RepeatingService = {
         return res.data;
     },
 
-    async search(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<RepeatingListResponse> {
+    async search(q: string, page: number, order: TimeOrder): Promise<RepeatingListResponse> {
         const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<RepeatingListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchRepeating)}?${params}`,

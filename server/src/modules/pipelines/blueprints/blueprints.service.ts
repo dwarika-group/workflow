@@ -16,7 +16,7 @@ import {
     listPipelineOptions,
     listPipelineRows,
     searchPipelineRows,
-    type PipelineOrder,
+    type PipelineNameOrder,
 } from 'modules/pipelines/pipelines.list';
 import { MAX_BLUEPRINTS, MAX_STEPS_PER_BLUEPRINT, UTILITY_STEP_FIXED_FIELDS } from './blueprints.constants';
 import { findProjectsByIds } from 'modules/pipelines/projects/projects.model';
@@ -329,7 +329,7 @@ const blueprintSource = (isWrite: boolean, employeeId: string | null) => ({
     submodule: 'blueprints' as const,
     load: async () =>
         withProjectNames(
-            filterBlueprintsForAccess((await findBlueprints({}, 'NEWEST')).map(shapeBlueprint), isWrite, employeeId),
+            filterBlueprintsForAccess((await findBlueprints({}, 'NEW')).map(shapeBlueprint), isWrite, employeeId),
         ),
     loadByIds: async (ids: string[]) => withProjectNames((await findBlueprintsByIds(ids)).map(shapeBlueprint)),
 });
@@ -340,7 +340,7 @@ export const listBlueprintOptions = async (isWrite: boolean, employeeId: string)
 
 export const listBlueprints = async (
     page: number,
-    order: PipelineOrder,
+    order: PipelineNameOrder,
     isWrite: boolean,
     employeeId: string,
 ): Promise<BlueprintListResult> => {
@@ -349,7 +349,6 @@ export const listBlueprints = async (
         employeeId,
         page,
         order,
-        byName: true,
     });
     return { blueprints: items, pagination };
 };
@@ -357,13 +356,13 @@ export const listBlueprints = async (
 export const searchBlueprints = async (
     q: string,
     page: number,
-    order: PipelineOrder,
+    order: PipelineNameOrder,
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<BlueprintSearchResult> => {
     const { items, pagination } = await searchPipelineRows(
         blueprintSource(isWrite, employeeId),
-        { isWrite, employeeId, page, order, byName: true },
+        { isWrite, employeeId, page, order },
         q,
         (rows, terms) =>
             findBlueprintSearchIds(

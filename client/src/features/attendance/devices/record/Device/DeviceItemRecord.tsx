@@ -1,13 +1,26 @@
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { DialogInstances, OptionMenu } from 'components';
 import { VirtualizedGrid } from 'layouts';
+import { useLocalPagination } from 'hooks/useLocalPagination';
 import { DeviceItem } from 'features/attendance/devices/series/Device';
 import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
 import type { DeviceItemRecordProps } from './DeviceItemRecord.types';
 import { DEVICE_ITEM_GRID_MIN } from './DeviceItemRecord.model';
 import { useDeviceItemRecordViewModel } from './DeviceItemRecord.viewmodel';
 
-export default function DeviceItemRecord({ items, hasFab, pendingIds, onEdit, onRemove }: DeviceItemRecordProps) {
+export default function DeviceItemRecord({
+    items,
+    resetKey,
+    serverPage,
+    hasFab,
+    pendingIds,
+    onEdit,
+    onRemove,
+}: DeviceItemRecordProps) {
+    const local = useLocalPagination('ATTENDANCE', items, resetKey);
+    const visibleItems = serverPage ? items : local.visibleItems;
+    const hasNextPage = serverPage ? serverPage.hasNextPage : local.hasNextPage;
+    const loadMore = serverPage ? serverPage.onLoadMore : local.loadMore;
     const { menu, setAnchor, previewDialog, previewDeviceOf, menuItems, handleMenuClick, handleMenuOpen } =
         useDeviceItemRecordViewModel(items, onEdit, onRemove, pendingIds);
 
@@ -27,7 +40,10 @@ export default function DeviceItemRecord({ items, hasFab, pendingIds, onEdit, on
                 onClick={(menuItem) => handleMenuClick(menuItem.id)}
             />
             <VirtualizedGrid
-                items={items}
+                key={resetKey}
+                items={visibleItems}
+                hasNextPage={hasNextPage}
+                onLoadMore={loadMore}
                 minItemWidth={DEVICE_ITEM_GRID_MIN}
                 hasFab={hasFab}
                 getKey={(item) => item.id}

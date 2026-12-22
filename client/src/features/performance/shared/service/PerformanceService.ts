@@ -2,6 +2,7 @@ import dayjs from 'utils/dayjs';
 import { computeEndDate } from 'features/performance/analyze/utility/ranges';
 import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
+import type { TimeOrder } from 'utils/sortOrder';
 export type {
     RangeValue,
     GetReportPayload,
@@ -100,7 +101,7 @@ export const PerformanceService = {
     async listDisputes(
         payload: GetReportPayload,
         page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
         q?: string,
     ): Promise<{ disputes: DisputeItem[]; pagination: DisputeListPage['pagination'] }> {
         const start = dayjs(payload.date);
@@ -123,7 +124,7 @@ export const PerformanceService = {
     async listDiscredits(
         deducteeId: string,
         page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
         const params = new URLSearchParams({ page: String(page), order });
         const res = await api.get<DiscreditListPage>(
@@ -140,7 +141,7 @@ export const PerformanceService = {
         deducteeId: string,
         q: string,
         page = 1,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
         const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<DiscreditListPage>(

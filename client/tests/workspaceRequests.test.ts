@@ -15,19 +15,19 @@ beforeEach(() => getMock.mockReset());
 describe('Workspace requests', () => {
     it('lists all pending work without a blueprint or year, and forwards the next page', async () => {
         getMock.mockResolvedValue({ success: true, data: { tasks: [], pagination } } as never);
-        await ChainlistTimelineService.listWorkspaceTasks('OLDEST');
-        await ChainlistTimelineService.listMoreWorkspaceTasks(2, 'OLDEST');
+        await ChainlistTimelineService.listWorkspaceTasks('OLD');
+        await ChainlistTimelineService.listMoreWorkspaceTasks(2, 'OLD');
         expect(getMock.mock.calls.map(([url]) => url)).toEqual([
-            '/chainlists/workspace/list?order=OLDEST',
-            '/chainlists/workspace/list?order=OLDEST&page=2',
+            '/chainlists/workspace/list?order=OLD',
+            '/chainlists/workspace/list?order=OLD&page=2',
         ]);
     });
 
     it('sends quoted phrases unchanged and forwards search pagination', async () => {
         getMock.mockResolvedValue({ success: true, data: { tasks: [], pagination } } as never);
-        await ChainlistTimelineService.searchMoreWorkspaceTasks('"night shift" 2026', 2, 'NEWEST');
+        await ChainlistTimelineService.searchMoreWorkspaceTasks('"night shift" 2026', 2, 'NEW');
         const url = new URL(getMock.mock.calls[0]![0], 'https://example.test');
         expect(url.pathname).toBe('/chainlists/workspace/search');
-        expect(Object.fromEntries(url.searchParams)).toEqual({ q: '"night shift" 2026', order: 'NEWEST', page: '2' });
+        expect(Object.fromEntries(url.searchParams)).toEqual({ q: '"night shift" 2026', order: 'NEW', page: '2' });
     });
 });

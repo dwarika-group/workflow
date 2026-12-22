@@ -6,6 +6,7 @@ import type { ChainlistProjectData } from 'features/chainlists/shared/series/Pro
 import type { BlueprintRows, NewRowEvent, TaskRow } from 'features/chainlists/timeline/series/TimelineView.types';
 import type { RowFormFieldInput } from 'features/chainlists/shared/series/Task.types';
 import type { WorkspaceTask } from 'features/chainlists/workspace/series/WorkspaceView.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 interface RowListResponse {
     blueprints: BlueprintRows[];
@@ -16,27 +17,27 @@ interface TimelineOptionsResponse {
     projects: ChainlistProjectData[];
 }
 
-const rowListQuery = (order: 'NEWEST' | 'OLDEST', blueprintId?: string, page?: number) => {
+const rowListQuery = (order: TimeOrder, blueprintId?: string, page?: number) => {
     const params = new URLSearchParams({ order });
     if (blueprintId) params.set('blueprint_id', blueprintId);
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const rowSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', blueprintId?: string, page?: number) => {
+const rowSearchQuery = (q: string, order: TimeOrder, blueprintId?: string, page?: number) => {
     const params = new URLSearchParams({ q, order });
     if (blueprintId) params.set('blueprint_id', blueprintId);
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const workspaceListQuery = (order: 'NEWEST' | 'OLDEST', page?: number) => {
+const workspaceListQuery = (order: TimeOrder, page?: number) => {
     const params = new URLSearchParams({ order });
     if (page) params.set('page', String(page));
     return params.toString();
 };
 
-const workspaceSearchQuery = (q: string, order: 'NEWEST' | 'OLDEST', page?: number) => {
+const workspaceSearchQuery = (q: string, order: TimeOrder, page?: number) => {
     const params = new URLSearchParams({ q, order });
     if (page) params.set('page', String(page));
     return params.toString();
@@ -66,7 +67,7 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async listRows(projectId: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<BlueprintRows[]> {
+    async listRows(projectId: string, order: TimeOrder = 'NEW'): Promise<BlueprintRows[]> {
         const res = await api.get<RowListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.timelineListRows, { projectId })}?${rowListQuery(order)}`,
         );
@@ -83,7 +84,7 @@ export const ChainlistTimelineService = {
         projectId: string,
         blueprintId: string,
         page: number,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
     ): Promise<BlueprintRows> {
         const res = await api.get<RowListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.timelineListMoreRows, { projectId })}?${rowListQuery(order, blueprintId, page)}`,
@@ -92,7 +93,7 @@ export const ChainlistTimelineService = {
         return res.data.blueprints[0];
     },
 
-    async searchRows(projectId: string, q: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<BlueprintRows[]> {
+    async searchRows(projectId: string, q: string, order: TimeOrder = 'NEW'): Promise<BlueprintRows[]> {
         const res = await api.get<RowListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.timelineSearchRows, { projectId })}?${rowSearchQuery(q, order)}`,
         );
@@ -105,7 +106,7 @@ export const ChainlistTimelineService = {
         blueprintId: string,
         q: string,
         page: number,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
+        order: TimeOrder = 'NEW',
     ): Promise<BlueprintRows> {
         const res = await api.get<RowListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.timelineSearchMoreRows, { projectId })}?${rowSearchQuery(q, order, blueprintId, page)}`,
@@ -114,7 +115,7 @@ export const ChainlistTimelineService = {
         return res.data.blueprints[0];
     },
 
-    async listWorkspaceTasks(order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
+    async listWorkspaceTasks(order: TimeOrder = 'NEW'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceListTasks)}?${workspaceListQuery(order)}`,
         );
@@ -122,7 +123,7 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async listMoreWorkspaceTasks(page: number, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
+    async listMoreWorkspaceTasks(page: number, order: TimeOrder = 'NEW'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceListMoreTasks)}?${workspaceListQuery(order, page)}`,
         );
@@ -130,7 +131,7 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async searchWorkspaceTasks(q: string, order: 'NEWEST' | 'OLDEST' = 'NEWEST'): Promise<WorkspaceListResponse> {
+    async searchWorkspaceTasks(q: string, order: TimeOrder = 'NEW'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceSearchTasks)}?${workspaceSearchQuery(q, order)}`,
         );
@@ -138,11 +139,7 @@ export const ChainlistTimelineService = {
         return res.data;
     },
 
-    async searchMoreWorkspaceTasks(
-        q: string,
-        page: number,
-        order: 'NEWEST' | 'OLDEST' = 'NEWEST',
-    ): Promise<WorkspaceListResponse> {
+    async searchMoreWorkspaceTasks(q: string, page: number, order: TimeOrder = 'NEW'): Promise<WorkspaceListResponse> {
         const res = await api.get<WorkspaceListResponse>(
             `${endpointPath(ApiEndpoint.chainlist.workspaceSearchMoreTasks)}?${workspaceSearchQuery(q, order, page)}`,
         );

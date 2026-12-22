@@ -1,5 +1,7 @@
 import dayjs from 'utils/dayjs';
-import { api, apiCall, endpointPath, operationQueue, ApiEndpoint, throwOnFailure } from 'services/apiClient';
+import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import type { PaginationMeta } from 'utils/pagination';
+import type { DeviceNameOrder } from '@shared/device-order';
 
 export interface AttendancePunch {
     status: 'IN' | 'OUT';
@@ -37,6 +39,11 @@ export interface AttendanceDevice {
     created_at?: string;
 }
 
+export interface AttendanceDevicePage {
+    devices: AttendanceDevice[];
+    pagination: PaginationMeta;
+}
+
 export type AttendanceDeviceOption = Pick<AttendanceDevice, 'id' | 'name' | 'timezone'>;
 
 export interface DeviceFormData {
@@ -44,9 +51,16 @@ export interface DeviceFormData {
     timezone: string;
 }
 
-export type DeviceUpdateData = DeviceFormData;
+export interface DevicePairingCode {
+    code: string;
+    expires_at: number;
+}
 
-export const isTempDeviceId = (id: string) => id.startsWith('temp_device_');
+interface DeviceLimitCheckResponse {
+    limit_reached: boolean;
+}
+
+export const isTempDeviceId = (id: string) => id.startsWith('temp_');
 
 export const SYSTEM_DEVICE_ID = 'c000000000000000000000000';
 
@@ -87,39 +101,59 @@ function groupByDate(records: RawRecord[]): AttendanceDayRow[] {
 }
 
 export const AttendanceService = {
-    async listDevices(): Promise<AttendanceDevice[]> {
-        const res = await apiCall<AttendanceDevice[]>(ApiEndpoint.attendance.listDevices);
+    async listDevices(order: DeviceNameOrder = 'ASC'): Promise<AttendanceDevice[]> {
+        const res = await apiCall<AttendanceDevice[]>(ApiEndpoint.attendance.listDevices, { query: { order } });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
+        return res.data;
+    },
+
+    async searchDevices(q: string, page = 1, order: DeviceNameOrder = 'ASC'): Promise<AttendanceDevicePage> {
+        const res = await apiCall<AttendanceDevicePage>(ApiEndpoint.attendance.searchDevices, {
+            query: { q, page: String(page), order },
+        });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;
     },
 
     async listRecordDeviceOptions(): Promise<AttendanceDeviceOption[]> {
         const res = await apiCall<AttendanceDeviceOption[]>(ApiEndpoint.attendance.listRecordDeviceOptions);
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load attendance device options');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load device options');
         return res.data;
     },
 
-    async createDevice(payload: DeviceFormData): Promise<AttendanceDevice> {
+    async createDevice(payload: DeviceFormData, optimisticIds: string[]): Promise<AttendanceDevice | null | undefined> {
         const res = await apiCall<AttendanceDevice>(ApiEndpoint.attendance.createDevice, {
             body: payload,
             queueOnOffline: true,
+            optimisticIds,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create device');
-        return res.data;
+        return writeResult(res, 'Failed to create device');
     },
 
-    async updateDevice(id: string, payload: DeviceUpdateData): Promise<AttendanceDevice> {
+    async updateDevice(id: string, payload: DeviceFormData): Promise<AttendanceDevice | null | undefined> {
         const res = await apiCall<AttendanceDevice>(ApiEndpoint.attendance.updateDevice, {
             body: payload,
             params: { id },
             queueOnOffline: true,
         });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update device');
-        return res.data;
+        return writeResult(res, 'Failed to update device');
     },
 
-    async removeDevice(id: string): Promise<void> {
-        await operationQueue.runOrQueue(ApiEndpoint.attendance.removeDevice, undefined, { id });
+    async removeDevice(id: string): Promise<null | undefined> {
+        const res = await apiCall<never>(ApiEndpoint.attendance.removeDevice, { params: { id }, queueOnOffline: true });
+        return writeResult(res, 'Failed to remove device') === undefined ? undefined : null;
+    },
+
+    async checkDeviceLimit(): Promise<boolean> {
+        const res = await apiCall<DeviceLimitCheckResponse>(ApiEndpoint.attendance.checkDeviceLimit);
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to check device limit');
+        return res.data.limit_reached;
+    },
+
+    async pairDevice(id: string): Promise<DevicePairingCode> {
+        const res = await apiCall<DevicePairingCode>(ApiEndpoint.attendance.pairDevice, { params: { id } });
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to create pairing code');
+        return res.data;
     },
 
     async listForEmployee(

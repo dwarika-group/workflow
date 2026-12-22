@@ -2,6 +2,7 @@ import type { LeaveItem } from './types';
 import dayjs, { formatShortDate } from 'utils/dayjs';
 import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { STATUS_LABEL } from './statusOptions';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export const UNKNOWN_TIMETABLE_EMPLOYEE = 'Unknown employee';
 
@@ -30,7 +31,7 @@ export const matchesTimetableDate = (
 export function filterTimetableLeaves(
     leaves: LeaveItem[],
     query: string,
-    order: 'NEWEST' | 'OLDEST',
+    order: TimeOrder,
     findEmployee: (id: string) => { name: string; designation?: string; department?: string } | undefined,
 ): LeaveItem[] {
     const keywords = searchKeywords(query);
@@ -48,5 +49,5 @@ export function filterTimetableLeaves(
                 employee?.department,
             );
         })
-        .sort((a, b) => (order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
+        .sort((a, b) => (order === 'OLD' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)));
 }

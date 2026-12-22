@@ -61,7 +61,7 @@ it('matches quoted phrases, either unquoted word, people and dates in the three 
     expect(ids(await searchDelegated(assigner.id, '"night shift"'))).toEqual([delegated.id]);
     expect(ids(await searchDelegated(assigner.id, '"night shift'))).toEqual([delegated.id]);
     expect(ids(await searchDelegated(assigner.id, '100% ""'))).toEqual([delegated.id]);
-    expect(ids(await searchDelegated(assigner.id, '100_', 1, 'NEWEST', delegated.id))).toEqual([]);
+    expect(ids(await searchDelegated(assigner.id, '100_', 1, 'NEW', delegated.id))).toEqual([]);
     expect(ids(await searchUnplanned(doer.id, '"john doe" "night shift"'))).toEqual(
         expect.arrayContaining([delegated.id, other.id]),
     );
@@ -105,12 +105,12 @@ it('paginates list and search for every tab using the configured page size and o
     });
 
     for (const queryPage of [
-        (page: number) => fetchUnplanned(assigner.id, page, 'NEWEST'),
-        (page: number) => fetchRepeating(assigner.id, page, 'NEWEST'),
-        (page: number) => fetchDelegated(assigner.id, page, 'NEWEST'),
-        (page: number) => searchUnplanned(assigner.id, name, page, 'NEWEST'),
-        (page: number) => searchRepeating(assigner.id, name, page, 'NEWEST'),
-        (page: number) => searchDelegated(assigner.id, name, page, 'NEWEST'),
+        (page: number) => fetchUnplanned(assigner.id, page, 'NEW'),
+        (page: number) => fetchRepeating(assigner.id, page, 'NEW'),
+        (page: number) => fetchDelegated(assigner.id, page, 'NEW'),
+        (page: number) => searchUnplanned(assigner.id, name, page, 'NEW'),
+        (page: number) => searchRepeating(assigner.id, name, page, 'NEW'),
+        (page: number) => searchDelegated(assigner.id, name, page, 'NEW'),
     ]) {
         const first = await queryPage(1);
         expect(first.tasks).toHaveLength(PAGINATION_MAX);

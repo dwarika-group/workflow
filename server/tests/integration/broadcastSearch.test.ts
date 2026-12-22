@@ -46,7 +46,7 @@ it('lists across years and searches quoted phrases, named recipients and dates w
         const fromFixtures = (broadcasts: { id: string }[]) =>
             broadcasts.filter(({ id }) => id === scheduled.id || id === sent.id).map(({ id }) => id);
         expect(fromFixtures((await listBroadcasts()).broadcasts)).toEqual([sent.id, scheduled.id]);
-        expect(fromFixtures((await listBroadcasts(1, 'OLDEST')).broadcasts)).toEqual([scheduled.id, sent.id]);
+        expect(fromFixtures((await listBroadcasts(1, 'OLD')).broadcasts)).toEqual([scheduled.id, sent.id]);
 
         const query = '"night shift" missing';
         const matches = await searchBroadcasts(query, 1, 'scheduled');
@@ -64,9 +64,9 @@ it('lists across years and searches quoted phrases, named recipients and dates w
         expect((await searchBroadcasts(query, 1, 'sent')).broadcasts).toEqual([]);
         expect((await searchBroadcasts('"broadcast operations" 2025 "night shift"')).broadcasts).toHaveLength(2);
 
-        const searchKey = BROADCASTS_SEARCH_KEY('scheduled', 'NEWEST', searchKeywords(query));
+        const searchKey = BROADCASTS_SEARCH_KEY('scheduled', 'NEW', searchKeywords(query));
         expect(await redis.exists(searchKey)).toBe(1);
-        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(1);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEW'))).toBe(1);
 
         expect((await searchBroadcasts('supervisor', 1, 'scheduled')).broadcasts).toHaveLength(1);
         await updateEmployee(recipient.id, { designation: 'Night Coordinator' }, true);
@@ -76,7 +76,7 @@ it('lists across years and searches quoted phrases, named recipients and dates w
         const updatedQuery = 'coordinator missing';
         expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toHaveLength(1);
         expect(await withdrawBroadcast(scheduled.id)).toBe(true);
-        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(0);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEW'))).toBe(0);
         expect((await searchBroadcasts(query, 1, 'scheduled')).broadcasts).toEqual([]);
         expect((await searchBroadcasts(updatedQuery, 1, 'scheduled')).broadcasts).toEqual([]);
         expect(await withdrawBroadcast(scheduled.id)).toBe(false);

@@ -11,7 +11,7 @@ export const timetableDateSchema = z
 
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
     year: optionalListYear,
 });
 

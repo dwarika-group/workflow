@@ -8,7 +8,7 @@ export const iBroadcastParam: ValidationSchema = { schema: paramSchema, type: 'p
 const listSchema = z
     .object({
         page: z.coerce.number().int().min(1).default(1),
-        order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+        order: z.enum(['NEW', 'OLD']).default('NEW'),
     })
     .strict();
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
@@ -42,7 +42,7 @@ const searchSchema = z
         q: z.string().min(1).max(50),
         page: z.coerce.number().int().min(1).default(1),
         tab: z.enum(['scheduled', 'sent', 'all']).default('all'),
-        order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+        order: z.enum(['NEW', 'OLD']).default('NEW'),
     })
     .strict();
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };

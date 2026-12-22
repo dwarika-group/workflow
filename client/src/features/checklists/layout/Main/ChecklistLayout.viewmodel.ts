@@ -12,8 +12,8 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
 import { useStoredList } from 'hooks/useStoredList';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
-import { useAppBar } from 'providers/LayoutProvider';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import type { UndoableAction } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -85,7 +85,7 @@ const LIST_FETCHERS: Record<
     ChecklistKind,
     (
         page: number,
-        filters: Pick<SearchFilters, 'order'>,
+        filters: Pick<TimeFilters, 'order'>,
     ) => Promise<{ tasks: TaskItemData[]; pagination: { current_page: number; has_next: boolean } }>
 > = {
     unplanned: (page, filters) => ChecklistService.getUnplanned(page, filters),
@@ -104,7 +104,8 @@ export function useChecklistLayoutViewModel() {
     const { getEmployeeById } = useEmployeeContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('CHECKLISTS');
-    const { query, filters, register, setHintText, onSearch } = appBar.search;
+    const { query, filters: searchFilters, register, setHintText, onSearch } = appBar.search;
+    const filters = useTimeFilters(searchFilters);
     const listFilters = useMemo(() => ({ order: filters.order }), [filters.order]);
     const listFiltersRef = useRef(listFilters);
     useEffect(() => {

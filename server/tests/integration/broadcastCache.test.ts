@@ -21,7 +21,7 @@ describe('broadcast cache', () => {
     it('caches a new broadcast and refreshes it in place when its repeat is discontinued', async () => {
         const author = await createEmployee(scope, 'broadcast cache');
         await listBroadcasts();
-        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(1);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEW'))).toBe(1);
 
         const scheduledAt = new Date();
         scheduledAt.setUTCFullYear(scheduledAt.getUTCFullYear() + 1, 0, 5);
@@ -32,12 +32,12 @@ describe('broadcast cache', () => {
             scheduled_at: scheduledAt,
             frequency: 'DAILY',
         });
-        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(0);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEW'))).toBe(0);
         expect((await cachedItem(created.id)).broadcast).toMatchObject({ frequency: 'DAILY' });
 
         expect((await listBroadcasts()).broadcasts.map(({ id }) => id)).toContain(created.id);
         await discontinueBroadcast(created.id);
-        expect(await redis.exists(BROADCASTS_LIST_KEY('NEWEST'))).toBe(1);
+        expect(await redis.exists(BROADCASTS_LIST_KEY('NEW'))).toBe(1);
         expect((await cachedItem(created.id)).broadcast).not.toHaveProperty('frequency');
     });
 });

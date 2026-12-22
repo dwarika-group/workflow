@@ -15,6 +15,7 @@ import type { PipelineProjectData } from 'features/pipelines/projects/series/Pro
 import type { PipelineRepeatingData } from 'features/pipelines/repeating/series/RepeatingItem.types';
 import type { BlueprintExportItem } from 'features/pipelines/shared/utility/blueprintTransfer';
 import type { FormSettingDraft } from 'features/pipelines/projects/dialog/FormSettings/FormSettingsDialog.types';
+import type { NameOrder } from 'utils/sortOrder';
 
 interface BlueprintOptionsResponse {
     blueprints: PipelineBlueprintData[];
@@ -98,7 +99,7 @@ export const PipelineService = {
         return res.data.blueprints;
     },
 
-    async getList(page: number, order: 'NEWEST' | 'OLDEST'): Promise<BlueprintListResponse> {
+    async getList(page: number, order: NameOrder): Promise<BlueprintListResponse> {
         const res = await api.get<BlueprintListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.listBlueprints)}?page=${page}&order=${order}`,
         );
@@ -106,7 +107,7 @@ export const PipelineService = {
         return res.data;
     },
 
-    async search(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<BlueprintListResponse> {
+    async search(q: string, page: number, order: NameOrder): Promise<BlueprintListResponse> {
         const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<BlueprintListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchBlueprints)}?${params}`,
@@ -258,7 +259,7 @@ export const PipelineService = {
         return result && result.steps;
     },
 
-    async getProjects(page: number, order: 'NEWEST' | 'OLDEST'): Promise<ProjectListResponse> {
+    async getProjects(page: number, order: NameOrder): Promise<ProjectListResponse> {
         const res = await api.get<ProjectListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.listProjects)}?page=${page}&order=${order}`,
         );
@@ -266,7 +267,7 @@ export const PipelineService = {
         return res.data;
     },
 
-    async searchProjects(q: string, page: number, order: 'NEWEST' | 'OLDEST'): Promise<ProjectListResponse> {
+    async searchProjects(q: string, page: number, order: NameOrder): Promise<ProjectListResponse> {
         const params = new URLSearchParams({ q, page: String(page), order });
         const res = await api.get<ProjectListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchProjects)}?${params}`,

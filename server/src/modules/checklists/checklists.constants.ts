@@ -1,7 +1,7 @@
 import { encodeSearchCacheTerm } from 'util/search.util';
 import type { ChecklistSearchKind } from './checklists.search';
 
-export const CHECKLIST_LIST_ORDERS = ['NEWEST', 'OLDEST'] as const;
+export const CHECKLIST_LIST_ORDERS = ['NEW', 'OLD'] as const;
 
 export const CHECKLIST_LIST_KEY = (kind: ChecklistSearchKind, employeeId: string, order: string): string =>
     `v1:checklists:${kind}:list:${employeeId}:${order}`;

@@ -30,7 +30,6 @@ describe('AttendanceService.listForEmployee averages', () => {
         respondWith({
             id: 'd1',
             name: 'Main Gate',
-            mac_address: 'aa:bb',
             records: [record],
             summary: {
                 avg_check_in_time: '09:05',
@@ -56,7 +55,6 @@ describe('AttendanceService.listForEmployee averages', () => {
         respondWith({
             id: 'd1',
             name: 'Main Gate',
-            mac_address: 'aa:bb',
             records: [record],
             summary: {
                 avg_check_in_time: null,
@@ -77,12 +75,12 @@ describe('AttendanceService.listForEmployee averages', () => {
     });
 
     it('has no averages when the device has no records, or the server sent no summary at all', async () => {
-        respondWith({ id: 'd1', name: 'Main Gate', mac_address: 'aa:bb', records: [], summary: null });
+        respondWith({ id: 'd1', name: 'Main Gate', records: [], summary: null });
         const empty = await AttendanceService.listForEmployee('e1', params);
         expect(empty.rows).toEqual([]);
         expect(empty.averages).toBeNull();
 
-        respondWith({ id: 'd1', name: 'Main Gate', mac_address: 'aa:bb', records: [record] });
+        respondWith({ id: 'd1', name: 'Main Gate', records: [record] });
         const older = await AttendanceService.listForEmployee('e1', params);
         expect(older.rows).toHaveLength(1);
         expect(older.averages).toBeNull();

@@ -10,7 +10,7 @@ import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useModulePermission, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { EMPLOYEES_STORE } from 'providers/EmployeeProvider/EmployeeProvider.cache';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useNameFilters } from 'providers/LayoutProvider';
 import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -26,7 +26,8 @@ import { failureMessage } from 'services/apiClient';
 export function useEmployeeLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('EMPLOYEES');
-    const { query: draftQuery, onSearch, filters, register } = appBar.search;
+    const { query: draftQuery, onSearch, filters: searchFilters, register } = appBar.search;
+    const filters = useNameFilters(searchFilters);
     const { setFakeBusy } = appBar;
     const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { navigate, page } = useNavigationContext();
@@ -71,7 +72,7 @@ export function useEmployeeLayoutViewModel() {
     const displayItems = useMemo(() => {
         const terms = searchKeywords(query);
         const compare = (a: Employee, b: Employee) =>
-            compareEmployeesByDepartmentAndName(a, b) * (filters.order === 'OLDEST' ? -1 : 1);
+            compareEmployeesByDepartmentAndName(a, b) * (filters.order === 'DSC' ? -1 : 1);
         return items
             .filter((employee) => !!employee.is_deleted === (tab === 'INACTIVE'))
             .filter((employee) => {

@@ -8,7 +8,7 @@ const querySchema = z.strictObject({
     from: z.coerce.date(),
     to: z.coerce.date(),
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iQuery: ValidationSchema = { schema: querySchema, type: 'query' };
 

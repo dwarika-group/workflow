@@ -1,7 +1,7 @@
 import { redisRecord } from 'config/redisRecord.config';
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
-import { getCacheRevision, redis } from 'config/cache.config';
+import { redis } from 'config/cache.config';
 import { completeTask } from 'modules/checklists/checklists.service';
 import { requestRevision, verifyTask } from 'modules/checklists/delegated/delegated.service';
 import { toZonedDateKey } from 'util/timezone.util';
@@ -115,7 +115,7 @@ describe('performance disputes', () => {
         checklistTaskIds = rows.map((r) => r.id);
 
         await invalidateDisputes(self!.id);
-        const result = await listDisputes(self!.id, inDays(-7), inDays(7), 1, 'NEWEST');
+        const result = await listDisputes(self!.id, inDays(-7), inDays(7), 1, 'NEW');
         const byName = new Map(result.disputes.map((d) => [d.name, d]));
 
         expect(byName.get('Self-assigned pending task')).toMatchObject({
@@ -152,7 +152,7 @@ describe('performance disputes', () => {
         });
         expect(byName.has('Completed on time')).toBe(false);
 
-        const search = await searchDisputes(self!.id, inDays(-7), inDays(7), '"completed on time"', 1, 'OLDEST');
+        const search = await searchDisputes(self!.id, inDays(-7), inDays(7), '"completed on time"', 1, 'OLD');
         expect(search.disputes).toEqual([expect.objectContaining({ name: 'Completed on time', status: 'COMPLETED' })]);
 
         await prisma.checklistTaskRepeating.delete({ where: { id: rule.id } });
@@ -203,7 +203,7 @@ describe('performance disputes', () => {
         const from = inDays(-7);
         const to = inDays(7);
         const report = await analyzeEmployee(employee.id, { from, to });
-        const { disputes } = await listDisputes(employee.id, from, to, 1, 'NEWEST');
+        const { disputes } = await listDisputes(employee.id, from, to, 1, 'NEW');
 
         expect(new Map(disputes.map((d) => [d.id, d.status]))).toEqual(
             new Map([
@@ -219,7 +219,7 @@ describe('performance disputes', () => {
         expect(disputes.filter((d) => d.status === 'PENDING')).toHaveLength(report.received.pending);
         expect(disputes.filter((d) => d.status === 'DELAYED')).toHaveLength(report.received.delayed);
 
-        const search = await searchDisputes(employee.id, from, to, 'completed', 1, 'NEWEST');
+        const search = await searchDisputes(employee.id, from, to, 'completed', 1, 'NEW');
         expect(search.disputes).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ id: checklistId('Done on time'), status: 'COMPLETED' }),
@@ -246,7 +246,7 @@ describe('performance disputes', () => {
         const report = () => analyzeEmployee(assigner.id, range);
         const doerReport = () => analyzeEmployee(doer.id, range);
         const taskDisputes = async (employeeId: string) =>
-            (await listDisputes(employeeId, from, to, 1, 'NEWEST')).disputes.find((dispute) => dispute.id === task.id);
+            (await listDisputes(employeeId, from, to, 1, 'NEW')).disputes.find((dispute) => dispute.id === task.id);
         const first = await report();
         expect(first.delegated).toMatchObject({ total: 1, completed: 0, delayed: 0, pending: 1 });
         expect(first.received.total).toBe(0);
@@ -310,7 +310,7 @@ describe('performance disputes', () => {
         });
 
         await invalidateDisputes(doer!.id);
-        const result = await listDisputes(doer!.id, inDays(-7), inDays(7), 1, 'NEWEST');
+        const result = await listDisputes(doer!.id, inDays(-7), inDays(7), 1, 'NEW');
         expect(result.disputes).toContainEqual(
             expect.objectContaining({
                 name: 'Verify delivery',

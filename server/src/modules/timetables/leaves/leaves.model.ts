@@ -39,7 +39,7 @@ export const findLeavesForList = (order: string, year?: number): Promise<LeaveRo
     prisma.timetableLeave.findMany({
         select: LEAVE_LIST_SELECT,
         where: buildYearWhere(year, 'date'),
-        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
+        orderBy: [{ date: order === 'OLD' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findLeavesByIds = (ids: string[]): Promise<LeaveRow[]> =>

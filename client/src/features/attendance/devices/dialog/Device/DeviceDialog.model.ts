@@ -1,6 +1,6 @@
-import { TIMEZONE } from 'config/env';
+import { API_URL, TIMEZONE } from 'config/env';
+import countriesData from '@shared/device-countries';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
-import countriesData from './DeviceDialog.countries.json';
 import type { DeviceInitialForm } from './DeviceDialog.types';
 
 export interface DeviceTimezoneOption {
@@ -14,12 +14,30 @@ export interface DeviceCountryOption {
     timezones: DeviceTimezoneOption[];
 }
 
-export const COUNTRIES: DeviceCountryOption[] = countriesData as DeviceCountryOption[];
+const OTHER_COUNTRY = 'Other';
 
-export function pickDefaultCountry(countries: DeviceCountryOption[] = COUNTRIES, timezone: string = TIMEZONE) {
-    return (
-        countries.find((c) => c.timezones.some((t) => t.name === timezone)) ?? countries.find((c) => c.code === '+91')
-    );
+export const DEVICE_SETUP_STEPS = [
+    'Install the app and open it once done.',
+    'Allow camera, location and storage access.',
+    'Point the back camera at this QR code.',
+    'Wait until all employees finish loading.',
+] as const;
+
+export const COUNTRIES: DeviceCountryOption[] = [...(countriesData as DeviceCountryOption[])].sort(
+    (a, b) => Number(a.name === OTHER_COUNTRY) - Number(b.name === OTHER_COUNTRY) || a.name.localeCompare(b.name),
+);
+
+export function findCountryByName(name: string): DeviceCountryOption | undefined {
+    return COUNTRIES.find((c) => c.name === name);
+}
+
+export function pickDefaultTimezone(country: DeviceCountryOption | undefined, timezone: string = TIMEZONE): string {
+    if (!country) return '';
+    return (country.timezones.find((t) => t.name === timezone) ?? country.timezones[0])?.name ?? '';
+}
+
+export function timezoneLabel(zone: DeviceTimezoneOption): string {
+    return `${zone.name.replace(/_/g, ' ')} (UTC${zone.offset})`;
 }
 
 export function findCountryForTimezone(timezone: string | undefined): DeviceCountryOption | undefined {
@@ -30,7 +48,8 @@ export function findCountryForTimezone(timezone: string | undefined): DeviceCoun
 export function deviceFormFromDevice(device: AttendanceDevice): DeviceInitialForm {
     return {
         deviceName: device.name,
-        country_code: findCountryForTimezone(device.timezone)?.code ?? '',
+        country: findCountryForTimezone(device.timezone)?.name ?? '',
+        timezone: device.timezone,
     };
 }
 
@@ -42,10 +61,15 @@ export function rebaseDeviceForm(
     previous: DeviceInitialForm,
     incoming: DeviceInitialForm,
 ): DeviceInitialForm {
+    const placeUntouched = draft.country === previous.country && draft.timezone === previous.timezone;
+    const place = placeUntouched ? incoming : draft;
     return {
         deviceName: keepEditOrTake(draft.deviceName, previous.deviceName, incoming.deviceName),
-        country_code: keepEditOrTake(draft.country_code, previous.country_code, incoming.country_code),
+        country: place.country,
+        timezone: place.timezone,
     };
 }
 
-export const MIN_DEVICE_NAME_CHARS = 1;
+export function deviceQrPayload(id: string, code?: string, api: string = API_URL): string {
+    return JSON.stringify({ id, code, api });
+}

@@ -10,7 +10,7 @@ export const findProjects = (where: Prisma.PipelineProjectWhereInput, order: str
     prisma.pipelineProject.findMany({
         where,
         select: PROJECT_SELECT,
-        orderBy: [{ created_at: order === 'OLDEST' ? 'asc' : 'desc' }, { id: order === 'OLDEST' ? 'asc' : 'desc' }],
+        orderBy: [{ created_at: order === 'OLD' ? 'asc' : 'desc' }, { id: order === 'OLD' ? 'asc' : 'desc' }],
     });
 
 export const findProjectsByIds = (ids: string[]): Promise<ProjectRow[]> =>

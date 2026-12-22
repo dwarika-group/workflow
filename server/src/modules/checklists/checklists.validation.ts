@@ -9,7 +9,7 @@ export type TaskParam = z.infer<typeof paramSchema>;
 
 const listSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('OLDEST'),
+    order: z.enum(['NEW', 'OLD']).default('OLD'),
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
@@ -17,7 +17,7 @@ const searchSchema = z.object({
     q: z.string().min(1).max(50),
     task_id: z.string().cuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
 

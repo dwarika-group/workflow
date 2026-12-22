@@ -8,7 +8,7 @@ export type { ProjectParam, RowParam } from 'modules/chainlists/chainlists.valid
 const rowListQuerySchema = z.object({
     blueprint_id: z.string().cuid().optional(),
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iRowListQuery: ValidationSchema = { schema: rowListQuerySchema, type: 'query' };
 
@@ -16,7 +16,7 @@ const rowSearchQuerySchema = z.object({
     blueprint_id: z.string().cuid().optional(),
     q: z.string().min(1).max(50),
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iRowSearchQuery: ValidationSchema = { schema: rowSearchQuerySchema, type: 'query' };
 

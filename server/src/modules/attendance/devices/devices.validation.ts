@@ -1,20 +1,52 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
+import { DEVICE_NAME_MAX, DEVICE_NAME_MIN, DEVICE_TIMEZONE_MAX } from 'util/deviceLimits';
+import { NAIVE_TIMESTAMP } from 'modules/attendance/records/records.validation';
+import { DEVICE_PUNCH_BATCH_MAX } from './devices.constants';
 
 export { iDeviceParam } from 'modules/attendance/attendance.validation';
 export type { DeviceParam } from 'modules/attendance/attendance.validation';
 
-const deviceCreateSchema = z.object({
-    name: z.string().min(1).max(100),
-    timezone: z.string().min(1).max(50),
+const deviceFormSchema = z.object({
+    name: z.string().trim().min(DEVICE_NAME_MIN).max(DEVICE_NAME_MAX),
+    timezone: z.string().min(1).max(DEVICE_TIMEZONE_MAX),
 });
-export const iDeviceCreate: ValidationSchema = { schema: deviceCreateSchema, type: 'body' };
+export const iDeviceForm: ValidationSchema = { schema: deviceFormSchema, type: 'body' };
 
-const deviceUpdateSchema = z.object({
-    name: z.string().min(1).max(100),
-    timezone: z.string().min(1).max(50),
+const listSchema = z
+    .object({
+        order: z.enum(['ASC', 'DSC']).default('ASC'),
+    })
+    .strict();
+export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
+
+const searchSchema = z
+    .object({
+        q: z.string().min(1).max(50),
+        page: z.coerce.number().int().min(1).default(1),
+        order: z.enum(['ASC', 'DSC']).default('ASC'),
+    })
+    .strict();
+export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
+
+const pairingCodeSchema = z.object({ code: z.string().min(1).max(128) });
+export const iPairingCode: ValidationSchema = { schema: pairingCodeSchema, type: 'body' };
+
+const deviceEmployeeParamSchema = z.object({ device_id: z.string().cuid(), employee_id: z.string().cuid() });
+export const iDeviceEmployeeParam: ValidationSchema = { schema: deviceEmployeeParamSchema, type: 'params' };
+
+const punchSchema = z.object({
+    employee_id: z.string().cuid(),
+    status: z.enum(['IN', 'OUT']),
+    checked_at: z.string().regex(NAIVE_TIMESTAMP, 'Timestamp is invalid.'),
 });
-export const iDeviceUpdate: ValidationSchema = { schema: deviceUpdateSchema, type: 'body' };
+const punchBatchSchema = z.array(punchSchema).min(1).max(DEVICE_PUNCH_BATCH_MAX);
+export const iPunchBatch: ValidationSchema = { schema: punchBatchSchema, type: 'body' };
 
-export type DeviceCreateBody = z.infer<typeof deviceCreateSchema>;
-export type DeviceUpdateBody = z.infer<typeof deviceUpdateSchema>;
+export type PairingCodeBody = z.infer<typeof pairingCodeSchema>;
+export type DeviceEmployeeParam = z.infer<typeof deviceEmployeeParamSchema>;
+export type PunchEntry = z.infer<typeof punchSchema>;
+export type DeviceFormBody = z.infer<typeof deviceFormSchema>;
+export type ListQuery = z.infer<typeof listSchema>;
+export type SearchQuery = z.infer<typeof searchSchema>;
+export type DeviceOrder = ListQuery['order'];

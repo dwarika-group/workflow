@@ -8,7 +8,7 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
 import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { setStoreQuery } from 'providers/LayoutProvider/queryStore';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -49,6 +49,7 @@ import {
     withCreatedDiscredit,
 } from './AnalyzeLayout.model';
 import type { DiscreditDialogInstance, DiscreditSearchState, DisputesState } from './AnalyzeLayout.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export function useAnalyzeLayoutViewModel() {
     const { employees: employeeRecords, subscribeEmployeeUpdated, getEmployeeById } = useEmployeeContext();
@@ -56,7 +57,15 @@ export function useAnalyzeLayoutViewModel() {
     const { params, page } = useNavigationContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('PERFORMANCE');
-    const { query, filters, register, applyRegisteredConfig, setHistorySource, onSearch } = appBar.search;
+    const {
+        query,
+        filters: searchFilters,
+        register,
+        applyRegisteredConfig,
+        setHistorySource,
+        onSearch,
+    } = appBar.search;
+    const filters = useTimeFilters(searchFilters);
     const { canWrite, writeLocked } = useModuleMode('PERFORMANCE');
     const hasWriteAccess = useHasWriteAccess('PERFORMANCE');
     const { user } = useAuthContext();
@@ -200,7 +209,7 @@ export function useAnalyzeLayoutViewModel() {
     );
 
     const fetchDiscredits = useCallback(
-        async (deducteeId: string, order: 'NEWEST' | 'OLDEST', page = 1) => {
+        async (deducteeId: string, order: TimeOrder, page = 1) => {
             const owner = ownerIdRef.current;
             if (!owner) return;
             const request = Symbol();
@@ -697,7 +706,7 @@ export function useAnalyzeLayoutViewModel() {
     }, [query]);
 
     const loadDiscreditSearch = useCallback(
-        async (deducteeId: string, term: string, order: 'NEWEST' | 'OLDEST', page = 1) => {
+        async (deducteeId: string, term: string, order: TimeOrder, page = 1) => {
             const key = JSON.stringify([deducteeId, term, order]);
             if (loadMoreRef.current.has(key) && page !== 1) return;
             loadMoreRef.current.add(key);
@@ -806,7 +815,7 @@ export function useAnalyzeLayoutViewModel() {
             : [...currentDiscredits]
     ).sort((a, b) => {
         const byDate = Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id.localeCompare(b.id);
-        return filters.order === 'OLDEST' ? byDate : -byDate;
+        return filters.order === 'OLD' ? byDate : -byDate;
     });
     const discreditHasNext = discreditSearchQuery ? (discreditSearch?.hasNext ?? false) : (basePage?.hasNext ?? false);
 

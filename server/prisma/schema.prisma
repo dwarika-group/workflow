@@ -945,12 +945,12 @@ model PipelineRepeating {
 }
 
 model AttendanceDevice {
-  id            String       @id() @default(cuid())
-  name          String       @db.VarChar(100)
-  timezone      String       @db.VarChar(50)
-  created_at    DateTime     @default(now())
-  updated_at    DateTime     @default(now()) @updatedAt()
-  attendances   Attendance[]
+  id          String       @id() @default(cuid())
+  name        String       @db.VarChar(100)
+  timezone    String       @db.VarChar(50)
+  created_at  DateTime     @default(now())
+  updated_at  DateTime     @default(now()) @updatedAt()
+  attendances Attendance[]
 }
 
 model Attendance {
@@ -964,6 +964,7 @@ model Attendance {
   created_at  DateTime         @default(now())
   updated_at  DateTime         @default(now()) @updatedAt()
 
+  @@unique([device_id, employee_id, status, checked_at])
   @@index([employee_id, checked_at])
   @@index([employee_id, device_id, checked_at])
 }

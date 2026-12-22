@@ -11,7 +11,7 @@ export type DiscreditParam = z.infer<typeof discreditParamSchema>;
 
 const listSchema = z.strictObject({
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iList: ValidationSchema = { schema: listSchema, type: 'query' };
 
@@ -33,7 +33,7 @@ export const iModify: ValidationSchema = { schema: modifySchema, type: 'body' };
 const searchSchema = z.strictObject({
     q: z.string().min(1).max(50),
     page: z.coerce.number().int().min(1).default(1),
-    order: z.enum(['NEWEST', 'OLDEST']).default('NEWEST'),
+    order: z.enum(['NEW', 'OLD']).default('NEW'),
 });
 export const iSearch: ValidationSchema = {
     schema: searchSchema,

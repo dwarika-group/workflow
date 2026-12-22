@@ -43,7 +43,7 @@ const dropClosureLists = (): Promise<void> => dropCachedPattern(CLOSURES_LIST_PA
 
 export const fetchClosures = async (
     page: number = 1,
-    order: ListQuery['order'] = 'NEWEST',
+    order: ListQuery['order'] = 'NEW',
     year?: number,
 ): Promise<ClosureListResult> => {
     const { items, pagination } = await cacheAsideList({

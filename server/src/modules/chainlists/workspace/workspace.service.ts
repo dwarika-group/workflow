@@ -62,7 +62,7 @@ const compareWorkspaceOrder = (
     order: string,
 ) => {
     if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
-    const direction = order === 'OLDEST' ? 1 : -1;
+    const direction = order === 'OLD' ? 1 : -1;
     return direction * ((a.planned_at ?? 0) - (b.planned_at ?? 0)) || a.id.localeCompare(b.id);
 };
 
@@ -98,7 +98,7 @@ const fetchScopedWorkspaceTasks = async (employeeId: string, ids: string[]) => {
 export const fetchWorkspaceTasks = async (
     employeeId: string,
     page: number = 1,
-    order: string = 'NEWEST',
+    order: string = 'NEW',
 ): Promise<WorkspaceTasksResult> => {
     const { items, pagination } = await cacheAsideList({
         idsKey: WORKSPACE_LIST_KEY(employeeId, order),
@@ -116,7 +116,7 @@ export const queryWorkspaceTasks = async (
     q: string,
     employeeId: string,
     page: number = 1,
-    order: string = 'NEWEST',
+    order: string = 'NEW',
 ): Promise<WorkspaceTasksResult> => {
     const term = searchKeywords(q);
     if (!term.length) return { tasks: [], pagination: EMPTY_PAGE };

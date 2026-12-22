@@ -74,7 +74,7 @@ const withCascadeTransaction = async <T>(run: (tx: Prisma.TransactionClient, sta
 };
 
 const rowOrderBy = (order: string): Prisma.ChainlistRowOrderByWithRelationInput[] => {
-    const direction = order === 'OLDEST' ? 'asc' : 'desc';
+    const direction = order === 'OLD' ? 'asc' : 'desc';
     return [{ serial_number: direction }, { created_at: direction }, { id: direction }];
 };
 
@@ -88,14 +88,14 @@ export const compareRowsByOrder =
             a.serial_number - b.serial_number ||
             a.created_at.getTime() - b.created_at.getTime() ||
             (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-        return order === 'OLDEST' ? ascending : -ascending;
+        return order === 'OLD' ? ascending : -ascending;
     };
 
 export const findBlueprints = (where: Prisma.PipelineBlueprintWhereInput, order: string): Promise<BlueprintRow[]> =>
     prisma.pipelineBlueprint.findMany({
         where,
         select: BLUEPRINT_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
+        orderBy: { created_at: order === 'OLD' ? 'asc' : 'desc' },
     });
 
 export const findStepDoerIds = (stepIds: string[]) =>
@@ -125,7 +125,7 @@ export const findProjects = (where: Prisma.PipelineProjectWhereInput, order: str
     prisma.pipelineProject.findMany({
         where,
         select: PROJECT_SELECT,
-        orderBy: { created_at: order === 'OLDEST' ? 'asc' : 'desc' },
+        orderBy: { created_at: order === 'OLD' ? 'asc' : 'desc' },
     });
 
 export const findProjectForUpdateCheck = (id: string) =>
@@ -243,7 +243,7 @@ export const findTimelineRowsByProject = (
     projectId: string,
     blueprintIds: string[],
     where: Prisma.ChainlistRowWhereInput = {},
-    order: string = 'NEWEST',
+    order: string = 'NEW',
 ): Promise<RowRow[]> =>
     prisma.chainlistRow.findMany({
         where: { project_id: projectId, blueprint_id: { in: blueprintIds }, ...where },

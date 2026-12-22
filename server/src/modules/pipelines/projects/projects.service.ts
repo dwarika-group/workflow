@@ -13,7 +13,7 @@ import {
     invalidatePipelineSearchesOf,
     listPipelineRows,
     searchPipelineRows,
-    type PipelineOrder,
+    type PipelineNameOrder,
 } from 'modules/pipelines/pipelines.list';
 import { invalidateBlueprint } from 'modules/pipelines/blueprints/blueprints.service';
 import { refreshPublicForms, syncProjectAccessOnDoerListChange } from 'modules/chainlists/chainlists.service';
@@ -90,7 +90,7 @@ export const updateProjectFormSetting = async (
 const projectSource = (isWrite: boolean, employeeId: string | null) => ({
     submodule: 'projects' as const,
     load: async (): Promise<ShapedProject[]> =>
-        (await shapeProjectsWithForms(await findProjects({}, 'NEWEST'))).filter((project) =>
+        (await shapeProjectsWithForms(await findProjects({}, 'NEW'))).filter((project) =>
             canReadPipelineRecord(isWrite, employeeId, project.doer_ids),
         ),
     loadByIds: async (ids: string[]): Promise<ShapedProject[]> => shapeProjectsWithForms(await findProjectsByIds(ids)),
@@ -100,14 +100,13 @@ export const fetchProjects = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
-    order: PipelineOrder = 'NEWEST',
+    order: PipelineNameOrder = 'ASC',
 ): Promise<ProjectSearchResult> => {
     const { items, pagination } = await listPipelineRows(projectSource(isWrite, employeeId), {
         isWrite,
         employeeId,
         page,
         order,
-        byName: true,
     });
     return { projects: items, pagination };
 };
@@ -115,13 +114,13 @@ export const fetchProjects = async (
 export const queryProjects = async (
     q: string,
     page: number,
-    order: PipelineOrder,
+    order: PipelineNameOrder,
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<ProjectSearchResult> => {
     const { items, pagination } = await searchPipelineRows(
         projectSource(isWrite, employeeId),
-        { isWrite, employeeId, page, order, byName: true },
+        { isWrite, employeeId, page, order },
         q,
         (rows, terms) =>
             findProjectSearchIds(

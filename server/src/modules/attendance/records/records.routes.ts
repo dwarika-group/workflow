@@ -4,12 +4,10 @@ import { group } from 'middleware/group.middleware';
 import { csrf } from 'middleware/csrf.middleware';
 import { access } from 'middleware/token.middleware';
 import { permit } from 'middleware/permission.middleware';
-import { list, create, listDeviceOptions } from './records.controller';
-import { iEmployeeParam, iList, iCreate } from './records.validation';
+import { list, listDeviceOptions } from './records.controller';
+import { iEmployeeParam, iList } from './records.validation';
 
 const router = safeRouter();
-
-router.post('/create', create, [validate(iCreate)]);
 
 router.use([csrf, access]);
 

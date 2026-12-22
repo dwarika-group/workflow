@@ -20,7 +20,7 @@ import type { RepeatingDialogPayload, RepeatingViewRecord } from 'features/pipel
 import type { RepeatingDialogInstance } from './PipelinesLayout.types';
 import { RepeatingService } from 'features/pipelines/repeating/service/RepeatingService';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
@@ -54,7 +54,7 @@ export function usePipelinesRepeating({
     enqueue,
 }: {
     page: ModuleId;
-    filters: SearchFilters;
+    filters: TimeFilters;
     projects: PipelineProjectData[];
     projectIdsBeingRemoved: ReadonlySet<string>;
     ownerIdRef: RefObject<string | null>;
@@ -76,7 +76,7 @@ export function usePipelinesRepeating({
         [ownerIdRef],
     );
     const [repeatingPagination, setRepeatingPagination] = useState<{
-        order: SearchFilters['order'];
+        order: TimeFilters['order'];
         page: number;
         hasNext: boolean;
     } | null>(null);

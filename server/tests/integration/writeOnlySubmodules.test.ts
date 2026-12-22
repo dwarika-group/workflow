@@ -65,9 +65,12 @@ it('blocks READ users from Devices and Delegated management routes', async () =>
     const request = await signIn('READ');
     for (const [path, method] of [
         ['/attendance/devices/list', 'GET'],
+        ['/attendance/devices/search?q=gate', 'GET'],
         ['/attendance/devices/create', 'POST'],
         [`/attendance/devices/${SYSTEM_DEVICE_ID}/modify`, 'PUT'],
         [`/attendance/devices/${SYSTEM_DEVICE_ID}/remove`, 'DELETE'],
+        ['/attendance/devices/limit', 'GET'],
+        [`/attendance/devices/${SYSTEM_DEVICE_ID}/pair`, 'POST'],
         ['/checklists/delegated/list', 'GET'],
         ['/checklists/delegated/search?q=task', 'GET'],
         [`/checklists/delegated/${SYSTEM_DEVICE_ID}/verify`, 'PATCH'],
@@ -90,11 +93,21 @@ it('keeps WRITE lists available and removes the device time endpoint', async () 
     const request = await signIn('WRITE');
     for (const path of [
         '/attendance/devices/list',
+        '/attendance/devices/list?order=DSC',
+        '/attendance/devices/search?q=gate',
+        '/attendance/devices/search?q=gate&order=DSC',
+        '/attendance/devices/limit',
         '/checklists/delegated/list',
         '/checklists/delegated/search?q=task',
     ]) {
         expect((await request(path)).status, path).toBe(200);
     }
+    expect((await request('/attendance/devices/search?q=')).status).toBe(422);
+    expect((await request('/attendance/devices/list?order=NAME')).status).toBe(422);
+    const search = await request('/attendance/devices/search?q=system');
+    expect(await search.json()).toMatchObject({
+        data: { devices: [], pagination: { current_page: 1, total_pages: 1, has_next: false } },
+    });
     expect((await request(`/attendance/devices/${SYSTEM_DEVICE_ID}/time`)).status).toBe(404);
 });
 

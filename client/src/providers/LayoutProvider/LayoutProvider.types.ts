@@ -1,9 +1,18 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ModuleId } from 'routes/NavigationContext';
 import type { SearchHistoryEntry, SearchHistoryModule } from 'hooks/useSearchHistory';
+import type { NameOrder, SortOrder, TimeOrder } from 'utils/sortOrder';
 
 export interface SearchFilters {
-    order: 'NEWEST' | 'OLDEST';
+    order: SortOrder;
+}
+
+export interface TimeFilters extends SearchFilters {
+    order: TimeOrder;
+}
+
+export interface NameFilters extends SearchFilters {
+    order: NameOrder;
 }
 
 type OrderToggleMode = boolean | 'disabled';

@@ -1,6 +1,7 @@
 import { startTransition, useState, useEffect, useCallback, useRef } from 'react';
 import type { ModuleId } from 'routes/NavigationContext';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { SearchFilters, TimeFilters } from 'providers/LayoutProvider';
+import { toTimeOrder } from 'utils/sortOrder';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { SearchResults } from './ChecklistLayout.types';
@@ -22,7 +23,7 @@ export function useChecklistSearch({
     reconnectTick,
 }: {
     page: ModuleId;
-    filters: SearchFilters;
+    filters: TimeFilters;
     query: string;
     onSearch: (cb: (q: string, f: SearchFilters) => void) => void;
     enqueue: (opts: { message: string }) => void;
@@ -72,12 +73,12 @@ export function useChecklistSearch({
 
     const activeSearch = useRef<{
         term: string;
-        order: SearchFilters['order'];
+        order: TimeFilters['order'];
         pending: Map<TabKind, TaskItemData[]> | null;
     } | null>(null);
     const getSearchTerm = useCallback(() => activeSearch.current?.term, []);
 
-    const runSearch = (term: string, filter: SearchFilters) => {
+    const runSearch = (term: string, filter: TimeFilters) => {
         const request = { term, order: filter.order, pending: new Map<TabKind, TaskItemData[]>() };
         activeSearch.current = request;
         return Promise.all([
@@ -140,7 +141,7 @@ export function useChecklistSearch({
             return;
         }
         setSearchQuery(trimmed);
-        void runSearch(trimmed, f);
+        void runSearch(trimmed, { order: toTimeOrder(f.order) });
     });
 
     useEffect(() => {

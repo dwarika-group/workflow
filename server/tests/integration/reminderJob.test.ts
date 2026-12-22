@@ -176,7 +176,7 @@ describe('three-hour reminder', () => {
             new Date(Date.now() - 86400000),
             new Date(Date.now() + 86400000),
             1,
-            'NEWEST',
+            'NEW',
         );
 
         expect(disputes.map((d) => d.id).sort()).toEqual(

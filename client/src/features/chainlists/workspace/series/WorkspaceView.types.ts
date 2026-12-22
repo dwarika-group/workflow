@@ -3,8 +3,9 @@ import type {
     ChainlistFileUpload,
 } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import type { RowFormField, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export interface WorkspaceTask {
     id: string;
@@ -36,7 +37,7 @@ export interface WorkspaceSlotState {
 }
 
 export interface WorkspaceSlotHandle {
-    searchTasks: (q: string, order: 'NEWEST' | 'OLDEST') => void;
+    searchTasks: (q: string, order: TimeOrder) => void;
 }
 
 export interface WorkspaceViewOwnProps {
@@ -46,6 +47,6 @@ export interface WorkspaceViewOwnProps {
     writeLocked: boolean;
     blueprints: ChainlistBlueprintData[];
     hasFreshBlueprints: boolean;
-    filters: SearchFilters;
+    filters: TimeFilters;
     onStateChange: (state: WorkspaceSlotState) => void;
 }

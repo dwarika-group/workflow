@@ -1047,6 +1047,7 @@ model Attendance {
 
     @@index([employee_id, checked_at])
     @@index([employee_id, device_id, checked_at])
+    @@unique([device_id, employee_id, status, checked_at])
 
     @@allow('all', true)
 }

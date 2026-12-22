@@ -93,11 +93,8 @@ export const createSingleTask = (
     client: Client = prisma,
 ): Promise<TaskRow> => client.checklistTask.create({ data, select: SEARCH_TASK_SELECT });
 
-export const findTaskIdsByWhere = async (
-    where: Prisma.ChecklistTaskWhereInput,
-    order = 'OLDEST',
-): Promise<string[]> => {
-    const direction = order === 'OLDEST' ? 'asc' : 'desc';
+export const findTaskIdsByWhere = async (where: Prisma.ChecklistTaskWhereInput, order = 'OLD'): Promise<string[]> => {
+    const direction = order === 'OLD' ? 'asc' : 'desc';
     const rows = await prisma.checklistTask.findMany({
         where,
         select: { id: true },

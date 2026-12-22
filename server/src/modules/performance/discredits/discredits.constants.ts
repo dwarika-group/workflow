@@ -1,6 +1,6 @@
 import { encodeSearchCacheTerm } from 'util/search.util';
 
-export const DISCREDIT_ORDERS = ['NEWEST', 'OLDEST'] as const;
+export const DISCREDIT_ORDERS = ['NEW', 'OLD'] as const;
 
 export const DISCREDITS_LIST_KEY = (deducteeId: string, order: string): string =>
     `v1:performance:discredits:list:${deducteeId}:${order}`;

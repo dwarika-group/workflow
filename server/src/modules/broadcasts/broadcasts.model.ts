@@ -37,7 +37,7 @@ export async function findOrderedBroadcastIds(
     tab: SearchQuery['tab'] = 'all',
     terms?: readonly string[],
 ): Promise<string[]> {
-    const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const scope =
         tab === 'scheduled'
             ? Prisma.sql`message.executed_at IS NULL`

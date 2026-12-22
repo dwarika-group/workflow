@@ -1,6 +1,7 @@
 import { apiCall, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 interface BroadcastListPage {
     broadcasts: BroadcastItemData[];
@@ -17,11 +18,11 @@ interface CreateBroadcastPayload {
 
 interface GetListParams {
     page?: number;
-    order?: 'NEWEST' | 'OLDEST';
+    order?: TimeOrder;
 }
 
 export const BroadcastService = {
-    async getList({ page = 1, order = 'NEWEST' }: GetListParams = {}): Promise<BroadcastListPage> {
+    async getList({ page = 1, order = 'NEW' }: GetListParams = {}): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.getList, {
             query: { page: String(page), order },
         });
@@ -45,12 +46,12 @@ export const BroadcastService = {
         q,
         page = 1,
         tab = 'all',
-        order = 'NEWEST',
+        order = 'NEW',
     }: {
         q: string;
         page?: number;
         tab?: 'scheduled' | 'sent' | 'all';
-        order?: 'NEWEST' | 'OLDEST';
+        order?: TimeOrder;
     }): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.search, {
             query: { q, page: String(page), tab, order },

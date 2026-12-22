@@ -67,8 +67,8 @@ describe('checklist order after a live assignment', () => {
         const middle = { ...task('b'), planned_at: '2026-12-02' };
         const late = { ...task('c'), planned_at: '2026-12-03' };
         const updated = replaceChecklistPage([middle, late], [early, late], new Set([middle.id]), []);
-        expect(orderChecklistTasks(updated, { order: 'OLDEST' })).toEqual([early, middle, late]);
-        expect(orderChecklistTasks(updated, { order: 'NEWEST' })).toEqual([late, middle, early]);
+        expect(orderChecklistTasks(updated, { order: 'OLD' })).toEqual([early, middle, late]);
+        expect(orderChecklistTasks(updated, { order: 'NEW' })).toEqual([late, middle, early]);
     });
 
     it('places a new task among the existing due dates in either order across years', () => {
@@ -79,8 +79,8 @@ describe('checklist order after a live assignment', () => {
         const nextYear = { ...task('e'), planned_at: '2027-01-01' };
         const tasks = [assigned, late, mid, nextYear, early];
 
-        expect(orderChecklistTasks(tasks, { order: 'OLDEST' })).toEqual([early, mid, assigned, late, nextYear]);
-        expect(orderChecklistTasks(tasks, { order: 'NEWEST' })).toEqual([nextYear, late, assigned, mid, early]);
+        expect(orderChecklistTasks(tasks, { order: 'OLD' })).toEqual([early, mid, assigned, late, nextYear]);
+        expect(orderChecklistTasks(tasks, { order: 'NEW' })).toEqual([nextYear, late, assigned, mid, early]);
     });
 });
 

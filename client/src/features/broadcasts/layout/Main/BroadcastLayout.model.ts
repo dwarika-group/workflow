@@ -1,5 +1,5 @@
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import { matchesSearch } from 'utils/searchKeywords';
 import dayjs from 'utils/dayjs';
 import type { Employee } from 'providers/EmployeeProvider';
@@ -45,10 +45,10 @@ export function matchesBroadcast(
     );
 }
 
-export function orderBroadcasts(items: BroadcastItemData[], { order }: SearchFilters): BroadcastItemData[] {
+export function orderBroadcasts(items: BroadcastItemData[], { order }: TimeFilters): BroadcastItemData[] {
     const byId = new Map(items.map((item) => [item.id, item]));
     const date = ({ broadcast }: BroadcastItemData) =>
         Date.parse(broadcast.executed_at ?? broadcast.scheduled_at ?? broadcast.created_at);
-    const direction = order === 'OLDEST' ? 1 : -1;
+    const direction = order === 'OLD' ? 1 : -1;
     return [...byId.values()].sort((a, b) => direction * (date(a) - date(b) || a.id.localeCompare(b.id)));
 }

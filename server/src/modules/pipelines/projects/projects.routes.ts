@@ -1,4 +1,4 @@
-import { iPipelineList, iPipelineSearch } from 'modules/pipelines/pipelines.validation';
+import { iPipelineNameList, iPipelineNameSearch } from 'modules/pipelines/pipelines.validation';
 import { iProjectBlueprintParam } from 'modules/chainlists/chainlists.validation';
 import { validate } from 'middleware/validation.middleware';
 import { safeRouter } from 'middleware/error.middleware';
@@ -22,8 +22,8 @@ router.use([csrf, access]);
 
 router.use(
     group('/projects', permit('PIPELINES', 'READ'), (r) => {
-        r.get('/list', listProjects, [validate(iPipelineList)]);
-        r.get('/search', searchProjects, [validate(iPipelineSearch)]);
+        r.get('/list', listProjects, [validate(iPipelineNameList)]);
+        r.get('/search', searchProjects, [validate(iPipelineNameSearch)]);
     }),
 );
 

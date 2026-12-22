@@ -31,8 +31,8 @@ describe('timetable item cache', () => {
         createdIds.push(leave!.id);
         expect(JSON.parse((await redisRecord.get(LEAVE_ITEM_KEY(leave!.id)))!)).toMatchObject({ note });
 
-        await fetchLeaves(1, 'NEWEST');
-        expect(await redis.exists(LEAVES_LIST_KEY('NEWEST'))).toBe(1);
+        await fetchLeaves(1, 'NEW');
+        expect(await redis.exists(LEAVES_LIST_KEY('NEW'))).toBe(1);
 
         await modifyLeave(leave!.id, {
             employee_id: employee!.id,
@@ -40,14 +40,14 @@ describe('timetable item cache', () => {
             date: soon(),
             status: 'ON_DUTY',
         });
-        expect(await redis.exists(LEAVES_LIST_KEY('NEWEST'))).toBe(1);
+        expect(await redis.exists(LEAVES_LIST_KEY('NEW'))).toBe(1);
         expect(JSON.parse((await redisRecord.get(LEAVE_ITEM_KEY(leave!.id)))!)).toMatchObject({
             note: `${note} edited`,
         });
 
         expect(await deleteLeave(leave!.id)).toBe(true);
         expect(await redis.exists(LEAVE_ITEM_KEY(leave!.id))).toBe(0);
-        expect(await redis.exists(LEAVES_LIST_KEY('NEWEST'))).toBe(0);
+        expect(await redis.exists(LEAVES_LIST_KEY('NEW'))).toBe(0);
         expect(await deleteLeave(leave!.id)).toBe(false);
         await expect(
             modifyLeave(leave!.id, { employee_id: employee!.id, note, date: soon(), status: 'ON_DUTY' }),

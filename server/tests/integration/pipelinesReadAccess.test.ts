@@ -246,32 +246,38 @@ describe('Pipelines lists in read mode', () => {
             ]);
         }
         const byName = [fixtures[1]!, fixtures[0]!, fixtures[2]!];
-        for (const [collection, oldest, newest] of [
+        for (const [collection, [reversed, reversedIds], [natural, naturalIds]] of [
             [
                 'blueprints',
-                byName.map(({ blueprint }) => blueprint.id).reverse(),
-                byName.map(({ blueprint }) => blueprint.id),
+                ['DSC', byName.map(({ blueprint }) => blueprint.id).reverse()],
+                ['ASC', byName.map(({ blueprint }) => blueprint.id)],
             ],
-            ['projects', byName.map(({ project }) => project.id).reverse(), byName.map(({ project }) => project.id)],
+            [
+                'projects',
+                ['DSC', byName.map(({ project }) => project.id).reverse()],
+                ['ASC', byName.map(({ project }) => project.id)],
+            ],
             [
                 'repeating',
-                fixtures.map(({ repeating }) => repeating.id),
-                fixtures.map(({ repeating }) => repeating.id).reverse(),
+                ['OLD', fixtures.map(({ repeating }) => repeating.id)],
+                ['NEW', fixtures.map(({ repeating }) => repeating.id).reverse()],
             ],
         ] as const) {
             for (const path of [`/${collection}/list?`, `/${collection}/search?q=pipelinetag&`]) {
-                expect(ids(await listed(await reader.call('GET', `${path}order=OLDEST`), collection))).toEqual(
-                    oldest.slice(0, PAGINATION_MAX),
+                expect(ids(await listed(await reader.call('GET', `${path}order=${reversed}`), collection))).toEqual(
+                    reversedIds.slice(0, PAGINATION_MAX),
                 );
-                expect(ids(await listed(await reader.call('GET', `${path}order=NEWEST`), collection))).toEqual(
-                    newest.slice(0, PAGINATION_MAX),
+                expect(ids(await listed(await reader.call('GET', `${path}order=${natural}`), collection))).toEqual(
+                    naturalIds.slice(0, PAGINATION_MAX),
                 );
-                if (PAGINATION_MAX < oldest.length) {
+                if (PAGINATION_MAX < reversedIds.length) {
                     expect(
-                        ids(await listed(await reader.call('GET', `${path}order=OLDEST&page=2`), collection)),
-                    ).toEqual(oldest.slice(PAGINATION_MAX, PAGINATION_MAX * 2));
+                        ids(await listed(await reader.call('GET', `${path}order=${reversed}&page=2`), collection)),
+                    ).toEqual(reversedIds.slice(PAGINATION_MAX, PAGINATION_MAX * 2));
                 }
             }
+            const rejected = collection === 'repeating' ? 'ASC' : 'NEW';
+            expect((await reader.call('GET', `/${collection}/list?order=${rejected}`)).status).toBe(422);
         }
     });
 
@@ -282,7 +288,7 @@ describe('Pipelines lists in read mode', () => {
         const hidden = await scheduleFor('cached hidden pipeline', writer.employee.id);
 
         await writer.call('GET', '/blueprints/list');
-        const blueprintsKey = PIPELINE_LIST_KEY('blueprints', true, writer.employee.id, 'NEWEST');
+        const blueprintsKey = PIPELINE_LIST_KEY('blueprints', true, writer.employee.id, 'ASC');
         expect(await redis.exists(blueprintsKey)).toBe(1);
         const blueprintItemKey = PIPELINE_ITEM_KEY('blueprints', blueprint.id);
         expect(await redis.exists(blueprintItemKey)).toBe(1);
@@ -290,7 +296,7 @@ describe('Pipelines lists in read mode', () => {
         expect(ids(blueprints)).toEqual([blueprint.id]);
 
         const projects = await listed(await reader.call('GET', '/projects/list'), 'projects');
-        const projectsKey = PIPELINE_LIST_KEY('projects', false, reader.employee.id, 'NEWEST');
+        const projectsKey = PIPELINE_LIST_KEY('projects', false, reader.employee.id, 'ASC');
         expect(await redis.exists(projectsKey)).toBe(1);
         const projectItemKey = PIPELINE_ITEM_KEY('projects', project.id);
         expect(await redis.exists(projectItemKey)).toBe(1);
@@ -301,7 +307,7 @@ describe('Pipelines lists in read mode', () => {
         expect(await redis.exists(projectsKey)).toBe(1);
 
         await writer.call('GET', '/repeating/list');
-        const repeatingKey = PIPELINE_LIST_KEY('repeating', true, writer.employee.id, 'NEWEST');
+        const repeatingKey = PIPELINE_LIST_KEY('repeating', true, writer.employee.id, 'NEW');
         expect(await redis.exists(repeatingKey)).toBe(1);
         const repeatingItemKey = PIPELINE_ITEM_KEY('repeating', repeating.id);
         expect(await redis.exists(repeatingItemKey)).toBe(1);

@@ -109,7 +109,7 @@ describe('chainlist SQL search', () => {
     it('matches timeline rows on stored answers, dates, serials, steps and people', async () => {
         const { doer, parent, project, row } = await setup();
         const find = async (term: string) =>
-            (await findTimelineSearchRows(project.id, [parent.id], [term], 'NEWEST')).map(({ id }) => id);
+            (await findTimelineSearchRows(project.id, [parent.id], [term], 'NEW')).map(({ id }) => id);
 
         for (const term of [
             'acme',

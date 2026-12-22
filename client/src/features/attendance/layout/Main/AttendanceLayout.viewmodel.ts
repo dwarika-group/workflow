@@ -1,4 +1,3 @@
-import { matchesSearch, searchKeywords } from 'utils/searchKeywords';
 import { useSubmittedSearch } from 'providers/LayoutProvider/useSubmittedSearch';
 import { filterTimetableLeaves } from 'features/timetables/shared/utility/timetableSearch';
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, startTransition } from 'react';
@@ -15,13 +14,13 @@ import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { Employee } from 'providers/EmployeeProvider';
 import { AttendanceService, SYSTEM_DEVICE_ID } from 'features/attendance/shared/service/AttendanceService';
+import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import type {
     AttendanceDayRow,
     AttendancePunch,
     AttendanceDeviceOption,
 } from 'features/attendance/shared/service/AttendanceService';
 import type { FilterValues } from 'features/attendance/records/dialog/Filter';
-import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useLeaveEditor } from 'features/timetables/leave/hooks/useLeaveEditor';
 import { useDialog } from 'components';
@@ -35,7 +34,9 @@ import {
 } from 'features/attendance/records/AttendanceRecords.cache';
 import { TABS, buildDisplayRows, buildAttendanceCsv, summarizeAttendance } from './AttendanceLayout.model';
 import { sortDevicesByName } from 'features/attendance/devices/deviceList.model';
+import { toNameOrder, toTimeOrder } from 'utils/sortOrder';
 import { useAttendanceDevices } from './useAttendanceDevices';
+import { useDeviceSearch } from './useDeviceSearch';
 import { useAttendanceCalendar } from './useAttendanceCalendar';
 import { failureMessage } from 'services/apiClient';
 
@@ -56,8 +57,17 @@ export function useAttendanceLayoutViewModel() {
     const { page, params } = useNavigationContext();
     const { enqueue } = useToastContext();
     const appBar = useAppBar('ATTENDANCE');
-    const { query: draftQuery, onSearch, filters, register, setEnabled, setHintText, setHistorySource } = appBar.search;
-    const { setBusyMode, setFakeBusy } = appBar;
+    const {
+        query: draftQuery,
+        onSearch,
+        filters,
+        register,
+        applyRegisteredConfig,
+        setEnabled,
+        setHintText,
+        setHistorySource,
+    } = appBar.search;
+    const { setFakeBusy } = appBar;
     const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { canRead: hasAttendance, canWrite: hasWriteAccess } = useModulePermission('ATTENDANCE');
     const { canWrite, writeLocked } = useModuleMode('ATTENDANCE');
@@ -89,11 +99,12 @@ export function useAttendanceLayoutViewModel() {
         [canWrite, writeLocked],
     );
 
-    const orderToggle = tab === 'RECORDS' ? RECORDS_ORDER_TOGGLE : tab === 'LEAVES';
+    const orderToggle = tab === 'RECORDS' ? RECORDS_ORDER_TOGGLE : tab === 'LEAVES' || tab === 'DEVICES';
     if (page === 'ATTENDANCE')
         register({
             searchEnabled: tab === 'LEAVES' || tab === 'DEVICES',
             orderToggle,
+            alphabeticalSort: tab === 'DEVICES',
             hint: `Search ${tab === 'DEVICES' ? 'devices' : 'leaves'}…`,
         });
 
@@ -155,6 +166,12 @@ export function useAttendanceLayoutViewModel() {
         yearRef.current = year;
     }, [year]);
 
+    const deviceOrder = toNameOrder(filters.order);
+    const shownDevicesRef = useRef<AttendanceDevice[]>([]);
+    const deviceSearchRef = useRef<{ refresh: () => void; dropItem: (id: string) => void } | null>(null);
+    const refreshDeviceSearch = useCallback(() => deviceSearchRef.current?.refresh(), []);
+    const dropSearchedDevice = useCallback((id: string) => deviceSearchRef.current?.dropItem(id), []);
+
     const attendanceDevices = useAttendanceDevices({
         page,
         canManageDevices: hasWriteAccess,
@@ -168,10 +185,23 @@ export function useAttendanceLayoutViewModel() {
             setDevice(null);
             setReportId(null);
         },
+        onDevicesChanged: refreshDeviceSearch,
+        onDeviceRemoved: dropSearchedDevice,
+        shownDevicesRef,
         enqueue,
-        setBusyMode,
     });
     const { deviceOptions, reportDeviceOptions } = attendanceDevices;
+    const deviceSearch = useDeviceSearch({
+        ownerId: user?.id ?? null,
+        active: page === 'ATTENDANCE' && tab === 'DEVICES' && hasWriteAccess,
+        query,
+        order: deviceOrder,
+        devices: deviceOptions,
+        enqueue,
+    });
+    useEffect(() => {
+        deviceSearchRef.current = deviceSearch;
+    });
     const preferredDeviceId = scoped.get(ScopedKey.dialog.device, SYSTEM_DEVICE_ID);
     const preferredDevice = reportDeviceOptions.find((candidate) => candidate.id === preferredDeviceId) ?? null;
     const preferredEmployeeId = scoped.get(ScopedKey.dialog.attendance.employee, '');
@@ -182,12 +212,13 @@ export function useAttendanceLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'ATTENDANCE') return;
+        applyRegisteredConfig();
         setEnabled({ search: tab !== 'RECORDS', orderToggle });
         if (tab === 'LEAVES') setHintText('Search leaves…');
         if (tab === 'DEVICES') setHintText('Search devices…');
         setHistorySource(tab === 'LEAVES' ? 'LEAVES' : tab === 'DEVICES' ? 'DEVICES' : null);
         return () => setHistorySource(null);
-    }, [page, tab, orderToggle, setEnabled, setHintText, setHistorySource]);
+    }, [page, tab, orderToggle, applyRegisteredConfig, setEnabled, setHintText, setHistorySource]);
 
     useLayoutEffect(() => {
         if (page !== 'ATTENDANCE') return;
@@ -321,7 +352,7 @@ export function useAttendanceLayoutViewModel() {
             filterTimetableLeaves(
                 leaves.filter(({ employee_id }) => employee_id === user?.id),
                 query,
-                filters.order,
+                toTimeOrder(filters.order),
                 getEmployeeById,
             ),
         [leaves, user?.id, query, getEmployeeById, filters.order],
@@ -375,20 +406,22 @@ export function useAttendanceLayoutViewModel() {
     }, [employee, rows.length, displayRows]);
 
     const managedDevices = useMemo(
-        () => sortDevicesByName(deviceOptions.filter((d) => d.id !== SYSTEM_DEVICE_ID)),
-        [deviceOptions],
+        () =>
+            sortDevicesByName(
+                deviceOptions.filter((d) => d.id !== SYSTEM_DEVICE_ID),
+                deviceOrder,
+            ),
+        [deviceOptions, deviceOrder],
     );
 
-    const deviceKeywords = useMemo(() => searchKeywords(query), [query]);
-    const displayDevices = useMemo(
-        () =>
-            tab === 'DEVICES' && query.trim()
-                ? managedDevices.filter((d) =>
-                      matchesSearch(deviceKeywords, d.name, findCountryForTimezone(d.timezone)?.name),
-                  )
-                : managedDevices,
-        [tab, query, deviceKeywords, managedDevices],
-    );
+    const displayDevices = deviceSearch.searching ? deviceSearch.items : managedDevices;
+    useEffect(() => {
+        shownDevicesRef.current = displayDevices;
+    }, [displayDevices]);
+    const deviceServerPage = deviceSearch.searching
+        ? { hasNextPage: deviceSearch.hasNextPage, onLoadMore: deviceSearch.loadMore }
+        : undefined;
+    const devicePaginationResetKey = JSON.stringify([tab, query, filters.order]);
 
     const placeholder =
         tab === 'RECORDS' && displayRows.length === 0
@@ -450,6 +483,7 @@ export function useAttendanceLayoutViewModel() {
         attendanceSummary,
         averages,
         displayDevices,
-        managedDevices,
+        deviceServerPage,
+        devicePaginationResetKey,
     };
 }

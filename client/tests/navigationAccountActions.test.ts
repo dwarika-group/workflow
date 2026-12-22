@@ -159,7 +159,7 @@ vi.mock('providers/LayoutProvider/AppBarLayout.viewmodel', () => ({
         searchPlaceholder: state.searchEnabled ? 'Search employees…' : 'Search is unavailable…',
         searchEnabled: state.searchEnabled,
         orderDisabled: state.orderDisabled,
-        filters: { order: 'OLDEST' },
+        filters: { order: 'OLD' },
         showHistory: true,
         showBusy: false,
         user: { id: 'self', name: 'Person Name', designation: 'Role' },

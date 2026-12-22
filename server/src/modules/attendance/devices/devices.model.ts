@@ -1,50 +1,74 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { SYSTEM_DEVICE_ID } from './devices.constants';
-
-const DEVICE_METADATA_SELECT = {
-    id: true,
-    name: true,
-    timezone: true,
-    created_at: true,
-};
-
-const DEVICE_SELECT = DEVICE_METADATA_SELECT;
-
-export const DEVICE_LIMIT = 100;
+import { DEVICE_MAX, TIMEZONE } from 'config/env.config';
+import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
+import DEVICE_COUNTRIES from 'util/deviceCountries.json';
+import { err } from 'util/errors.util';
+import { sortDevicesByName } from 'util/deviceOrder';
+import { DEVICE_SELECT, SYSTEM_DEVICE_ID } from './devices.constants';
+import type { DeviceFormBody, DeviceOrder } from './devices.validation';
 
 export type DeviceRow = Prisma.AttendanceDeviceGetPayload<{ select: typeof DEVICE_SELECT }>;
 
-export type DeviceMetadata = Prisma.AttendanceDeviceGetPayload<{ select: typeof DEVICE_METADATA_SELECT }>;
+export const findDevicesForList = async (order: DeviceOrder): Promise<DeviceRow[]> =>
+    sortDevicesByName(await prisma.attendanceDevice.findMany({ select: DEVICE_SELECT }), order);
 
-export const findDeviceMetadata = (): Promise<DeviceMetadata[]> =>
-    prisma.attendanceDevice.findMany({
-        select: DEVICE_METADATA_SELECT,
-        orderBy: { name: 'asc' },
-        take: DEVICE_LIMIT,
-    });
+const countryZones = (term: string): string[] =>
+    DEVICE_COUNTRIES.filter(({ name }) => name.toLowerCase().includes(term)).flatMap(({ timezones }) =>
+        timezones.map(({ name }) => name),
+    );
 
-export const countDevices = (): Promise<number> =>
-    prisma.attendanceDevice.count({ where: { id: { not: SYSTEM_DEVICE_ID } } });
+function matchesTerm(term: string, pattern: string) {
+    const zones = countryZones(term);
+    return Prisma.sql`(
+        lower(device.name) LIKE ${pattern}
+        OR lower(device.timezone) LIKE ${pattern}
+        OR lower(replace(replace(device.timezone, '_', ' '), '/', ' ')) LIKE ${pattern}
+        ${zones.length ? Prisma.sql`OR device.timezone IN (${Prisma.join(zones)})` : Prisma.empty}
+        OR ${searchIndexedDateSql(Prisma.sql`device.created_at`, term, pattern, TIMEZONE)}
+    )`;
+}
 
-export const createDeviceRow = (data: Prisma.AttendanceDeviceUncheckedCreateInput): Promise<DeviceRow> =>
-    prisma.attendanceDevice.create({ data, select: DEVICE_SELECT });
+export async function findOrderedDeviceIds(order: DeviceOrder, terms: readonly string[]): Promise<string[]> {
+    const rows = await prisma.$queryRaw<{ id: string; name: string }[]>`
+        SELECT device.id, device.name FROM "AttendanceDevice" device
+        WHERE device.id <> ${SYSTEM_DEVICE_ID}
+        AND ${anySearchTermSql(terms, matchesTerm)}
+    `;
+    return sortDevicesByName(rows, order).map(({ id }) => id);
+}
 
-export const findDeviceId = (id: string) => prisma.attendanceDevice.findUnique({ where: { id }, select: { id: true } });
-
-export const findDevicesByIds = (ids: string[]) =>
+export const findDevicesByIds = (ids: string[]): Promise<DeviceRow[]> =>
     prisma.attendanceDevice.findMany({
         where: { id: { in: ids } },
-        select: { id: true, timezone: true },
+        select: DEVICE_SELECT,
     });
 
-export const updateDeviceRow = (id: string, data: Prisma.AttendanceDeviceUncheckedUpdateInput): Promise<DeviceRow> =>
-    prisma.attendanceDevice.update({ where: { id }, data, select: DEVICE_SELECT });
+export const countUserDevices = (client: Prisma.TransactionClient = prisma): Promise<number> =>
+    client.attendanceDevice.count({ where: { id: { not: SYSTEM_DEVICE_ID } } });
 
-export const deleteDeviceRow = (id: string) => prisma.attendanceDevice.delete({ where: { id } });
-
-export const findDeviceBasic = (id: string) =>
-    prisma.attendanceDevice.findUnique({
-        where: { id },
-        select: { id: true, name: true },
+export const createDeviceRow = (data: DeviceFormBody): Promise<DeviceRow> =>
+    prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('attendance-device'))::text`;
+        if ((await countUserDevices(tx)) >= DEVICE_MAX) throw err('Device limit reached.', 409);
+        return tx.attendanceDevice.create({ data, select: DEVICE_SELECT });
     });
+
+export const updateDeviceRow = (id: string, data: DeviceFormBody): Promise<DeviceRow | null> =>
+    prisma.$transaction(async (tx) => {
+        if (!(await tx.attendanceDevice.findUnique({ where: { id }, select: { id: true } }))) return null;
+        return tx.attendanceDevice.update({ where: { id }, data, select: DEVICE_SELECT });
+    });
+
+const LINKED_ROW_ERRORS = new Set(['P2003', 'P2039']);
+
+export const deleteDeviceRow = async (id: string): Promise<boolean> => {
+    try {
+        return (await prisma.attendanceDevice.deleteMany({ where: { id } })).count > 0;
+    } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && LINKED_ROW_ERRORS.has(error.code)) {
+            throw err('Device has attendance records.', 409);
+        }
+        throw error;
+    }
+};

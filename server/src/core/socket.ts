@@ -1,5 +1,5 @@
 import type { Server as HttpServer } from 'http';
-import { Server } from 'socket.io';
+import { Server, type Socket } from 'socket.io';
 import { cookieValues, isCurrentSession, verifyAccess, verifyFirst } from 'util/token.util';
 import logger from 'util/logger.util';
 import { recordInteraction } from 'modules/attendance/activity/activity.service';
@@ -14,6 +14,7 @@ declare module 'socket.io' {
 
 const SOCKET_PATH = '/api/v1/ws';
 const PUBLIC_NAMESPACE = '/public-forms';
+const DEVICE_NAMESPACE = '/attendance-devices';
 const PUBLIC_FORM_ID = /^[cC][^\s:-]{8,63}$/;
 const PUBLIC_FORM_ROOM = /^project:([^:]+):([^:]+)$/;
 
@@ -29,8 +30,33 @@ export type PublicFormMessage =
 
 type PublicFormResolver = (target: PublicFormTarget, password: string | null) => Promise<PublicFormMessage | null>;
 
+export interface DeviceSocketIdentity {
+    deviceId: string;
+    pairingId: string;
+    room: string;
+}
+
+type DeviceSocketVerifier = (token: string | null, deviceId: string) => Promise<DeviceSocketIdentity>;
+
 let io: Server | undefined;
 let resolvePublicForm: PublicFormResolver | undefined;
+let verifyDeviceSocket: DeviceSocketVerifier | undefined;
+
+export const setDeviceSocketVerifier = (verifier: DeviceSocketVerifier): void => {
+    verifyDeviceSocket = verifier;
+};
+
+const readSocketDeviceId = (socket: Socket): string | null => {
+    const fromAuth = (socket.handshake.auth as { device_id?: unknown } | undefined)?.device_id;
+    const value = fromAuth ?? socket.handshake.query.device_id;
+    return typeof value === 'string' && value !== '' ? value : null;
+};
+
+const readSocketDeviceToken = (socket: Socket): string | null => {
+    const fromAuth = (socket.handshake.auth as { token?: unknown } | undefined)?.token;
+    if (typeof fromAuth === 'string' && fromAuth !== '') return fromAuth;
+    return /^Bearer\s+(\S+)$/i.exec(socket.handshake.headers.authorization?.trim() ?? '')?.[1] ?? null;
+};
 
 export const setPublicFormResolver = (resolver: PublicFormResolver): void => {
     resolvePublicForm = resolver;
@@ -115,6 +141,27 @@ export const setup = (httpServer: HttpServer): Server => {
         });
     });
 
+    const devices = io.of(DEVICE_NAMESPACE);
+    devices.use(async (socket, next) => {
+        const deviceId = readSocketDeviceId(socket);
+        if (!verifyDeviceSocket || !deviceId) return next(new Error('Authentication is required here.'));
+        try {
+            socket.data.device = await verifyDeviceSocket(readSocketDeviceToken(socket), deviceId);
+            next();
+        } catch {
+            next(new Error('Authentication failed, please retry.'));
+        }
+    });
+
+    devices.on('connection', (socket) => {
+        const { room } = socket.data.device as DeviceSocketIdentity;
+        socket.join(room);
+        logger.info(`[Socket] ${socket.id} connected → ${room}`);
+        socket.on('disconnect', (reason) => {
+            logger.info(`[Socket] ${socket.id} disconnected (${reason})`);
+        });
+    });
+
     io.of(PUBLIC_NAMESPACE).on('connection', (socket) => {
         let joinRevision = 0;
         let watchedForm: string | undefined;
@@ -143,6 +190,8 @@ export const setup = (httpServer: HttpServer): Server => {
 export const getIo = (): Server | undefined => io;
 
 export const getPublicNamespace = () => io?.of(PUBLIC_NAMESPACE);
+
+export const getDeviceNamespace = () => io?.of(DEVICE_NAMESPACE);
 
 export const publicFormRoom = (projectId: string, blueprintId: string): string => `project:${projectId}:${blueprintId}`;
 

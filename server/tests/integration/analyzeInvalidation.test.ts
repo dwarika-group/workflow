@@ -100,7 +100,7 @@ describe('analyze cache invalidation', () => {
         expect(after.received.total).toBe(before.received.total - 1);
 
         expect((await fetchProjects(1, false, emp!.id)).projects.map(({ id }) => id)).not.toContain(project.id);
-        const { projects } = await queryProjects('analyze', 1, 'NEWEST', false, other!.id);
+        const { projects } = await queryProjects('analyze', 1, 'ASC', false, other!.id);
         expect(projects.map(({ id }) => id)).toContain(project.id);
 
         await invalidateAnalyze(other!.id);
@@ -117,7 +117,7 @@ describe('analyze cache invalidation', () => {
         });
         const { from, to } = range();
         const report = () => analyzeEmployee(employee!.id, { from, to });
-        const search = () => searchDisputes(employee!.id, from, to, `"${step.name}"`, 1, 'NEWEST');
+        const search = () => searchDisputes(employee!.id, from, to, `"${step.name}"`, 1, 'NEW');
         await invalidateAnalyze(employee!.id);
         const before = await report();
         expect((await search()).disputes.some(({ id }) => id === row.tasks[0]!.id)).toBe(true);

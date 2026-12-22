@@ -27,7 +27,7 @@ export const findDiscreditBasic = (id: string) =>
     prisma.performanceDiscredit.findUnique({ where: { id }, select: { deductee_id: true } });
 
 export const findDiscredits = (deducteeId: string, order: string, terms: readonly string[] = []) => {
-    const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const match = anySearchTermSql(
         terms,
         (term, pattern) => Prisma.sql`(

@@ -91,10 +91,10 @@ it('returns holidays through the current year and rolls the cached list over at 
         const { holidays } = await fetchHolidays();
         expect(holidays).toEqual(expect.arrayContaining([expect.objectContaining({ id: current.id })]));
         expect(holidays.every(({ date }) => date < '2100-01-01')).toBe(true);
-        expect((await fetchHolidays(1, 'NEWEST', 2098)).holidays).toEqual(
+        expect((await fetchHolidays(1, 'NEW', 2098)).holidays).toEqual(
             expect.arrayContaining([expect.objectContaining({ id: past.id })]),
         );
-        expect((await fetchHolidays(1, 'NEWEST', 2100)).holidays).toEqual([]);
+        expect((await fetchHolidays(1, 'NEW', 2100)).holidays).toEqual([]);
 
         const updated = await modifyHoliday(current.id, 'HALF_DAY');
         expect(updated.holidays.map(({ id }) => id)).toEqual([current.id]);
@@ -108,9 +108,9 @@ it('returns holidays through the current year and rolls the cached list over at 
         );
     } finally {
         await redis.del(
-            HOLIDAYS_LIST_KEY('NEWEST', 2099),
-            HOLIDAYS_LIST_KEY('NEWEST', 2099, 2098),
-            HOLIDAYS_LIST_KEY('NEWEST', 2100),
+            HOLIDAYS_LIST_KEY('NEW', 2099),
+            HOLIDAYS_LIST_KEY('NEW', 2099, 2098),
+            HOLIDAYS_LIST_KEY('NEW', 2100),
             ...[past, current, future].map(({ id }) => HOLIDAY_ITEM_KEY(id)),
         );
     }
@@ -454,10 +454,10 @@ it('preserves closure authorship and rejects occupied or out-of-range dates on e
     );
     createdClosureIds.push(...closures.map(({ id }) => id));
     expect(closures[0]?.employee_id).toBe(employee_id);
-    const { closures: listed } = await fetchClosures(1, 'NEWEST');
+    const { closures: listed } = await fetchClosures(1, 'NEW');
     expect(listed).toEqual(expect.arrayContaining(closures));
-    expect(iList.schema.parse({ year: 'Throughout' })).toEqual({ page: 1, order: 'NEWEST', year: undefined });
-    expect((await fetchClosures(1, 'NEWEST', 2026)).closures.map(({ id }) => id)).not.toContain(closures[2]!.id);
+    expect(iList.schema.parse({ year: 'Throughout' })).toEqual({ page: 1, order: 'NEW', year: undefined });
+    expect((await fetchClosures(1, 'NEW', 2026)).closures.map(({ id }) => id)).not.toContain(closures[2]!.id);
     expect(listed.findIndex(({ id }) => id === closures[2]!.id)).toBeLessThan(
         listed.findIndex(({ id }) => id === closures[0]!.id),
     );

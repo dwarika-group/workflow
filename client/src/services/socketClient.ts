@@ -2,6 +2,7 @@ import type { OperationReconciliation } from 'services/apiClient';
 import type { ProjectFormEntry } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { FormFieldConfig } from 'components/FormEngine';
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
+import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import { io, type Socket } from 'socket.io-client';
 import { API_ORIGIN } from 'services/apiOrigin';
 import type { Frequency } from 'components';
@@ -267,8 +268,8 @@ export interface SocketEmployeeRecord {
 export interface ServerToClientEvents {
     'employees:pin:modify': (data: { locked_at: string } | PinRemoval) => void;
     'attendance:records:create': (data: { record: SocketAttendanceRecord }) => void;
-    'attendance:device:create': (data: { id: string }) => void;
-    'attendance:device:modify': (data: { id: string }) => void;
+    'attendance:device:create': (data: { device: AttendanceDevice }) => void;
+    'attendance:device:modify': (data: { device: AttendanceDevice }) => void;
     'attendance:device:remove': (data: { id: string }) => void;
     'employees:note:modify': (data: { content: string }) => void;
     'employees:create': (data: { employee: SocketEmployee; profile_changed?: boolean }) => void;

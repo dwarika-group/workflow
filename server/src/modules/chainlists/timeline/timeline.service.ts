@@ -57,8 +57,8 @@ const loadOptionBlueprints = () =>
     cacheAsideItems({
         idsKey: TIMELINE_OPTIONS_BLUEPRINTS_KEY,
         itemKey: TIMELINE_BLUEPRINT_ITEM_KEY,
-        rebuild: () => findBlueprints({}, 'NEWEST'),
-        fetchMissing: (ids) => findBlueprints({ id: { in: ids } }, 'NEWEST'),
+        rebuild: () => findBlueprints({}, 'NEW'),
+        fetchMissing: (ids) => findBlueprints({ id: { in: ids } }, 'NEW'),
         shape: shapeBlueprint,
     });
 
@@ -66,8 +66,8 @@ const loadOptionProjects = (isWrite: boolean, employeeId: string | null) =>
     cacheAsideItems({
         idsKey: TIMELINE_OPTIONS_PROJECTS_KEY(isWrite, employeeId),
         itemKey: TIMELINE_PROJECT_ITEM_KEY,
-        rebuild: async () => findProjects(await projectOptionsWhere(isWrite, employeeId), 'NEWEST'),
-        fetchMissing: (ids) => findProjects({ id: { in: ids } }, 'NEWEST'),
+        rebuild: async () => findProjects(await projectOptionsWhere(isWrite, employeeId), 'NEW'),
+        fetchMissing: (ids) => findProjects({ id: { in: ids } }, 'NEW'),
         shape: shapeProject,
     });
 
@@ -264,7 +264,7 @@ export const fetchTimelineRows = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
-    order: string = 'NEWEST',
+    order: string = 'NEW',
 ): Promise<TimelineRowsResult> => {
     const blueprintIds = await resolveVisibleBlueprintIds(projectId, blueprintId, isWrite, employeeId);
     if (blueprintIds.length === 0) return { blueprints: [] };
@@ -303,7 +303,7 @@ export const queryTimelineRows = async (
     q: string,
     blueprintId: string | undefined,
     page: number = 1,
-    order: string = 'NEWEST',
+    order: string = 'NEW',
     isWrite: boolean = true,
     employeeId: string | null = null,
 ): Promise<TimelineRowsResult> => {

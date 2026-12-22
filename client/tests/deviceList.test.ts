@@ -1,69 +1,114 @@
 import { describe, it, expect } from 'vitest';
 import {
+    matchesDevice,
+    mergeDeviceSearchResults,
     sortDevicesByName,
-    withCreatedDevice,
-    withPendingDevice,
-    withSavedDevice,
 } from 'features/attendance/devices/deviceList.model';
+import { searchKeywords } from 'utils/searchKeywords';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 
 const device = (id: string, over: Partial<AttendanceDevice> = {}): AttendanceDevice => ({
     id,
     name: `Device ${id}`,
-    serial_number: `SN-${id}`,
-    mac_address: `MAC-${id}`,
-    wifi_ssid: 'office',
-    wifi_password: 'secret',
     timezone: 'Asia/Kolkata',
+    created_at: '2026-12-01T06:30:00.000Z',
     ...over,
 });
 
-describe('devices while Undo shows', () => {
-    it('shows a new device at once and drops it on Undo', () => {
-        const temp = device('temp_device_1', { serial_number: 'SN-9', mac_address: 'MAC-9' });
-        const shown = withPendingDevice([device('a')], { kind: 'show', device: temp });
-        expect(shown.map((d) => d.id)).toEqual(['a', 'temp_device_1']);
-        expect(withPendingDevice(shown, { kind: 'drop', id: temp.id }).map((d) => d.id)).toEqual(['a']);
+describe('device list order', () => {
+    it('sorts temporary and saved devices by name, then id', () => {
+        const list = [
+            device('z', { name: 'Zulu' }),
+            device('temp_device_1', { name: 'Middle' }),
+            device('b', { name: 'Alpha' }),
+            device('a', { name: 'Alpha' }),
+        ];
+        expect(sortDevicesByName(list).map(({ id }) => id)).toEqual(['a', 'b', 'temp_device_1', 'z']);
+        expect(sortDevicesByName(list, 'ASC').map(({ id }) => id)).toEqual(['a', 'b', 'temp_device_1', 'z']);
     });
 
-    it('shows an edit at once and puts the old values back on Undo', () => {
-        const old = device('a');
-        const edited = { ...old, name: 'Renamed' };
-        const shown = withPendingDevice([old], { kind: 'show', device: edited });
-        expect(shown[0]!.name).toBe('Renamed');
-        expect(withPendingDevice(shown, { kind: 'restore', device: old })[0]).toBe(old);
+    it('sorts Z to A, then id descending, for DSC', () => {
+        const list = [
+            device('b', { name: 'Alpha' }),
+            device('z', { name: 'Zulu' }),
+            device('a', { name: 'Alpha' }),
+            device('temp_device_1', { name: 'Middle' }),
+        ];
+        expect(sortDevicesByName(list, 'DSC').map(({ id }) => id)).toEqual(['z', 'temp_device_1', 'b', 'a']);
+    });
+});
+
+describe('device search', () => {
+    const gate = device('a', { name: 'Front Gate' });
+    const matches = (query: string) => matchesDevice(gate, searchKeywords(query));
+
+    it('matches the name, timezone and country shown on the card', () => {
+        expect(matches('front')).toBe(true);
+        expect(matches('kolkata')).toBe(true);
+        expect(matches('india')).toBe(true);
     });
 
-    it('swaps the temporary device for the saved one in the same place', () => {
-        const list = [device('a'), device('temp_device_1'), device('b')];
-        expect(withSavedDevice(list, device('real'), 'temp_device_1').map((d) => d.id)).toEqual(['a', 'real', 'b']);
+    it('matches the created date in the card and long forms', () => {
+        expect(matches('Dec 1, 2026')).toBe(true);
+        expect(matches('tuesday december')).toBe(true);
+        expect(matches('01/12/2026')).toBe(true);
     });
 
-    it('lets the live update replace its temporary twin instead of adding a second card', () => {
-        const temp = device('temp_device_1', { serial_number: 'SN-9', mac_address: 'MAC-9' });
-        const created = device('real', { serial_number: 'SN-9', mac_address: 'MAC-9' });
-        const afterEvent = withCreatedDevice([device('a'), temp], created);
-        expect(afterEvent.map((d) => d.id)).toEqual(['a', 'real']);
-        expect(withSavedDevice(afterEvent, created, 'temp_device_1').map((d) => d.id)).toEqual(['a', 'real']);
+    it('matches the shared date forms the server search uses', () => {
+        expect(matches('tue dec 1, 2026')).toBe(true);
+        expect(matches('2026-12-01')).toBe(true);
+        expect(matches('01/12')).toBe(true);
+        expect(matches('12')).toBe(true);
+        expect(matches('02/12/2026')).toBe(false);
     });
 
-    it('shows temporary, saved, and restored devices in alphabetical order', () => {
-        const list = [device('a', { name: 'Alpha' }), device('z', { name: 'Zulu' })];
-        const temp = device('temp_device_1', { name: 'Middle' });
-        const pending = withPendingDevice(list, { kind: 'show', device: temp });
-        expect(sortDevicesByName(pending).map(({ name }) => name)).toEqual(['Alpha', 'Middle', 'Zulu']);
+    it('matches the time zone with spaces and the Other country for UTC', () => {
+        expect(matches('asia kolkata')).toBe(true);
+        expect(matchesDevice(device('u', { name: 'Gate', timezone: 'UTC' }), searchKeywords('other'))).toBe(true);
+    });
 
-        const saved = device('m', { name: 'Middle' });
-        expect(sortDevicesByName(withSavedDevice(pending, saved, temp.id)).map(({ id }) => id)).toEqual([
-            'a',
-            'm',
-            'z',
+    it('does not match text the card never shows', () => {
+        expect(matches('warehouse')).toBe(false);
+    });
+});
+
+describe('device name order', () => {
+    it('sorts mixed-case names with localeCompare like the server', () => {
+        const list = [device('1', { name: 'Zebra' }), device('2', { name: 'apple' }), device('3', { name: 'beta' })];
+        expect(sortDevicesByName(list, 'ASC').map(({ name }) => name)).toEqual(['apple', 'beta', 'Zebra']);
+        expect(sortDevicesByName(list, 'DSC').map(({ name }) => name)).toEqual(['Zebra', 'beta', 'apple']);
+    });
+});
+
+describe('device search results', () => {
+    const terms = searchKeywords('gate');
+    const saved = [device('b', { name: 'Back gate' }), device('f', { name: 'Front gate' })];
+
+    it('adds matching temporary devices and keeps the server rows', () => {
+        const local = [
+            ...saved,
+            device('temp_device_1', { name: 'Side gate' }),
+            device('temp_device_2', { name: 'Warehouse' }),
+            device('x', { name: 'Gate not in results' }),
+        ];
+        expect(mergeDeviceSearchResults(saved, local, terms, 'ASC').map(({ id }) => id)).toEqual([
+            'b',
+            'f',
+            'temp_device_1',
         ]);
-        const renamed = withSavedDevice(list, device('z', { name: 'First' }));
-        expect(sortDevicesByName(withPendingDevice(renamed, { kind: 'restore', device: list[1]! }))).toEqual(list);
+        expect(mergeDeviceSearchResults(saved, local, terms, 'DSC').map(({ id }) => id)).toEqual([
+            'temp_device_1',
+            'f',
+            'b',
+        ]);
     });
 
-    it('adds a device made on another phone at the end', () => {
-        expect(withCreatedDevice([device('a')], device('b')).map((d) => d.id)).toEqual(['a', 'b']);
+    it('never repeats a temporary device the results already hold', () => {
+        const temp = device('temp_device_1', { name: 'Side gate' });
+        expect(mergeDeviceSearchResults([...saved, temp], [temp], terms, 'ASC')).toHaveLength(3);
+    });
+
+    it('returns the results unchanged in order when nothing is pending', () => {
+        expect(mergeDeviceSearchResults(saved, saved, terms, 'ASC')).toEqual(saved);
     });
 });

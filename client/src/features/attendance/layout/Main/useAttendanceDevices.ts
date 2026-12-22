@@ -1,22 +1,26 @@
-import { useState, useEffect, useMemo, useRef, startTransition } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { RefObject } from 'react';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
-import { useContentDialogServerErrors } from 'components';
+import { useStoredList } from 'hooks/useStoredList';
+import { serverFieldErrorsOf, useDialog } from 'components';
+import { enqueueUndoable } from 'providers/ToastProvider';
+import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
-import { withCreatedDevice, withPendingDevice, withSavedDevice } from 'features/attendance/devices/deviceList.model';
 import type { AttendanceDevice, AttendanceDeviceOption } from 'features/attendance/shared/service/AttendanceService';
-import type { DeviceInitialForm, DevicePendingChange } from 'features/attendance/devices/dialog/Device';
-import { jsonEqual, replaceByIdStable } from 'utils/pagination';
-import {
-    getCachedDevices,
-    cacheDevice,
-    removeCachedDevice,
-    reconcileCachedDevices,
-} from 'features/attendance/devices/Device.cache';
+import type { DeviceSavePayload } from 'features/attendance/devices/dialog/Device';
+import { DEVICES_STORE, updateDevices } from 'features/attendance/devices/Device.cache';
+import { jsonEqual, mergeById, replaceByIdStable, restoreById, settleTempItems } from 'utils/pagination';
 import type { ModuleId } from 'routes/NavigationContext';
-import { failureMessage } from 'services/apiClient';
+import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
+import type { DeviceDialogInstance } from './AttendanceLayout.types';
+
+const DEVICE_ENDPOINTS = new Set<string>([
+    ApiEndpoint.attendance.createDevice,
+    ApiEndpoint.attendance.updateDevice,
+    ApiEndpoint.attendance.removeDevice,
+]);
 
 export function useAttendanceDevices({
     page,
@@ -24,207 +28,256 @@ export function useAttendanceDevices({
     ownerId,
     currentDeviceIdRef,
     onCurrentDeviceRemoved,
+    onDevicesChanged,
+    onDeviceRemoved,
+    shownDevicesRef,
     enqueue,
-    setBusyMode,
 }: {
     page: ModuleId;
     canManageDevices: boolean;
     ownerId: string | null;
     currentDeviceIdRef: RefObject<string | null>;
     onCurrentDeviceRemoved: () => void;
-    enqueue: (opts: { message: string; immediate?: boolean }) => void;
-    setBusyMode: () => () => void;
+    onDevicesChanged: () => void;
+    onDeviceRemoved: (id: string) => void;
+    shownDevicesRef: RefObject<AttendanceDevice[]>;
+    enqueue: ToastContextValue['enqueue'];
 }) {
-    const [deviceOptions, setDeviceOptions] = useState<AttendanceDevice[]>([]);
-    const [recordDeviceOptions, setRecordDeviceOptions] = useState<AttendanceDeviceOption[]>([]);
-    const [deviceRevision, setDeviceRevision] = useState(0);
-    const pendingDevices = useIdSet();
-    const pendingDeviceIdsRef = useRef(pendingDevices.ids);
-    useEffect(() => {
-        pendingDeviceIdsRef.current = pendingDevices.ids;
-    }, [pendingDevices.ids]);
-    const freshDeviceOwnerRef = useRef<string | null>(null);
+    const devices = useStoredList<AttendanceDevice>(ownerId, DEVICES_STORE);
     const ownerIdRef = useRef(ownerId);
     useEffect(() => {
         ownerIdRef.current = ownerId;
     }, [ownerId]);
+    const setDevices = useCallback((update: (list: AttendanceDevice[]) => AttendanceDevice[]) => {
+        const owner = ownerIdRef.current;
+        if (owner) void updateDevices(owner, update);
+    }, []);
 
-    const [deviceDialogOpen, setDeviceDialogOpen] = useState(false);
-    const [deviceDialogMode, setDeviceDialogMode] = useState<'create' | 'edit'>('create');
-    const [deviceDialogTargetSnapshot, setDeviceDialogTarget] = useState<AttendanceDevice | null>(null);
-    const [deviceDialogCreateData, setDeviceDialogCreateData] = useState<DeviceInitialForm | null>(null);
-    const deviceDialogTarget = useMemo(
-        () =>
-            deviceDialogTargetSnapshot
-                ? (deviceOptions.find((d) => d.id === deviceDialogTargetSnapshot.id) ?? deviceDialogTargetSnapshot)
-                : null,
-        [deviceDialogTargetSnapshot, deviceOptions],
-    );
-    const deviceServerErrors = useContentDialogServerErrors();
+    const pendingAdd = useIdSet();
+    const pendingChange = useIdSet();
+    const pendingTempIdsRef = useRef<string[]>([]);
+    const [reloadTick, setReloadTick] = useState(0);
+    const deviceDialog = useDialog<DeviceDialogInstance>();
+    const removeConfirm = useDialog<string>();
 
-    const pendingRemoveIdRef = useRef<string | null>(null);
-    const [dialogDeviceIds, setDialogDeviceIds] = useState<Partial<Record<'remove', string>>>({});
-    const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
-
+    const onCurrentDeviceRemovedRef = useRef(onCurrentDeviceRemoved);
     useEffect(() => {
-        if (!ownerId) return;
-        let cancelled = false;
-        getCachedDevices(ownerId).then((cached) => {
-            if (cancelled || freshDeviceOwnerRef.current === ownerId || cached.length === 0) return;
-            startTransition(() => setRecordDeviceOptions(cached));
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [ownerId]);
+        onCurrentDeviceRemovedRef.current = onCurrentDeviceRemoved;
+    }, [onCurrentDeviceRemoved]);
+    const onDevicesChangedRef = useRef(onDevicesChanged);
+    const onDeviceRemovedRef = useRef(onDeviceRemoved);
+    useEffect(() => {
+        onDevicesChangedRef.current = onDevicesChanged;
+        onDeviceRemovedRef.current = onDeviceRemoved;
+    }, [onDevicesChanged, onDeviceRemoved]);
+
+    const removeLocal = useCallback(
+        (id: string) => {
+            setDevices((prev) => prev.filter((device) => device.id !== id));
+            onDeviceRemovedRef.current(id);
+            if (currentDeviceIdRef.current === id) onCurrentDeviceRemovedRef.current();
+        },
+        [setDevices, currentDeviceIdRef],
+    );
 
     const reconnectTick = useSocketReconnectTick();
     useEffect(() => {
         if (page !== 'ATTENDANCE' || !ownerId) return;
         let cancelled = false;
         const load = async () => {
-            const devices = canManageDevices ? await AttendanceService.listDevices() : null;
-            const options = devices ?? (await AttendanceService.listRecordDeviceOptions());
-            if (cancelled) return;
-            freshDeviceOwnerRef.current = ownerId;
-            startTransition(() => {
-                setRecordDeviceOptions(options.map(({ id, name, timezone }) => ({ id, name, timezone })));
-                setDeviceOptions((prev) => {
-                    if (!devices) return [];
-                    const pending = pendingDeviceIdsRef.current;
-                    const confirmed = replaceByIdStable(prev, devices, jsonEqual);
-                    const queuedById = new Map(
-                        prev.filter((device) => pending.has(device.id)).map((device) => [device.id, device]),
-                    );
-                    const unsaved = prev.filter(({ id }) => isTempDeviceId(id));
-                    return confirmed
-                        .reduce(withCreatedDevice, unsaved)
-                        .map((device) => queuedById.get(device.id) ?? device);
-                });
-            });
-            void reconcileCachedDevices(ownerId, options);
+            const fetched: AttendanceDevice[] = canManageDevices
+                ? await AttendanceService.listDevices()
+                : await AttendanceService.listRecordDeviceOptions();
+            if (cancelled || ownerIdRef.current !== ownerId) return;
+            setDevices((prev) => [
+                ...replaceByIdStable(prev, fetched, jsonEqual),
+                ...prev.filter(({ id }) => isTempDeviceId(id)),
+            ]);
         };
-        void load().catch(() => {});
+        load().catch((error) => {
+            if (!cancelled) enqueue({ message: failureMessage(error, 'Failed to load devices') });
+        });
         return () => {
             cancelled = true;
         };
-    }, [page, ownerId, canManageDevices, reconnectTick, deviceRevision]);
+    }, [page, ownerId, canManageDevices, reconnectTick, reloadTick, setDevices, enqueue]);
+
+    useEffect(
+        () =>
+            operationQueue.onReconciliation(
+                ({ endpoint, status, params, optimisticIds }) => {
+                    if (optimisticIds?.length)
+                        setDevices((prev) => prev.filter(({ id }) => !optimisticIds.includes(id)));
+                    onDevicesChangedRef.current();
+                    if (endpoint === ApiEndpoint.attendance.removeDevice && (status === 204 || status === 404)) {
+                        if (params?.id) removeLocal(params.id);
+                        return;
+                    }
+                    setReloadTick((tick) => tick + 1);
+                },
+                ({ endpoint }) => DEVICE_ENDPOINTS.has(endpoint),
+            ),
+        [setDevices, removeLocal],
+    );
 
     useSocketEvents(
         {
-            'attendance:device:create': () => setDeviceRevision((revision) => revision + 1),
-            'attendance:device:modify': () => setDeviceRevision((revision) => revision + 1),
+            'attendance:device:create': ({ device }) => {
+                const pendingTempIds = pendingTempIdsRef.current;
+                setDevices((prev) => {
+                    if (prev.some(({ id }) => id === device.id)) return prev;
+                    const twin = prev.find(
+                        (d) =>
+                            pendingTempIds.includes(d.id) && d.name === device.name && d.timezone === device.timezone,
+                    );
+                    return twin ? prev.map((d) => (d.id === twin.id ? device : d)) : [...prev, device];
+                });
+                onDevicesChangedRef.current();
+            },
+            'attendance:device:modify': ({ device }) => {
+                setDevices((prev) => mergeById(prev, [device]));
+                onDevicesChangedRef.current();
+            },
             'attendance:device:remove': ({ id }) => {
-                setDeviceOptions((prev) => prev.filter((d) => d.id !== id));
-                setRecordDeviceOptions((prev) => prev.filter((d) => d.id !== id));
-                if (currentDeviceIdRef.current === id) onCurrentDeviceRemoved();
-                if (ownerIdRef.current) void removeCachedDevice(ownerIdRef.current, id);
-                setDeviceRevision((revision) => revision + 1);
+                removeLocal(id);
+                onDevicesChangedRef.current();
             },
         },
         [],
     );
 
-    const handleCreateDevice = () => {
-        setDeviceDialogMode('create');
-        setDeviceDialogTarget(null);
-        setDeviceDialogCreateData(null);
-        setDeviceDialogOpen(true);
-        deviceServerErrors.clear();
-    };
+    const handleCreateDevice = () => deviceDialog.open({ mode: 'create' });
+
+    const findDevice = (id: string) =>
+        devices.find((device) => device.id === id) ?? shownDevicesRef.current.find((device) => device.id === id);
 
     const handleEditDevice = async (id: string) => {
-        const dev = deviceOptions.find((d) => d.id === id);
-        if (!dev) return;
-        setDeviceDialogMode('edit');
-        setDeviceDialogTarget(dev);
-        setDeviceDialogCreateData(null);
-        setDeviceDialogOpen(true);
-        deviceServerErrors.clear();
+        const item = findDevice(id);
+        if (item) deviceDialog.open({ mode: 'edit', item });
     };
 
-    const handleDeviceSave = (device: AttendanceDevice, replacingId?: string) => {
-        setDeviceDialogOpen(false);
-        setDeviceOptions((prev) => withSavedDevice(prev, device, replacingId));
-        pendingDevices.remove(device.id);
-        if (ownerIdRef.current) void cacheDevice(ownerIdRef.current, device);
+    const createDevice = ({ form, data }: DeviceSavePayload) => {
+        const tempId = `temp_device_${Date.now()}`;
+        const temp: AttendanceDevice = { id: tempId, ...data, created_at: new Date().toISOString() };
+        setDevices((prev) => [...prev, temp]);
+        pendingAdd.add(tempId);
+        pendingTempIdsRef.current.push(tempId);
+        let queued = false;
+        enqueueUndoable(enqueue, {
+            message: 'Device will be created',
+            failure: 'Failed to create device',
+            commit: () => AttendanceService.createDevice(data, [tempId]),
+            onSuccess: (created) => {
+                if (created === undefined) {
+                    queued = true;
+                    return;
+                }
+                setDevices((prev) =>
+                    created ? settleTempItems(prev, [tempId], [created]) : prev.filter(({ id }) => id !== tempId),
+                );
+            },
+            revert: () => setDevices((prev) => prev.filter(({ id }) => id !== tempId)),
+            pending: [{ employeeId: ownerId, store: DEVICES_STORE, ids: [tempId] }],
+            settle: () => {
+                if (queued) return;
+                pendingAdd.remove(tempId);
+                pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => id !== tempId);
+                onDevicesChangedRef.current();
+            },
+            reopen: (error) =>
+                deviceDialog.open({
+                    mode: 'create',
+                    createData: form,
+                    forceEnable: true,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
+        });
     };
 
-    const handleDevicePending = (change: DevicePendingChange) => {
-        setDeviceOptions((prev) => withPendingDevice(prev, change));
-        if (change.kind === 'drop') return;
-        const { device } = change;
-        if (isTempDeviceId(device.id)) return;
-        if (change.kind === 'show') pendingDevices.add(device.id);
-        else pendingDevices.remove(device.id);
+    const updateDevice = (target: AttendanceDevice, { form, data }: DeviceSavePayload) => {
+        const previous = findDevice(target.id) ?? target;
+        const edited = { ...previous, ...data };
+        setDevices((prev) => prev.map((device) => (device.id === previous.id ? edited : device)));
+        pendingChange.add(previous.id);
+        enqueueUndoable(enqueue, {
+            message: 'Device will be updated',
+            failure: 'Failed to update device',
+            commit: () => AttendanceService.updateDevice(previous.id, data),
+            onSuccess: (saved) => {
+                if (saved === undefined) return;
+                if (saved) setDevices((prev) => mergeById(prev, [saved]));
+                else removeLocal(previous.id);
+            },
+            revert: () => setDevices((prev) => restoreById(prev, previous)),
+            pending: [{ employeeId: ownerId, store: DEVICES_STORE, ids: [previous.id] }],
+            settle: () => {
+                pendingChange.remove(previous.id);
+                onDevicesChangedRef.current();
+            },
+            reopen: (error) =>
+                deviceDialog.open({
+                    mode: 'edit',
+                    item: previous,
+                    createData: form,
+                    forceEnable: true,
+                    serverErrors: serverFieldErrorsOf(error),
+                }),
+        });
     };
 
-    const handleDeviceRestore = (payload: DeviceInitialForm) => {
-        setDeviceDialogMode('create');
-        setDeviceDialogTarget(null);
-        setDeviceDialogCreateData(payload);
-        setDeviceDialogOpen(true);
-        deviceServerErrors.restore();
-    };
-
-    const handleDeviceEditRestore = (device: AttendanceDevice, payload: DeviceInitialForm) => {
-        setDeviceDialogMode('edit');
-        setDeviceDialogTarget(device);
-        setDeviceDialogCreateData(payload);
-        setDeviceDialogOpen(true);
-        deviceServerErrors.restore();
+    const handleDeviceConfirm = (instance: DeviceDialogInstance, close: () => void, payload: DeviceSavePayload) => {
+        close();
+        if (instance.mode === 'edit' && instance.item) updateDevice(instance.item, payload);
+        else createDevice(payload);
     };
 
     const handleRemoveDevice = async (id: string) => {
-        pendingRemoveIdRef.current = id;
-        setDialogDeviceIds({ remove: id });
-        setRemoveConfirmOpen(true);
+        if (findDevice(id)) removeConfirm.open(id);
     };
 
-    const handleConfirmRemove = async () => {
-        const id = pendingRemoveIdRef.current;
-        if (!id) return;
-        pendingRemoveIdRef.current = null;
-        setRemoveConfirmOpen(false);
-        const release = setBusyMode();
-        try {
-            await AttendanceService.removeDevice(id);
-            setDeviceOptions((prev) => prev.filter((d) => d.id !== id));
-            if (currentDeviceIdRef.current === id) onCurrentDeviceRemoved();
-            if (ownerIdRef.current) void removeCachedDevice(ownerIdRef.current, id);
-        } catch (e) {
-            enqueue({ message: failureMessage(e, 'Failed to remove device'), immediate: true });
-        } finally {
-            release();
-        }
+    const handleConfirmRemove = (id: string, close: () => void) => {
+        close();
+        const index = devices.findIndex((device) => device.id === id);
+        const target = devices[index] ?? findDevice(id);
+        if (!target) return;
+        setDevices((prev) => prev.filter((device) => device.id !== id));
+        enqueueUndoable(enqueue, {
+            message: 'Device will be removed',
+            failure: 'Failed to remove device',
+            commit: () => AttendanceService.removeDevice(id),
+            onSuccess: (removed) => {
+                if (removed !== undefined) removeLocal(id);
+            },
+            revert: () => setDevices((prev) => restoreById(prev, target, index)),
+            pending: [{ employeeId: ownerId, store: DEVICES_STORE, ids: [id] }],
+            settle: () => onDevicesChangedRef.current(),
+        });
     };
 
-    const handleCancelRemove = () => {
-        pendingRemoveIdRef.current = null;
-        setRemoveConfirmOpen(false);
-    };
+    const liveDeviceOf = ({ item, forceEnable }: DeviceDialogInstance) =>
+        item && !forceEnable ? (findDevice(item.id) ?? item) : (item ?? null);
+
+    const reportDeviceOptions = useMemo<AttendanceDeviceOption[]>(
+        () => devices.filter(({ id }) => !isTempDeviceId(id)).map(({ id, name, timezone }) => ({ id, name, timezone })),
+        [devices],
+    );
+
+    const pendingDeviceIds = useMemo(
+        () => (pendingChange.ids.size === 0 ? pendingAdd.ids : new Set([...pendingAdd.ids, ...pendingChange.ids])),
+        [pendingAdd.ids, pendingChange.ids],
+    );
 
     return {
-        deviceOptions: canManageDevices ? deviceOptions : [],
-        reportDeviceOptions: canManageDevices && deviceOptions.length ? deviceOptions : recordDeviceOptions,
-        pendingDeviceIds: pendingDevices.ids,
-        handleDevicePending,
-        deviceDialogOpen,
-        setDeviceDialogOpen,
-        deviceDialogMode,
-        deviceDialogTarget,
-        deviceDialogCreateData,
-        deviceServerErrors: deviceServerErrors.serverErrors,
-        onDeviceSaveFailure: deviceServerErrors.captureFailure,
-        dialogDeviceIds,
-        removeConfirmOpen,
+        deviceOptions: canManageDevices ? devices : [],
+        reportDeviceOptions,
+        pendingDeviceIds,
+        deviceDialog,
+        liveDeviceOf,
+        removeConfirm,
         handleCreateDevice,
         handleEditDevice,
-        handleDeviceSave,
-        handleDeviceRestore,
-        handleDeviceEditRestore,
+        handleDeviceConfirm,
         handleRemoveDevice,
         handleConfirmRemove,
-        handleCancelRemove,
     };
 }

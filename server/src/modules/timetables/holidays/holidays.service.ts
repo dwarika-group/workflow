@@ -18,7 +18,7 @@ import { shapeHoliday } from './holidays.view';
 
 export const fetchHolidays = async (
     page: number = 1,
-    order: ListQuery['order'] = 'NEWEST',
+    order: ListQuery['order'] = 'NEW',
     year?: number,
 ): Promise<HolidayListResult> => {
     const currentYear = getZonedYear();

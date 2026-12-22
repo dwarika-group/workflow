@@ -139,6 +139,10 @@
             {
                 "name": "Africa/Kinshasa",
                 "offset": "+01:00"
+            },
+            {
+                "name": "Africa/Lubumbashi",
+                "offset": "+02:00"
             }
         ]
     },
@@ -612,6 +616,50 @@
             {
                 "name": "America/Argentina/Buenos_Aires",
                 "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Catamarca",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Cordoba",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Jujuy",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/La_Rioja",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Mendoza",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Rio_Gallegos",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Salta",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/San_Juan",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/San_Luis",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Tucuman",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Argentina/Ushuaia",
+                "offset": "-03:00"
             }
         ]
     },
@@ -667,6 +715,66 @@
             {
                 "name": "America/Sao_Paulo",
                 "offset": "-03:00"
+            },
+            {
+                "name": "America/Araguaina",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Bahia",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Belem",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Boa_Vista",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Campo_Grande",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Cuiaba",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Eirunepe",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Fortaleza",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Maceio",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Manaus",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Noronha",
+                "offset": "-02:00"
+            },
+            {
+                "name": "America/Porto_Velho",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Recife",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Rio_Branco",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Santarem",
+                "offset": "-03:00"
             }
         ]
     },
@@ -678,6 +786,94 @@
             {
                 "name": "America/Toronto",
                 "offset": "-05:00"
+            },
+            {
+                "name": "America/Atikokan",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Blanc-Sablon",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Cambridge_Bay",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Creston",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Dawson",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Dawson_Creek",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Edmonton",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Fort_Nelson",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Glace_Bay",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Goose_Bay",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Halifax",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Inuvik",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Iqaluit",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Moncton",
+                "offset": "-04:00"
+            },
+            {
+                "name": "America/Rankin_Inlet",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Regina",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Resolute",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/St_Johns",
+                "offset": "-03:30"
+            },
+            {
+                "name": "America/Swift_Current",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Vancouver",
+                "offset": "-08:00"
+            },
+            {
+                "name": "America/Whitehorse",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Winnipeg",
+                "offset": "-06:00"
             }
         ]
     },
@@ -689,6 +885,18 @@
             {
                 "name": "America/Santiago",
                 "offset": "-03:00"
+            },
+            {
+                "name": "America/Coyhaique",
+                "offset": "-03:00"
+            },
+            {
+                "name": "America/Punta_Arenas",
+                "offset": "-03:00"
+            },
+            {
+                "name": "Pacific/Easter",
+                "offset": "-06:00"
             }
         ]
     },
@@ -755,6 +963,10 @@
             {
                 "name": "America/Guayaquil",
                 "offset": "-05:00"
+            },
+            {
+                "name": "Pacific/Galapagos",
+                "offset": "-06:00"
             }
         ]
     },
@@ -843,6 +1055,50 @@
             {
                 "name": "America/Mexico_City",
                 "offset": "-06:00"
+            },
+            {
+                "name": "America/Bahia_Banderas",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Cancun",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Chihuahua",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Ciudad_Juarez",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Hermosillo",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Matamoros",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Mazatlan",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Merida",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Monterrey",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Ojinaga",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Tijuana",
+                "offset": "-08:00"
             }
         ]
     },
@@ -953,6 +1209,118 @@
             {
                 "name": "America/New_York",
                 "offset": "-05:00"
+            },
+            {
+                "name": "America/Adak",
+                "offset": "-10:00"
+            },
+            {
+                "name": "America/Anchorage",
+                "offset": "-09:00"
+            },
+            {
+                "name": "America/Boise",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Chicago",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Denver",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Detroit",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Indianapolis",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Knox",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Indiana/Marengo",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Petersburg",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Tell_City",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Indiana/Vevay",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Vincennes",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Indiana/Winamac",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Juneau",
+                "offset": "-09:00"
+            },
+            {
+                "name": "America/Kentucky/Louisville",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Kentucky/Monticello",
+                "offset": "-05:00"
+            },
+            {
+                "name": "America/Los_Angeles",
+                "offset": "-08:00"
+            },
+            {
+                "name": "America/Menominee",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Metlakatla",
+                "offset": "-09:00"
+            },
+            {
+                "name": "America/Nome",
+                "offset": "-09:00"
+            },
+            {
+                "name": "America/North_Dakota/Beulah",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/North_Dakota/Center",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/North_Dakota/New_Salem",
+                "offset": "-06:00"
+            },
+            {
+                "name": "America/Phoenix",
+                "offset": "-07:00"
+            },
+            {
+                "name": "America/Sitka",
+                "offset": "-09:00"
+            },
+            {
+                "name": "America/Yakutat",
+                "offset": "-09:00"
+            },
+            {
+                "name": "Pacific/Honolulu",
+                "offset": "-10:00"
             }
         ]
     },
@@ -1074,6 +1442,10 @@
             {
                 "name": "Asia/Shanghai",
                 "offset": "+08:00"
+            },
+            {
+                "name": "Asia/Urumqi",
+                "offset": "+06:00"
             }
         ]
     },
@@ -1084,6 +1456,10 @@
         "timezones": [
             {
                 "name": "Asia/Nicosia",
+                "offset": "+02:00"
+            },
+            {
+                "name": "Asia/Famagusta",
                 "offset": "+02:00"
             }
         ]
@@ -1117,6 +1493,18 @@
         "timezones": [
             {
                 "name": "Asia/Jakarta",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Jayapura",
+                "offset": "+09:00"
+            },
+            {
+                "name": "Asia/Makassar",
+                "offset": "+08:00"
+            },
+            {
+                "name": "Asia/Pontianak",
                 "offset": "+07:00"
             }
         ]
@@ -1184,6 +1572,30 @@
             {
                 "name": "Asia/Almaty",
                 "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Aqtau",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Aqtobe",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Atyrau",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Oral",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Qostanay",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Qyzylorda",
+                "offset": "+05:00"
             }
         ]
     },
@@ -1239,6 +1651,10 @@
             {
                 "name": "Asia/Kuala_Lumpur",
                 "offset": "+08:00"
+            },
+            {
+                "name": "Asia/Kuching",
+                "offset": "+08:00"
             }
         ]
     },
@@ -1261,6 +1677,10 @@
             {
                 "name": "Asia/Ulaanbaatar",
                 "offset": "+08:00"
+            },
+            {
+                "name": "Asia/Hovd",
+                "offset": "+07:00"
             }
         ]
     },
@@ -1326,6 +1746,10 @@
         "timezones": [
             {
                 "name": "Asia/Gaza",
+                "offset": "+02:00"
+            },
+            {
+                "name": "Asia/Hebron",
                 "offset": "+02:00"
             }
         ]
@@ -1480,6 +1904,10 @@
         "timezones": [
             {
                 "name": "Asia/Tashkent",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Asia/Samarkand",
                 "offset": "+05:00"
             }
         ]
@@ -1656,6 +2084,10 @@
         "timezones": [
             {
                 "name": "Europe/Berlin",
+                "offset": "+01:00"
+            },
+            {
+                "name": "Europe/Busingen",
                 "offset": "+01:00"
             }
         ]
@@ -1855,6 +2287,14 @@
             {
                 "name": "Europe/Lisbon",
                 "offset": "+00:00"
+            },
+            {
+                "name": "Atlantic/Azores",
+                "offset": "-01:00"
+            },
+            {
+                "name": "Atlantic/Madeira",
+                "offset": "+00:00"
             }
         ]
     },
@@ -1876,6 +2316,106 @@
         "timezones": [
             {
                 "name": "Europe/Moscow",
+                "offset": "+03:00"
+            },
+            {
+                "name": "Asia/Anadyr",
+                "offset": "+12:00"
+            },
+            {
+                "name": "Asia/Barnaul",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Chita",
+                "offset": "+09:00"
+            },
+            {
+                "name": "Asia/Irkutsk",
+                "offset": "+08:00"
+            },
+            {
+                "name": "Asia/Kamchatka",
+                "offset": "+12:00"
+            },
+            {
+                "name": "Asia/Khandyga",
+                "offset": "+09:00"
+            },
+            {
+                "name": "Asia/Krasnoyarsk",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Magadan",
+                "offset": "+11:00"
+            },
+            {
+                "name": "Asia/Novokuznetsk",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Novosibirsk",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Omsk",
+                "offset": "+06:00"
+            },
+            {
+                "name": "Asia/Sakhalin",
+                "offset": "+11:00"
+            },
+            {
+                "name": "Asia/Srednekolymsk",
+                "offset": "+11:00"
+            },
+            {
+                "name": "Asia/Tomsk",
+                "offset": "+07:00"
+            },
+            {
+                "name": "Asia/Ust-Nera",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Asia/Vladivostok",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Asia/Yakutsk",
+                "offset": "+09:00"
+            },
+            {
+                "name": "Asia/Yekaterinburg",
+                "offset": "+05:00"
+            },
+            {
+                "name": "Europe/Astrakhan",
+                "offset": "+04:00"
+            },
+            {
+                "name": "Europe/Kaliningrad",
+                "offset": "+02:00"
+            },
+            {
+                "name": "Europe/Kirov",
+                "offset": "+03:00"
+            },
+            {
+                "name": "Europe/Samara",
+                "offset": "+04:00"
+            },
+            {
+                "name": "Europe/Saratov",
+                "offset": "+04:00"
+            },
+            {
+                "name": "Europe/Ulyanovsk",
+                "offset": "+04:00"
+            },
+            {
+                "name": "Europe/Volgograd",
                 "offset": "+03:00"
             }
         ]
@@ -1932,6 +2472,14 @@
             {
                 "name": "Europe/Madrid",
                 "offset": "+01:00"
+            },
+            {
+                "name": "Africa/Ceuta",
+                "offset": "+01:00"
+            },
+            {
+                "name": "Atlantic/Canary",
+                "offset": "+00:00"
             }
         ]
     },
@@ -1965,6 +2513,10 @@
             {
                 "name": "Europe/Kyiv",
                 "offset": "+02:00"
+            },
+            {
+                "name": "Europe/Simferopol",
+                "offset": "+03:00"
             }
         ]
     },
@@ -1998,6 +2550,50 @@
             {
                 "name": "Australia/Sydney",
                 "offset": "+11:00"
+            },
+            {
+                "name": "Antarctica/Macquarie",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Australia/Adelaide",
+                "offset": "+09:30"
+            },
+            {
+                "name": "Australia/Brisbane",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Australia/Broken_Hill",
+                "offset": "+09:30"
+            },
+            {
+                "name": "Australia/Darwin",
+                "offset": "+09:30"
+            },
+            {
+                "name": "Australia/Eucla",
+                "offset": "+08:45"
+            },
+            {
+                "name": "Australia/Hobart",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Australia/Lindeman",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Australia/Lord_Howe",
+                "offset": "+10:30"
+            },
+            {
+                "name": "Australia/Melbourne",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Australia/Perth",
+                "offset": "+08:00"
             }
         ]
     },
@@ -2020,6 +2616,14 @@
             {
                 "name": "Pacific/Tarawa",
                 "offset": "+12:00"
+            },
+            {
+                "name": "Pacific/Kanton",
+                "offset": "+13:00"
+            },
+            {
+                "name": "Pacific/Kiritimati",
+                "offset": "+14:00"
             }
         ]
     },
@@ -2031,6 +2635,10 @@
             {
                 "name": "Pacific/Majuro",
                 "offset": "+12:00"
+            },
+            {
+                "name": "Pacific/Kwajalein",
+                "offset": "+12:00"
             }
         ]
     },
@@ -2041,6 +2649,14 @@
         "timezones": [
             {
                 "name": "Pacific/Pohnpei",
+                "offset": "+11:00"
+            },
+            {
+                "name": "Pacific/Chuuk",
+                "offset": "+10:00"
+            },
+            {
+                "name": "Pacific/Kosrae",
                 "offset": "+11:00"
             }
         ]
@@ -2064,6 +2680,10 @@
             {
                 "name": "Pacific/Auckland",
                 "offset": "+13:00"
+            },
+            {
+                "name": "Pacific/Chatham",
+                "offset": "+12:45"
             }
         ]
     },
@@ -2086,6 +2706,10 @@
             {
                 "name": "Pacific/Port_Moresby",
                 "offset": "+10:00"
+            },
+            {
+                "name": "Pacific/Bougainville",
+                "offset": "+11:00"
             }
         ]
     },

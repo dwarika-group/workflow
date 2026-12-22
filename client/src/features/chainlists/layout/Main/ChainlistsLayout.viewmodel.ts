@@ -13,7 +13,7 @@ import { removeStoredTimelines } from 'features/chainlists/timeline/series/Timel
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useHasWriteAccess, useModuleMode, useAuthContext } from 'providers/AuthProvider';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -33,6 +33,7 @@ import {
 } from './ChainlistsLayout.cache';
 import { useStoredList } from 'hooks/useStoredList';
 import { readTabId } from 'utils/tabs';
+import { toNameOrder, toTimeOrder } from 'utils/sortOrder';
 import {
     buildTabs,
     canSeeProject,
@@ -57,7 +58,9 @@ import { TIMELINE_TABS } from 'config/env';
 export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('CHAINLISTS');
-    const { query, filters, register, applyRegisteredConfig, onSearch } = appBar.search;
+    const { query, filters: searchFilters, register, applyRegisteredConfig, onSearch } = appBar.search;
+    const filters = useTimeFilters(searchFilters);
+    const formsOrder = toNameOrder(searchFilters.order);
     const { page, params } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('CHAINLISTS');
     const hasWriteAccess = useHasWriteAccess('CHAINLISTS');
@@ -97,7 +100,7 @@ export function useChainlistsLayoutViewModel() {
 
     const isTimelineTab = isTimelineTabId(tab);
     const formsShowing = tab === FORMS_TAB_ID;
-    const forms = useFormsViewModel(formsShowing && page === 'CHAINLISTS', filters.order);
+    const forms = useFormsViewModel(formsShowing && page === 'CHAINLISTS', formsOrder);
     const { search: searchForms, resetSearch: resetFormsSearch } = forms;
 
     useEffect(() => {
@@ -322,12 +325,12 @@ export function useChainlistsLayoutViewModel() {
         onSearch((q, f) => {
             if (isTimelineTabId(visibleTab)) {
                 if (currentTimelineSlotIndex !== undefined) {
-                    timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), f.order);
+                    timelineHandleRefs.current[currentTimelineSlotIndex]?.searchRows(q.trim(), toTimeOrder(f.order));
                 }
             } else if (formsShowing) {
                 searchForms(q);
             } else {
-                workspaceHandleRef.current?.searchTasks(q.trim(), f.order);
+                workspaceHandleRef.current?.searchTasks(q.trim(), toTimeOrder(f.order));
             }
         });
     }, [onSearch, visibleTab, currentTimelineSlotIndex, formsShowing, searchForms]);
@@ -585,7 +588,7 @@ export function useChainlistsLayoutViewModel() {
                 pendingIds,
                 currentEmployeeId,
                 hasWriteAccess,
-                filters.order,
+                formsOrder,
                 forms.query,
                 getEmployeeById,
             ),

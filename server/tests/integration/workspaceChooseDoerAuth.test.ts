@@ -153,8 +153,8 @@ it('loads all assigned blueprints and paginates shared phrase and date searches'
     const first = await addEntries('Workspace first', employee.id, PAGINATION_MAX + 1);
     const second = await addEntries('Workspace second', employee.id, 1, new Date('2026-11-05T08:00:00Z'));
     await addEntries('Workspace excluded', unrelated.id, 1);
-    const list = await fetchWorkspaceTasks(employee.id, 1, 'OLDEST');
-    const more = await fetchWorkspaceTasks(employee.id, 2, 'OLDEST');
+    const list = await fetchWorkspaceTasks(employee.id, 1, 'OLD');
+    const more = await fetchWorkspaceTasks(employee.id, 2, 'OLD');
     expect(list.pagination.has_next).toBe(true);
     expect(list.tasks).toHaveLength(PAGINATION_MAX);
     expect(new Set([...list.tasks, ...more.tasks].map(({ blueprint_id }) => blueprint_id))).toEqual(
@@ -162,13 +162,9 @@ it('loads all assigned blueprints and paginates shared phrase and date searches'
     );
     const query = '"night shift" 2026 Engineering';
     expect(list.tasks[0]?.blueprint_id).toBe(first.blueprint.id);
-    expect((await fetchWorkspaceTasks(employee.id, 1, 'NEWEST')).tasks[0]?.blueprint_id).toBe(second.blueprint.id);
-    expect((await queryWorkspaceTasks(query, employee.id, 1, 'OLDEST')).tasks[0]?.blueprint_id).toBe(
-        first.blueprint.id,
-    );
-    expect((await queryWorkspaceTasks(query, employee.id, 1, 'NEWEST')).tasks[0]?.blueprint_id).toBe(
-        second.blueprint.id,
-    );
+    expect((await fetchWorkspaceTasks(employee.id, 1, 'NEW')).tasks[0]?.blueprint_id).toBe(second.blueprint.id);
+    expect((await queryWorkspaceTasks(query, employee.id, 1, 'OLD')).tasks[0]?.blueprint_id).toBe(first.blueprint.id);
+    expect((await queryWorkspaceTasks(query, employee.id, 1, 'NEW')).tasks[0]?.blueprint_id).toBe(second.blueprint.id);
     expect((await queryWorkspaceTasks(query, employee.id, 2)).tasks).toHaveLength(2);
     expect((await queryWorkspaceTasks('"shift night" missing', employee.id)).tasks).toEqual([]);
     const timeline = await queryTimelineRows(first.project.id, query, first.blueprint.id, 2);

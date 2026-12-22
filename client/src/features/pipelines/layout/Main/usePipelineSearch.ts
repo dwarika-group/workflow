@@ -5,8 +5,8 @@ import { applyPendingChanges, type IndexedDbStore } from 'services/indexedDb';
 import { failureMessage } from 'services/apiClient';
 import { jsonEqual, mergeById, type PaginationMeta } from 'utils/pagination';
 import type { EnqueueOptions } from 'providers/ToastProvider/ToastProvider.types';
+import type { SortOrder } from 'utils/sortOrder';
 
-type Order = 'NEWEST' | 'OLDEST';
 type SearchPage<T> = { items: T[]; pagination: PaginationMeta };
 
 const NO_ITEMS: never[] = [];
@@ -24,9 +24,9 @@ function heldIds<T extends { id: string }>(ownerId: string | null, store: Indexe
     return held;
 }
 
-export function usePipelineSearch<T extends { id: string }>(
-    search: (query: string, page: number, order: Order) => Promise<SearchPage<T>>,
-    order: Order,
+export function usePipelineSearch<T extends { id: string }, O extends SortOrder>(
+    search: (query: string, page: number, order: O) => Promise<SearchPage<T>>,
+    order: O,
     ownerId: string | null,
     store: IndexedDbStore,
     active: boolean,

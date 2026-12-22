@@ -1,4 +1,15 @@
-import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
+import type { AttendanceDevice, DeviceFormData } from 'features/attendance/shared/service/AttendanceService';
+
+export interface DeviceInitialForm {
+    deviceName: string;
+    country: string;
+    timezone: string;
+}
+
+export interface DeviceSavePayload {
+    form: DeviceInitialForm;
+    data: DeviceFormData;
+}
 
 export interface DeviceDialogProps {
     isOpen: boolean;
@@ -6,20 +17,6 @@ export interface DeviceDialogProps {
     initialData?: AttendanceDevice | null;
     initialCreateData?: DeviceInitialForm | null;
     serverFieldErrors?: Record<string, string[]>;
-    onSave?: (device: AttendanceDevice, replacingId?: string) => void;
-    onPending?: (change: DevicePendingChange) => void;
+    onConfirm?: (payload: DeviceSavePayload) => void;
     onCancel: () => void;
-    onRestore?: (payload: DeviceInitialForm) => void;
-    onRestoreEdit?: (device: AttendanceDevice, payload: DeviceInitialForm) => void;
-    onSaveFailure?: (err: unknown) => void;
 }
-
-export interface DeviceInitialForm {
-    deviceName: string;
-    country_code: string;
-}
-
-export type DevicePendingChange =
-    | { kind: 'show'; device: AttendanceDevice }
-    | { kind: 'restore'; device: AttendanceDevice }
-    | { kind: 'drop'; id: string };

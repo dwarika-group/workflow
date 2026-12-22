@@ -129,6 +129,8 @@ export function PinInput(props: SigninDialogProps) {
                                 >
                                     <Link
                                         variant="inherit"
+                                        color="primary"
+                                        sx={{ '&:disabled': { color: 'text.disabled' } }}
                                         component="button"
                                         disabled={busy || pending}
                                         onClick={onForgot}
@@ -148,6 +150,8 @@ export function PinInput(props: SigninDialogProps) {
                         >
                             <Link
                                 variant="inherit"
+                                color="primary"
+                                sx={{ '&:disabled': { color: 'text.disabled' } }}
                                 component="button"
                                 disabled={busy || pending || signoutDisabled}
                                 onClick={onSignout}

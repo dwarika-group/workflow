@@ -6,7 +6,7 @@ Attendance has three tabs.
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Records** (everyone)                                       | Shows the daily check-in and check-out history of an employee for one month. It also shows how each date is classed: worked, on leave, closed or absent. |
 | **Leaves** (everyone)                                        | Shows your own leave entries. The data is shared with Timetables, so leaves created here also appear there.                                              |
-| **Devices** (only employees with write access to Attendance) | Manage the Bluetooth fingerprint devices that record check-ins. See the **Devices** guide.                                                               |
+| **Devices** (only employees with write access to Attendance) | Manage the devices employees check in on. See the **Devices** guide.                                                                                     |
 
 The app remembers the tab you used last and opens it next time.
 

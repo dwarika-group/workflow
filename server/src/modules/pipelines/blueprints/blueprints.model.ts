@@ -56,7 +56,7 @@ export const findBlueprints = (where: Prisma.PipelineBlueprintWhereInput, order:
     prisma.pipelineBlueprint.findMany({
         where,
         select: BLUEPRINT_SELECT,
-        orderBy: [{ created_at: order === 'OLDEST' ? 'asc' : 'desc' }, { id: order === 'OLDEST' ? 'asc' : 'desc' }],
+        orderBy: [{ created_at: order === 'OLD' ? 'asc' : 'desc' }, { id: order === 'OLD' ? 'asc' : 'desc' }],
     });
 
 export const findBlueprintProjectNames = (blueprintIds: string[]) =>

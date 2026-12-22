@@ -1,6 +1,7 @@
 import type { TaskRow } from 'features/chainlists/timeline/series/TimelineView.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
-export type RowOrder = 'NEWEST' | 'OLDEST';
+export type RowOrder = TimeOrder;
 
 type OrderedRow = Pick<TaskRow, 'id' | 'serial_number' | 'created_at'>;
 
@@ -11,7 +12,7 @@ export const compareTimelineRows =
             a.serial_number - b.serial_number ||
             Date.parse(a.created_at) - Date.parse(b.created_at) ||
             (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-        return order === 'OLDEST' ? ascending : -ascending;
+        return order === 'OLD' ? ascending : -ascending;
     };
 
 export const sortTimelineRows = <T extends OrderedRow>(rows: T[], order: RowOrder): T[] =>

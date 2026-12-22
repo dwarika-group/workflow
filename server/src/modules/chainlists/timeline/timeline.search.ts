@@ -68,7 +68,7 @@ export const findTimelineSearchRows = (
     terms: readonly string[],
     order: string,
 ): Promise<{ id: string; blueprint_id: string }[]> => {
-    const direction = order === 'OLDEST' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     return prisma.$queryRaw<{ id: string; blueprint_id: string }[]>`
         SELECT chain_row.id, chain_row.blueprint_id FROM "ChainlistRow" chain_row
         JOIN "PipelineProject" project ON project.id = chain_row.project_id

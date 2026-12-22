@@ -8,7 +8,7 @@ import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useAuthContext, useModuleMode } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { MIN_BUSY_MS } from 'providers/LayoutProvider/LayoutProvider.model';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { replaceById, restoreById, settleTempItems } from 'utils/pagination';
@@ -41,7 +41,15 @@ export function useTimetableLayoutViewModel() {
     const { page } = useNavigationContext();
     useSelectableText(page === 'TIMETABLES');
     const appBar = useAppBar('TIMETABLES');
-    const { query: draftQuery, onSearch, filters, register, setHintText, setHistorySource } = appBar.search;
+    const {
+        query: draftQuery,
+        onSearch,
+        filters: searchFilters,
+        register,
+        setHintText,
+        setHistorySource,
+    } = appBar.search;
+    const filters = useTimeFilters(searchFilters);
     const { setFakeBusy } = appBar;
     const query = useSubmittedSearch(draftQuery, onSearch, setFakeBusy);
     const { employees: employeeRecords, getEmployeeById } = useEmployeeContext();
@@ -113,7 +121,7 @@ export function useTimetableLayoutViewModel() {
             ? holidays.filter((h) => matchesTimetableDate(keywords, h, h.name))
             : [...holidays];
         return filtered.sort((a, b) =>
-            filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
+            filters.order === 'OLD' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
     }, [holidays, query, filters.order]);
 
@@ -134,7 +142,7 @@ export function useTimetableLayoutViewModel() {
               })
             : [...closures];
         return filtered.sort((a, b) =>
-            filters.order === 'OLDEST' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
+            filters.order === 'OLD' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
         );
     }, [closures, query, filters.order, getEmployeeById]);
 
@@ -538,7 +546,7 @@ export function useTimetableLayoutViewModel() {
         weekSchedule,
         pendingClosureAddIds: pendingClosureAdd.ids,
         pendingWeekIds: pendingWeek.ids,
-        weekDescending: filters.order === 'NEWEST',
+        weekDescending: filters.order === 'NEW',
         pendingHolidayIds: pendingHoliday.ids,
         weekDialog,
         holidayDialog,

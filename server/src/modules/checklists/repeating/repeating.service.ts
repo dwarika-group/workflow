@@ -32,7 +32,7 @@ import type {
 export const fetchRepeating = (
     employeeId: string,
     page = 1,
-    order: SearchQuery['order'] = 'OLDEST',
+    order: SearchQuery['order'] = 'OLD',
 ): Promise<RepeatingListResult> =>
     fetchChecklistList(
         'repeating',
@@ -47,7 +47,7 @@ export const searchRepeating = (
     employeeId: string,
     q: string,
     page: number = 1,
-    order: SearchQuery['order'] = 'NEWEST',
+    order: SearchQuery['order'] = 'NEW',
     taskId?: string,
 ): Promise<RepeatingSearchResult> =>
     searchChecklistTasks(employeeId, 'repeating', q, page, order, shapeRepeatingTask, taskId);

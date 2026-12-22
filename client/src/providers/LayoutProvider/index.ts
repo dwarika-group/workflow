@@ -1,3 +1,4 @@
 export { LayoutProvider } from './LayoutProvider';
 export { useAppBar } from './useAppBar';
-export type { PlaceholderConfig, SearchFilters } from './LayoutProvider.types';
+export { useNameFilters, useTimeFilters } from './useOrderFilters';
+export type { NameFilters, PlaceholderConfig, SearchFilters, TimeFilters } from './LayoutProvider.types';

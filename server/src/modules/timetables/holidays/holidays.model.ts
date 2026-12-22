@@ -12,7 +12,7 @@ export const findHolidaysForList = (order: string, currentYear: number, year?: n
             year === undefined
                 ? { date: { lt: new Date(Date.UTC(currentYear + 1, 0, 1)) } }
                 : buildYearWhere(year, 'date'),
-        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
+        orderBy: [{ date: order === 'OLD' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findHolidaysByIds = (ids: string[]): Promise<HolidayRow[]> =>

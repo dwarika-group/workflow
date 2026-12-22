@@ -9,7 +9,7 @@ import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
 import { useModuleMode, useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useAppBar } from 'providers/LayoutProvider';
+import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import {
@@ -46,7 +46,8 @@ const EMPTY: BroadcastItemData[] = [];
 export function useBroadcastLayoutViewModel() {
     const { enqueue } = useToastContext();
     const appBar = useAppBar('BROADCASTS');
-    const { query, filters, register, onSearch } = appBar.search;
+    const { query, filters: searchFilters, register, onSearch } = appBar.search;
+    const filters = useTimeFilters(searchFilters);
     const reconnectTick = useSocketReconnectTick();
     const { page } = useNavigationContext();
     const { canWrite, writeLocked } = useModuleMode('BROADCASTS');
@@ -344,7 +345,7 @@ export function useBroadcastLayoutViewModel() {
         const tempId = `temp_${Date.now()}`;
         const optimistic = buildOptimisticBroadcast(tempId, payload);
 
-        setBroadcasts((prev) => (filters.order === 'NEWEST' ? [optimistic, ...prev] : [...prev, optimistic]));
+        setBroadcasts((prev) => (filters.order === 'NEW' ? [optimistic, ...prev] : [...prev, optimistic]));
         pendingAdd.add(tempId);
         pendingTempIdsRef.current.push(tempId);
         close();

@@ -11,7 +11,7 @@ export const findClosuresForList = (order: string, year?: number): Promise<Closu
     prisma.timetableClosure.findMany({
         select: CLOSURE_LIST_SELECT,
         where: buildYearWhere(year, 'date'),
-        orderBy: [{ date: order === 'OLDEST' ? 'asc' : 'desc' }, { id: 'asc' }],
+        orderBy: [{ date: order === 'OLD' ? 'asc' : 'desc' }, { id: 'asc' }],
     });
 
 export const findClosuresByIds = (ids: string[]): Promise<ClosureRow[]> =>

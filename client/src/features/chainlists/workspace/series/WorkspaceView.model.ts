@@ -6,6 +6,7 @@ import { workspaceSearchFields } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
 import { TIMEZONE } from 'config/env';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
 
@@ -14,11 +15,11 @@ const RESOLUTION_TEXT = [
     ['No', 'CANCELLED'],
 ] as const;
 
-export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: 'NEWEST' | 'OLDEST'): WorkspaceTask[] {
+export function sortWorkspaceTasks(tasks: WorkspaceTask[], order: TimeOrder): WorkspaceTask[] {
     return [...tasks].sort((a, b) => {
         if ((a.planned_at === null) !== (b.planned_at === null)) return a.planned_at === null ? -1 : 1;
         const byDate = (a.planned_at ?? '').localeCompare(b.planned_at ?? '');
-        return (order === 'OLDEST' ? byDate : -byDate) || a.id.localeCompare(b.id);
+        return (order === 'OLD' ? byDate : -byDate) || a.id.localeCompare(b.id);
     });
 }
 

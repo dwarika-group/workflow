@@ -3,7 +3,7 @@ import { computeEffectiveDoerIds } from 'modules/chainlists/chainlists.model';
 import { searchKeywords } from 'util/searchMatch';
 import { cacheAsideList, EMPTY_PAGE } from 'util/list.util';
 import { sortPipelineNames } from 'util/pipelineSearch';
-import { type PipelineOrder } from 'modules/pipelines/pipelines.list';
+import { type PipelineNameOrder } from 'modules/pipelines/pipelines.list';
 import { findFormCardSearchIds } from 'modules/pipelines/pipelines.search';
 import { findProjectsByIds, type ProjectRow } from 'modules/pipelines/projects/projects.model';
 import { findFormProjects, loadFormBlueprints } from './forms.model';
@@ -48,7 +48,7 @@ const readCards = async (idsKey: string, page: number, rebuild: () => Promise<Fo
     return { items, pagination };
 };
 
-export const listForms = (employeeId: string, isWrite: boolean, page: number, order: PipelineOrder) =>
+export const listForms = (employeeId: string, isWrite: boolean, page: number, order: PipelineNameOrder) =>
     readCards(FORMS_LIST_KEY(isWrite, employeeId, order), page, async () =>
         sortPipelineNames(await loadForms(employeeId, isWrite), order),
     );
@@ -58,7 +58,7 @@ export const searchForms = async (
     isWrite: boolean,
     q: string,
     page: number,
-    order: PipelineOrder,
+    order: PipelineNameOrder,
 ) => {
     const terms = searchKeywords(q);
     if (!terms.length) return { items: [] as FormCard[], pagination: EMPTY_PAGE };

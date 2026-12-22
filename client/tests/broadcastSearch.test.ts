@@ -38,8 +38,5 @@ it('matches local updates with the same phrase, person and date terms as the sea
 
 it('orders loaded and live rows across years without duplicates', () => {
     const older = { ...item, id: 'older', broadcast: { ...item.broadcast, executed_at: '2024-11-11T12:00:00Z' } };
-    expect(orderBroadcasts([item, older, item], { order: 'OLDEST' }).map(({ id }) => id)).toEqual([
-        'older',
-        'broadcast',
-    ]);
+    expect(orderBroadcasts([item, older, item], { order: 'OLD' }).map(({ id }) => id)).toEqual(['older', 'broadcast']);
 });

@@ -1,7 +1,15 @@
+import type { AttendanceStatus } from '@prisma/client';
 import type { shapeAttendance } from './records.view';
 
 export type { EmployeeParam } from 'modules/attendance/attendance.validation';
-export type { ListQuery, CreateBody, CreateEntry } from './records.validation';
+export type { ListQuery } from './records.validation';
+
+export interface CreateEntry {
+    employee_id: string;
+    device_id: string;
+    status: AttendanceStatus;
+    checked_at: string;
+}
 
 export type ShapedAttendance = ReturnType<typeof shapeAttendance>;
 

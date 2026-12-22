@@ -40,7 +40,7 @@ const loadBroadcasts = async (
     return { broadcasts: items, pagination };
 };
 
-export const listBroadcasts = (page = 1, order: ListQuery['order'] = 'NEWEST') => loadBroadcasts(page, order, 'all');
+export const listBroadcasts = (page = 1, order: ListQuery['order'] = 'NEW') => loadBroadcasts(page, order, 'all');
 
 export const markBroadcastChanged = async (id: string): Promise<void> => {
     await Promise.all([invalidateBroadcastLists(), refreshBroadcastCache(id)]);
@@ -80,7 +80,7 @@ export const searchBroadcasts = async (
     q: string,
     page = 1,
     tab: SearchQuery['tab'] = 'all',
-    order: SearchQuery['order'] = 'NEWEST',
+    order: SearchQuery['order'] = 'NEW',
 ): Promise<BroadcastListResult> => {
     const terms = searchKeywords(q);
     return terms.length ? loadBroadcasts(page, order, tab, terms) : { broadcasts: [], pagination: EMPTY_PAGE };

@@ -3,7 +3,7 @@ import {
     invalidatePipelineCaches,
     listPipelineRows,
     searchPipelineRows,
-    type PipelineOrder,
+    type PipelineTimeOrder,
 } from 'modules/pipelines/pipelines.list';
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
@@ -47,7 +47,7 @@ export const fetchRepeating = async (
     page: number = 1,
     isWrite: boolean = true,
     employeeId: string | null = null,
-    order: PipelineOrder = 'NEWEST',
+    order: PipelineTimeOrder = 'NEW',
 ): Promise<RepeatingListResult> => {
     const { items, pagination } = await listPipelineRows(repeatingSource(isWrite, employeeId), {
         isWrite,
@@ -68,7 +68,7 @@ export const verifyRepeatingLimit = async (
 export const queryRepeating = async (
     q: string,
     page: number,
-    order: PipelineOrder,
+    order: PipelineTimeOrder,
     isWrite: boolean,
     employeeId: string | null,
 ): Promise<RepeatingListResult> => {

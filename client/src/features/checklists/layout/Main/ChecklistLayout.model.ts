@@ -9,7 +9,7 @@ import type {
     UnplannedTaskData,
 } from 'features/checklists/series/Main/ChecklistItem.types';
 import { jsonEqual, replaceByIdStable, restoreById } from 'utils/pagination';
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import type { SearchResults } from './ChecklistLayout.types';
 
 export const TABS = [
@@ -61,8 +61,8 @@ export function previewRepeatingDates(
     return [...planned];
 }
 
-export function orderChecklistTasks(tasks: TaskItemData[], { order }: Pick<SearchFilters, 'order'>): TaskItemData[] {
-    const direction = order === 'OLDEST' ? 1 : -1;
+export function orderChecklistTasks(tasks: TaskItemData[], { order }: Pick<TimeFilters, 'order'>): TaskItemData[] {
+    const direction = order === 'OLD' ? 1 : -1;
     return [...tasks].sort((a, b) => {
         const dateOrder = a.planned_at.slice(0, 10).localeCompare(b.planned_at.slice(0, 10));
         const idOrder = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;

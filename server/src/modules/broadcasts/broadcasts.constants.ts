@@ -3,7 +3,7 @@ import type { ListQuery, SearchQuery } from './broadcasts.validation';
 
 type Order = ListQuery['order'];
 
-export const BROADCAST_ORDERS = ['NEWEST', 'OLDEST'] as const satisfies readonly Order[];
+export const BROADCAST_ORDERS = ['NEW', 'OLD'] as const satisfies readonly Order[];
 
 export const BROADCASTS_LIST_KEY = (order: Order): string => `v1:broadcasts:list:${order}`;
 export const BROADCASTS_SEARCH_KEY = (tab: SearchQuery['tab'], order: Order, terms: readonly string[]): string =>

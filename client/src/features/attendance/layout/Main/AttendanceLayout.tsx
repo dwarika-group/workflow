@@ -38,14 +38,13 @@ export default function AttendanceLayout() {
         selfEmployee,
         handleCreateDevice,
         handleEditDevice,
-        handleDeviceSave,
-        handleDevicePending,
+        handleDeviceConfirm,
         pendingDeviceIds,
         handleRemoveDevice,
-        dialogDeviceIds,
-        removeConfirmOpen,
-        handleCancelRemove,
+        removeConfirm,
         handleConfirmRemove,
+        deviceDialog,
+        liveDeviceOf,
         leaveDialog,
         leaveDialogDataOf,
         openCreateLeave,
@@ -58,15 +57,6 @@ export default function AttendanceLayout() {
         handleRemoveLeave,
         pendingLeaveAddIds,
         filteredLeaves,
-        deviceDialogOpen,
-        setDeviceDialogOpen,
-        deviceDialogMode,
-        deviceDialogTarget,
-        deviceDialogCreateData,
-        deviceServerErrors,
-        onDeviceSaveFailure,
-        handleDeviceRestore,
-        handleDeviceEditRestore,
         employee,
         animKey,
         monthLabel,
@@ -76,15 +66,17 @@ export default function AttendanceLayout() {
         attendanceSummary,
         averages,
         displayDevices,
-        managedDevices,
+        deviceServerPage,
+        devicePaginationResetKey,
     } = useAttendanceLayoutViewModel();
+    const canAddDevice = hasAttendance;
 
     return (
         <PageLayout
             placeholder={{ ...placeholder, vector: <EmptyVector /> }}
             disableScroll
             fab={{
-                show: hasAttendance && (tab !== 'DEVICES' || managedDevices.length < 100),
+                show: tab === 'DEVICES' ? canAddDevice : hasAttendance,
                 tooltip: `Create ${tab === 'RECORDS' ? 'report' : tab === 'LEAVES' ? 'leave' : 'device'}`,
                 onClick:
                     tab === 'RECORDS'
@@ -96,13 +88,17 @@ export default function AttendanceLayout() {
             nav={{ tabs, value: tab, onChange: setTab }}
             overlay={
                 <>
-                    <ConfirmDialog
-                        isOpen={removeConfirmOpen}
-                        itemPresent={hasDialogItem(displayDevices, dialogDeviceIds.remove)}
-                        description="Do you really want to remove this device?"
-                        onCancel={handleCancelRemove}
-                        onConfirm={handleConfirmRemove}
-                    />
+                    <DialogInstances of={removeConfirm}>
+                        {(id, { isOpen, close }) => (
+                            <ConfirmDialog
+                                isOpen={isOpen}
+                                itemPresent={hasDialogItem(displayDevices, id)}
+                                description="Do you really want to remove this device?"
+                                onCancel={close}
+                                onConfirm={() => handleConfirmRemove(id, close)}
+                            />
+                        )}
+                    </DialogInstances>
                     <DialogInstances of={filterDialog}>
                         {(_, { isOpen, close }) => (
                             <FilterDialog
@@ -142,26 +138,23 @@ export default function AttendanceLayout() {
                             </DialogItemScope>
                         )}
                     </DialogInstances>
-                    <DialogItemScope
-                        present={
-                            deviceDialogMode !== 'edit' ||
-                            displayDevices.some(({ id }) => id === deviceDialogTarget?.id)
-                        }
-                    >
-                        <DeviceDialog
-                            isOpen={hasWriteAccess && deviceDialogOpen}
-                            mode={deviceDialogMode}
-                            initialData={deviceDialogTarget}
-                            initialCreateData={deviceDialogCreateData}
-                            serverFieldErrors={deviceServerErrors}
-                            onSave={handleDeviceSave}
-                            onCancel={() => setDeviceDialogOpen(false)}
-                            onRestore={handleDeviceRestore}
-                            onRestoreEdit={handleDeviceEditRestore}
-                            onSaveFailure={onDeviceSaveFailure}
-                            onPending={handleDevicePending}
-                        />
-                    </DialogItemScope>
+                    <DialogInstances of={deviceDialog} live={liveDeviceOf}>
+                        {(instance, { isOpen, close, live }) => (
+                            <DialogItemScope
+                                present={!instance.item || displayDevices.some(({ id }) => id === instance.item?.id)}
+                            >
+                                <DeviceDialog
+                                    isOpen={hasWriteAccess && isOpen}
+                                    mode={instance.mode}
+                                    initialData={live}
+                                    initialCreateData={instance.createData}
+                                    serverFieldErrors={instance.serverErrors}
+                                    onConfirm={(payload) => handleDeviceConfirm(instance, close, payload)}
+                                    onCancel={close}
+                                />
+                            </DialogItemScope>
+                        )}
+                    </DialogInstances>
                 </>
             }
         >
@@ -220,7 +213,9 @@ export default function AttendanceLayout() {
             {tab === 'DEVICES' && (
                 <DeviceItemRecord
                     items={displayDevices}
-                    hasFab={hasAttendance && managedDevices.length < 100}
+                    resetKey={devicePaginationResetKey}
+                    serverPage={deviceServerPage}
+                    hasFab={canAddDevice}
                     pendingIds={pendingDeviceIds}
                     onEdit={handleEditDevice}
                     onRemove={handleRemoveDevice}

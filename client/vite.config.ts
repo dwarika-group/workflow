@@ -122,6 +122,9 @@ export default defineConfig(({ mode }) => {
                     resolve(configDir, '../server/src/util/projectForms.ts'),
                     resolve(configDir, '../server/src/util/searchMatch.ts'),
                     resolve(configDir, '../server/src/util/chainlistSearch.ts'),
+                    resolve(configDir, '../server/src/util/deviceLimits.ts'),
+                    resolve(configDir, '../server/src/util/deviceCountries.json'),
+                    resolve(configDir, '../server/src/util/deviceOrder.ts'),
                 ],
             },
             proxy: {

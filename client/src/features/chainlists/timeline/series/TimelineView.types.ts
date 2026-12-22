@@ -1,8 +1,9 @@
-import type { SearchFilters } from 'providers/LayoutProvider';
+import type { TimeFilters } from 'providers/LayoutProvider';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { RowFormField, PointResolution, TaskAttachment } from 'features/chainlists/shared/series/Task.types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export interface TaskPoint {
     id: string;
@@ -44,7 +45,7 @@ export interface TimelineViewModelInput {
     initialProjectId: string | null;
     projects: ChainlistProjectData[];
     blueprints: ChainlistBlueprintData[];
-    filters: SearchFilters;
+    filters: TimeFilters;
     currentEmployeeId: string | null;
     onTimelineUnavailable: (projectId: string) => void;
 }
@@ -58,7 +59,7 @@ export interface TimelineSlotState {
 
 export interface TimelineSlotHandle {
     selectTimeline: (projectId: string) => void;
-    searchRows: (q: string, order: 'NEWEST' | 'OLDEST') => void;
+    searchRows: (q: string, order: TimeOrder) => void;
     clearSelectedProject: () => void;
 }
 
@@ -73,7 +74,7 @@ export interface TimelineViewOwnProps {
     pendingIds?: Set<string>;
     projects: ChainlistProjectData[];
     blueprints: ChainlistBlueprintData[];
-    filters: SearchFilters;
+    filters: TimeFilters;
     onCloseProject: () => void;
     onTimelineUnavailable: (slotIndex: number, projectId: string) => void;
     onStateChange: (slotIndex: number, state: TimelineSlotState) => void;

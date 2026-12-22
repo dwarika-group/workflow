@@ -1,6 +1,7 @@
 import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { WeekItem, HolidayItem, ClosureItem, LeaveItem } from 'features/timetables/shared/utility/types';
+import type { TimeOrder } from 'utils/sortOrder';
 
 interface LeaveCascade {
     purgedLeaves: { id: string }[];
@@ -41,11 +42,11 @@ interface CreateLeavePayload {
 
 interface GetListParams {
     page?: number;
-    order?: 'NEWEST' | 'OLDEST';
+    order?: TimeOrder;
     year?: number | 'Throughout';
 }
 
-const buildListParams = ({ page = 1, order = 'NEWEST', year }: GetListParams) =>
+const buildListParams = ({ page = 1, order = 'NEW', year }: GetListParams) =>
     new URLSearchParams({ page: String(page), order, ...(year === undefined ? {} : { year: String(year) }) });
 
 export const TimetableService = {

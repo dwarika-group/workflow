@@ -6,6 +6,7 @@ import type { RangeValue } from 'features/performance/analyze/utility/ranges';
 import { mergeRecords, reconcileRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import type { DisputeItem } from 'features/performance/shared/service/PerformanceService';
+import type { TimeOrder } from 'utils/sortOrder';
 
 export const DISPUTES_STORE: IndexedDbStore = 'ListPerformanceDisputes';
 
@@ -54,9 +55,9 @@ export const storeDisputes = (ownerId: string, scope: DisputeScope, disputes: Di
 export const scopedDisputes = (
     records: readonly StoredDispute[],
     scope: DisputeScope,
-    order: 'NEWEST' | 'OLDEST',
+    order: TimeOrder,
 ): DisputeItem[] => {
-    const direction = order === 'OLDEST' ? 1 : -1;
+    const direction = order === 'OLD' ? 1 : -1;
     return records
         .filter(inScope(scope))
         .sort(

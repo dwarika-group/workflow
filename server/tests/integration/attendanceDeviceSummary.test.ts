@@ -17,16 +17,8 @@ const deviceIds: string[] = [];
 let employeeId: string | null = null;
 
 const createDevice = async (label: string) => {
-    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const device = await prisma.attendanceDevice.create({
-        data: {
-            name: `Test summary device ${label}`,
-            timezone: 'Asia/Kolkata',
-            serial_number: `TST-${suffix}`,
-            mac_address: `T:${suffix}`,
-            wifi_ssid: 'test',
-            wifi_password: 'test',
-        },
+        data: { name: `Test summary device ${label}`, timezone: 'Asia/Kolkata' },
     });
     deviceIds.push(device.id);
     return device;

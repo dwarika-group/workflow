@@ -9,20 +9,32 @@ export interface NoteChange {
     leave: () => void;
 }
 
+export interface LocalNoteDraft {
+    content: string;
+    base: string;
+}
+
 interface NoteDraftOptions {
     serverContent: string;
-    localDraft: string | null;
+    localDraft: LocalNoteDraft | null;
     alignment: NoteAlignment;
-    persist: (content: string, dirty: boolean) => void;
+    persist: (content: string, dirty: boolean, base: string) => void;
+    dropDraft: () => void;
     persistAlignment: (alignment: NoteAlignment) => void;
     save: (content: string) => Promise<string | null | undefined | void>;
 }
 
 export function createNoteDraft(options: NoteDraftOptions) {
-    const initialContent = options.localDraft ?? options.serverContent;
-    let snapshot = { content: initialContent, alignment: options.alignment, focusRequested: false };
-    let dirty = options.localDraft !== null;
+    const restored = options.localDraft?.base === options.serverContent ? options.localDraft : null;
+    if (options.localDraft && !restored) options.dropDraft();
+    let snapshot = {
+        content: restored ? restored.content : options.serverContent,
+        alignment: options.alignment,
+        focusRequested: false,
+    };
+    let dirty = restored !== null;
     let serverContent = options.serverContent;
+    let draftBase = serverContent;
     let disposed = false;
     let revision = 0;
     let lastQueued: string | null = null;
@@ -33,9 +45,15 @@ export function createNoteDraft(options: NoteDraftOptions) {
 
     const publish = () => listeners.forEach((listener) => listener());
     const setDraft = (content: string, nextDirty: boolean) => {
+        if (nextDirty && !dirty) draftBase = serverContent;
         snapshot = { ...snapshot, content };
         dirty = nextDirty;
-        options.persist(content, nextDirty);
+        options.persist(content, nextDirty, draftBase);
+    };
+    const rebaseDraft = (content: string) => {
+        if (draftBase === content) return;
+        draftBase = content;
+        options.persist(snapshot.content, true, draftBase);
     };
     const send = (content: string): Promise<void> => {
         if (disposed) return Promise.resolve();
@@ -100,24 +118,27 @@ export function createNoteDraft(options: NoteDraftOptions) {
         const changed = serverContent !== content;
         serverContent = content;
         const earlierEcho = earlierSaves.delete(content);
+        const ownEcho = earlierEcho || content === lastQueued;
         if (content === snapshot.content) {
             if (dirty && (earlierEcho || (lastQueued !== null && lastQueued !== content))) {
                 if (lastQueued === content) lastQueued = null;
+                rebaseDraft(content);
                 return;
             }
             dirty = false;
             lastQueued = null;
             earlierSaves.clear();
-            options.persist(content, false);
+            options.persist(content, false, content);
             return;
         }
         if (dirty) {
+            if (ownEcho) rebaseDraft(content);
             if (content === lastQueued || (!earlierEcho && changed && lastQueued === snapshot.content))
                 lastQueued = null;
             return;
         }
         snapshot = { ...snapshot, content };
-        options.persist(content, false);
+        options.persist(content, false, content);
         publish();
     };
 

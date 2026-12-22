@@ -4,15 +4,21 @@ import type { NoteChange } from 'layouts/NoteDrawerLayout/noteDraft';
 import { NOTE_MAX_LENGTH } from 'components/NoteEditor/noteFormat';
 
 function openDraft(localDraft: string | null = null, sendOnConfirm = true) {
-    const persist = vi.fn();
+    const persist = vi.fn<(content: string, dirty: boolean) => void>();
+    const bases: string[] = [];
+    const dropDraft = vi.fn();
     const persistAlignment = vi.fn();
     const save = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined);
     const changes: NoteChange[] = [];
     const draft = createNoteDraft({
         serverContent: 'from server',
-        localDraft,
+        localDraft: localDraft === null ? null : { content: localDraft, base: 'from server' },
         alignment: 'right',
-        persist,
+        persist: (content, dirty, base) => {
+            persist(content, dirty);
+            bases.push(base);
+        },
+        dropDraft,
         persistAlignment,
         save,
     });
@@ -21,7 +27,7 @@ function openDraft(localDraft: string | null = null, sendOnConfirm = true) {
         if (sendOnConfirm) void change.send().catch(() => {});
     });
     draft.start();
-    return { draft, persist, persistAlignment, save, changes };
+    return { draft, persist, bases, dropDraft, persistAlignment, save, changes };
 }
 
 beforeEach(() => {
@@ -32,6 +38,54 @@ afterEach(() => {
 });
 
 describe('employee note draft', () => {
+    it('drops a draft written on an older note and opens with the latest note', () => {
+        const persist = vi.fn();
+        const dropDraft = vi.fn();
+        const save = vi.fn<(content: string) => Promise<void>>().mockResolvedValue(undefined);
+        const draft = createNoteDraft({
+            serverContent: 'latest from another device',
+            localDraft: { content: 'typed three days ago', base: 'older note' },
+            alignment: 'right',
+            persist,
+            dropDraft,
+            persistAlignment: vi.fn(),
+            save,
+        });
+        draft.setConfirm((change) => void change.send());
+        draft.start();
+        expect(draft.getSnapshot().content).toBe('latest from another device');
+        expect(dropDraft).toHaveBeenCalledOnce();
+        draft.flush();
+        expect(save).not.toHaveBeenCalled();
+        expect(persist).not.toHaveBeenCalled();
+    });
+
+    it('keeps a draft written on the latest note and does not drop it', () => {
+        const { draft, dropDraft } = openDraft('offline draft');
+        expect(draft.getSnapshot().content).toBe('offline draft');
+        expect(dropDraft).not.toHaveBeenCalled();
+    });
+
+    it("moves the draft base to this device's own save so later typing survives a reload", () => {
+        const { draft, bases } = openDraft();
+        draft.setContent('a');
+        draft.flush();
+        draft.setContent('ab');
+        expect(bases.at(-1)).toBe('from server');
+        draft.receive('a');
+        expect(draft.getSnapshot().content).toBe('ab');
+        expect(bases.at(-1)).toBe('a');
+    });
+
+    it('keeps the draft base when another device saves during typing', () => {
+        const { draft, bases } = openDraft();
+        draft.setContent('mine');
+        draft.receive('theirs');
+        expect(draft.getSnapshot().content).toBe('mine');
+        draft.setContent('mine again');
+        expect(bases.at(-1)).toBe('from server');
+    });
+
     it('stores edits immediately and sends only the latest when editing ends', async () => {
         const { draft, persist, save } = openDraft();
         draft.setContent('first');

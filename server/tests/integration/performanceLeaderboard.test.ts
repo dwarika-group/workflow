@@ -1,7 +1,7 @@
 import { LEADERBOARD_LIST_KEY } from 'modules/performance/leaderboard/leaderboard.constants';
 import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { PAGE_SIZE, redis, scanKeys } from 'config/cache.config';
+import { redis, scanKeys } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { emitToAll } from 'core/emitter';
 import { deactivateEmployee, restore } from 'modules/employees/employees.service';
@@ -19,6 +19,7 @@ import {
 } from 'modules/performance/leaderboard/leaderboard.service';
 import { iList } from 'modules/performance/leaderboard/leaderboard.validation';
 import { createEmployee, createScope } from '../fixtures';
+import { PAGINATION_MAX } from 'config/env.config';
 
 vi.mock('core/emitter', async (importOriginal) => ({
     ...(await importOriginal<typeof import('core/emitter')>()),
@@ -163,18 +164,18 @@ it('excludes inactive employees from the standings and from daily writes', async
 });
 
 it('pages the capped standings by PAGINATION_MAX and keeps ranks from the ordered set', async () => {
-    const ranked = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => ({
+    const ranked = Array.from({ length: PAGINATION_MAX + 1 }, (_, index) => ({
         employee_id: `ranked-${index}`,
         rank: index + 1,
         rankScore: 1000000 - index,
     }));
     await redisRecord.set(listKey, ranked, 60);
     await expect(listLeaderboard()).resolves.toEqual({
-        entries: ranked.slice(0, PAGE_SIZE),
+        entries: ranked.slice(0, PAGINATION_MAX),
         pagination: { current_page: 1, total_pages: 2, has_next: true },
     });
     await expect(listLeaderboard(2)).resolves.toEqual({
-        entries: [ranked[PAGE_SIZE]],
+        entries: [ranked[PAGINATION_MAX]],
         pagination: { current_page: 2, total_pages: 2, has_next: false },
     });
 });
@@ -186,9 +187,9 @@ it('stops paging once LEADERBOARD_MAX standings are listed', async () => {
     await invalidateLeaderboard();
     const standings = await allStandings();
     expect(standings).toHaveLength(leaderboardMax);
-    const lastPage = await listLeaderboard(Math.ceil(leaderboardMax / PAGE_SIZE));
+    const lastPage = await listLeaderboard(Math.ceil(leaderboardMax / PAGINATION_MAX));
     expect(lastPage.pagination.has_next).toBe(false);
-    expect(lastPage.entries).toHaveLength(leaderboardMax - (lastPage.pagination.current_page - 1) * PAGE_SIZE);
+    expect(lastPage.entries).toHaveLength(leaderboardMax - (lastPage.pagination.current_page - 1) * PAGINATION_MAX);
 });
 
 it('accepts only a page leaderboard query parameter', () => {

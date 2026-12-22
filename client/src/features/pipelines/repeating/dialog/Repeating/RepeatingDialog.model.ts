@@ -1,4 +1,4 @@
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 
 export const NAME_MIN_CHARS = 1;
 export const NAME_MAX_CHARS = 100;

@@ -35,6 +35,11 @@ jobs:
                     --health-retries 5
 
         env:
+            APP_NAME: Workflow
+            APP_PORT: 5001
+            APP_KEY: verify-app-key
+            JWT_ACCESS_SECRET: verify-access-secret
+            JWT_REFRESH_SECRET: verify-refresh-secret
             DB_HOST: localhost
             DB_PORT: 5432
             DB_DIRECT_HOST: localhost
@@ -47,9 +52,10 @@ jobs:
             REDIS_PASSWORD: ''
             REDIS_DB: 0
             REDIS_TTL: 3600
-            RATE_LIMIT_MAX: 360
+            RATE_LIMIT_MAX: 3600
             ATTENDANCE_MIN: 100
             PAGINATION_MAX: 100
+            LEADERBOARD_MAX: 100
             REPEATING_MAX: 100
             TIMEZONE: Asia/Kolkata
             ORPHAN_DELETE_TTL: 3600

@@ -1,4 +1,4 @@
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import type { AttendanceDevice } from 'features/attendance/shared/service/AttendanceService';
 import countriesData from './DeviceDialog.countries.json';
 import type { DeviceInitialForm } from './DeviceDialog.types';

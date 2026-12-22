@@ -6,9 +6,6 @@ import {
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import type { QueueItem } from './ToastStack.types';
 
-const toastTtl = Number(import.meta.env.VITE_TOAST_TTL);
-
-export const TOAST_DELAY_MS = Number.isFinite(toastTtl) && toastTtl > 0 ? toastTtl : 15_000;
 export const TOAST_EXIT_MS = 220;
 export const DESKTOP_TOAST_WIDTH = DESKTOP_DRAWER_WIDTH - APP_SPACING_PX * 2;
 export const TOAST_MESSAGE_MAX_LINES = 5;

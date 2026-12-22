@@ -35,7 +35,7 @@ import {
     findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
 import { planRepeatingOccurrences } from './repeating/repeating.schedule';
-import { MAX_REPEATING_PER_FREQUENCY } from 'util/repeating.util';
+import { REPEATING_MAX } from 'config/env.config';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
@@ -143,7 +143,7 @@ const createOne = async (
         }
 
         const blueprintCount = await countActiveBlueprints(doer_id, frequency, tx);
-        if (blueprintCount >= MAX_REPEATING_PER_FREQUENCY) throw err('Repeating task limit reached.', 409);
+        if (blueprintCount >= REPEATING_MAX) throw err('Repeating task limit reached.', 409);
 
         const rule = await createBlueprintRule(
             { doer_id, name, priority, frequency, starts_at, executed_at: resumeFrom ?? new Date() },

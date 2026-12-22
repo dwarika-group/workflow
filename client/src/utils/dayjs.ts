@@ -3,7 +3,8 @@ import type { ConfigType, Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 
-export const TIMEZONE = import.meta.env.VITE_TIMEZONE || 'UTC';
+import { TIMEZONE } from 'config/env';
+
 dayjsCore.extend(utc);
 dayjsCore.extend(timezone);
 dayjsCore.tz.setDefault(TIMEZONE);

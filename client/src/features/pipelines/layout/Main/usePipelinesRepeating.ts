@@ -24,7 +24,7 @@ import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 
 const toRepeatingViewRecord = (target: PipelineRepeatingData): RepeatingViewRecord => ({
     project_id: target.project.id,

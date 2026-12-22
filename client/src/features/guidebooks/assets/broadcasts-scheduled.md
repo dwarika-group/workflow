@@ -150,7 +150,7 @@ Turn on **Send to family members** to also message each recipient's family membe
 
 ## 2.6 Submitting
 
-After you tap **Save**, a **30-second undo window** opens with the notice _Broadcast will be scheduled_.
+After you tap **Save**, a **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be scheduled_.
 
 During the window:
 
@@ -203,7 +203,7 @@ Use **Withdraw** to cancel a scheduled broadcast before it is sent.
 
 1. Open the options menu on the scheduled broadcast and select **Withdraw**.
 2. Confirm with **Yes** in the _Confirm action_ dialog.
-3. A **30-second undo window** opens with the notice _Broadcast will be withdrawn_. Tap **Undo** to bring the card back.
+3. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be withdrawn_. Tap **Undo** to bring the card back.
 4. When the window closes, the broadcast is removed for everyone, for good.
 
 If it cannot be withdrawn, the card returns and the reason is shown. For example, it may have gone out during the undo window, or someone else may have withdrawn it already.
@@ -221,7 +221,7 @@ A repeating broadcast shows **Discontinue** in its options menu instead of Withd
 
 | If the broadcast                             | What happens                                                                                                                                                                                                                                                |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Was already sent at least once               | A **30-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
+| Was already sent at least once               | A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
 | Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                             |
 
 # Chapter 4 — Searching and Sorting

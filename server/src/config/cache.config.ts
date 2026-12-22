@@ -1,13 +1,11 @@
 import Redis from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import logger from 'util/logger.util';
+import { REDIS_DB, REDIS_HOST, REDIS_PORT, REDIS_TTL } from './env.config';
+import { redisOptions } from './connection.config';
 
 export const redis = new Redis({
-    host: process.env.REDIS_HOST,
-    port: parseInt(process.env.REDIS_PORT as string, 10),
-    password: process.env.REDIS_PASSWORD || undefined,
-    db: parseInt(process.env.REDIS_DB as string, 10),
-    ...(process.env.REDIS_TLS === 'true' ? { tls: {} } : {}),
+    ...redisOptions(),
     retryStrategy: (times) => Math.min(times * 100, 3000),
     maxRetriesPerRequest: null,
 });
@@ -19,17 +17,12 @@ redis.on('reconnecting', () => logger.info('Redis Reconnecting.'));
 export const connectRedis = async (): Promise<void> => {
     try {
         await redis.ping();
-        logger.info(
-            `✅ Redis Ready: ${process.env.REDIS_HOST}:${process.env.REDIS_PORT}` + ` db=${process.env.REDIS_DB}`,
-        );
+        logger.info(`✅ Redis Ready: ${REDIS_HOST}:${REDIS_PORT} db=${REDIS_DB}`);
     } catch (error) {
         logger.error(`❌ Redis Error: ${(error as Error).message}`);
         process.exit(1);
     }
 };
-
-export const REDIS_TTL = parseInt(process.env.REDIS_TTL as string, 10);
-export const PAGE_SIZE = parseInt(process.env.PAGINATION_MAX as string, 10);
 
 export const jitter = (ttl: number, spread = 60): number => ttl + Math.floor(Math.random() * spread);
 

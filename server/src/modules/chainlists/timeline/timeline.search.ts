@@ -9,7 +9,7 @@ import {
     searchStepSummarySql,
     termInWords,
 } from 'util/searchSql';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 const matchesTask = (term: string, pattern: string) => Prisma.sql`EXISTS (
     SELECT 1 FROM "ChainlistRowTask" task

@@ -8,11 +8,6 @@ export { FREQUENCY_LABEL } from './repeatDay';
 
 export const MAX_REPEAT_START_DAY = 28;
 
-const repeatingMax = Number(process.env.REPEATING_MAX);
-if (!Number.isSafeInteger(repeatingMax) || repeatingMax < 1) throw new Error('Invalid REPEATING_MAX.');
-
-export const MAX_REPEATING_PER_FREQUENCY = repeatingMax;
-
 export const REPEAT_START_DAY_MESSAGE = 'Repeats cannot start on 29th–31st.';
 
 export const isAllowedRepeatStart = (startsAt: string | number | Date): boolean =>

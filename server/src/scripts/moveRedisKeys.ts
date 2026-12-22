@@ -1,6 +1,7 @@
 import path from 'path';
 import dotenv from 'dotenv';
 import Redis from 'ioredis';
+import { redisOptions } from '../config/connection.config';
 
 export const MERGED_QUEUE = { from: 'storage:deletions:queue', to: 'v1:storage:deletions:queue' };
 export const MERGED_HASHES = [
@@ -35,14 +36,7 @@ const run = async (): Promise<void> => {
     if (process.env.NODE_ENV !== 'production') {
         dotenv.config({ path: path.join(__dirname, '../../.env'), quiet: true });
     }
-    const redis = new Redis({
-        host: process.env.REDIS_HOST,
-        port: parseInt(process.env.REDIS_PORT as string, 10),
-        password: process.env.REDIS_PASSWORD || undefined,
-        db: parseInt(process.env.REDIS_DB as string, 10),
-        ...(process.env.REDIS_TLS === 'true' ? { tls: {} } : {}),
-        maxRetriesPerRequest: 3,
-    });
+    const redis = new Redis({ ...redisOptions(), maxRetriesPerRequest: 3 });
     try {
         const { queued } = await moveRedisKeys(redis, process.argv.includes('--delete-legacy'));
         console.info(`Redis keys: ${queued} file deletions merged`);

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { TIMEZONE, fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import { LEADERBOARD_SCORE_SCALE, LEADERBOARD_WINDOW_MONTHS } from './leaderboard.constants';
 
 const PRIOR_DAYS = 10;

@@ -1,4 +1,4 @@
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import type { SettingDef } from 'components';
 
 export const MIN_CHARS = 50;

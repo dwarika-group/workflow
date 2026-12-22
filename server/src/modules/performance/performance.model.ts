@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { actionableStepTaskWhere } from 'modules/chainlists/chainlists.model';
-import { TIMEZONE, fromZonedWallClock, toUTCDateOnly } from 'util/timezone.util';
+import { fromZonedWallClock, toUTCDateOnly } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 export const reportChecklistTasksWhere = (
     employeeId: string,

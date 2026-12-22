@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
-import { PAGE_SIZE } from 'config/cache.config';
 import {
     createDiscredits,
     listDiscredits,
@@ -9,6 +8,7 @@ import {
 } from 'modules/performance/discredits/discredits.service';
 import { invalidateDisputes, listDisputes, searchDisputes } from 'modules/performance/disputes/disputes.service';
 import { createEmployee, createScope } from '../fixtures';
+import { PAGINATION_MAX } from 'config/env.config';
 
 it('shares phrase parsing, searches names and dates, and sorts and paginates both Performance lists', async () => {
     const scope = createScope();
@@ -40,14 +40,14 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
         });
         expect(oldest.discredits[0]).not.toHaveProperty('employee');
         expect((await listDiscredits(deductee.id, 1, 'NEWEST')).discredits[0]?.note).toBe(labels[2]);
-        expect(oldest.discredits).toHaveLength(Math.min(3, PAGE_SIZE));
-        if (PAGE_SIZE === 2)
+        expect(oldest.discredits).toHaveLength(Math.min(3, PAGINATION_MAX));
+        if (PAGINATION_MAX === 2)
             expect((await listDiscredits(deductee.id, 2, 'OLDEST')).discredits[0]?.note).toBe(labels[2]);
         expect(
             (await searchDiscredits(deductee.id, '"john doe" monday March 2031 "night shift"', 1, 'NEWEST')).discredits,
-        ).toHaveLength(Math.min(3, PAGE_SIZE));
+        ).toHaveLength(Math.min(3, PAGINATION_MAX));
         expect((await searchDiscredits(deductee.id, 'unknown "night shift', 1, 'NEWEST')).discredits).toHaveLength(
-            Math.min(2, PAGE_SIZE),
+            Math.min(2, PAGINATION_MAX),
         );
         expect((await searchDiscredits(deductee.id, '""', 1, 'NEWEST')).discredits).toHaveLength(0);
         await modifyDiscredit(credits[0]!.id, { note: 'Day delivery changed', points: -5 });
@@ -59,14 +59,14 @@ it('shares phrase parsing, searches names and dates, and sorts and paginates bot
             doer_id: issuer.id,
             source: 'Checklists/Delegated',
         });
-        expect(disputes.disputes).toHaveLength(Math.min(3, PAGE_SIZE));
-        if (PAGE_SIZE === 2)
+        expect(disputes.disputes).toHaveLength(Math.min(3, PAGINATION_MAX));
+        if (PAGINATION_MAX === 2)
             expect((await listDisputes(deductee.id, start, end, 2, 'OLDEST')).disputes[0]?.name).toBe(labels[2]);
         expect(
             (
                 await searchDisputes(deductee.id, start, end, '"john doe" March 2031 "night shift"', 1, 'NEWEST')
             ).disputes.map(({ name }) => name),
-        ).toEqual([...labels].reverse().slice(0, PAGE_SIZE));
+        ).toEqual([...labels].reverse().slice(0, PAGINATION_MAX));
         expect((await searchDisputes(deductee.id, start, end, '""', 1, 'OLDEST')).disputes).toEqual([]);
     } finally {
         await prisma.performanceDiscredit.deleteMany({ where: { deductee_id: deductee.id } });

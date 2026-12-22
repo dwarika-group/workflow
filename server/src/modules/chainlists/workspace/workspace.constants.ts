@@ -1,7 +1,6 @@
 import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
 import { encodeSearchCacheTerm } from 'util/search.util';
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
 
 export const WORKSPACE_LIST_KEY = (employeeId: string, order: string): string =>
@@ -13,8 +12,6 @@ export const WORKSPACE_ITEM_KEY = (taskId: string, employeeId: string): string =
 
 export const WORKSPACE_PATTERN = 'v1:chainlists:workspace:*';
 export const WORKSPACE_SEARCHES_PATTERN = 'v1:chainlists:workspace:search:*';
-
-export { REDIS_TTL, PAGE_SIZE };
 
 export const WORKSPACE_TASK_SELECT = {
     id: true,

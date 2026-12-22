@@ -1,6 +1,7 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { dropKeys, jitter, REDIS_TTL } from 'config/cache.config';
+import { dropKeys, jitter } from 'config/cache.config';
 import { dropCached, settleCached, trackCached } from './cacheBuild.util';
+import { REDIS_TTL } from 'config/env.config';
 
 type ItemKey = (id: string) => string;
 type Identified = { id: string };

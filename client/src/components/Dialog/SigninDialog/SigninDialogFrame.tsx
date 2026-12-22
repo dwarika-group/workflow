@@ -3,6 +3,7 @@ import { Avatar, Box, Dialog, DialogContent, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { hiddenDialogSx } from 'components/Dialog/stack';
 import { DIALOG_WIDTH, BACKDROP_PHOTOS, backdropAnimation } from './SigninDialog.model';
+import { ORG_NAME, ORG_TYPE } from 'config/env';
 
 export function SigninDialogFrame({
     isOpen,
@@ -96,7 +97,7 @@ export function SigninDialogFrame({
                     />
                     <Box sx={{ textAlign: 'center', color: 'white', zIndex: 1 }}>
                         <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-                            {import.meta.env.VITE_ORG_NAME}
+                            {ORG_NAME}
                         </Typography>
                         <Typography
                             sx={{
@@ -108,7 +109,7 @@ export function SigninDialogFrame({
                                 mt: 0.5,
                             }}
                         >
-                            {import.meta.env.VITE_ORG_TYPE}
+                            {ORG_TYPE}
                         </Typography>
                     </Box>
                 </Box>

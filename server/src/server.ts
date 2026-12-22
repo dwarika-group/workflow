@@ -1,5 +1,6 @@
 import 'dotenv/config';
-process.env.TZ = process.env.TIMEZONE || 'UTC';
+import { APP_PORT, TIMEZONE } from './config/env.config';
+process.env.TZ = TIMEZONE;
 
 import { addPath } from 'app-module-path';
 addPath(__dirname);
@@ -30,8 +31,8 @@ const startServer = async (): Promise<void> => {
         setupSocketServer(server);
         setPublicFormResolver(resolvePublicFormMessage);
 
-        server.listen(process.env.APP_PORT, () => {
-            logger.info(`✅ Server Ready: port ${process.env.APP_PORT}`);
+        server.listen(APP_PORT, () => {
+            logger.info(`✅ Server Ready: port ${APP_PORT}`);
             startBroadcastJob();
             startChecklistJob();
             startReminderJob();

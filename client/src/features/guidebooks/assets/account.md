@@ -261,7 +261,7 @@ To fix it:
 
 ## 4.9 Too Many Requests
 
-Apart from the sign-in limits above, each device can make up to **360 requests** to the server in five minutes.
+Apart from the sign-in limits above, each device can make only a limited number of requests to the server in five minutes.
 
 - You usually reach this limit only after unusually heavy use.
 - A **Just a moment** window appears with **You have made too many requests recently.** and a countdown.

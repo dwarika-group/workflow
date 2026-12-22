@@ -10,6 +10,7 @@ import {
     USER_KEY,
 } from 'modules/authenticate/authenticate.constants';
 import { dropCached, readCached, storeCached } from './cacheBuild.util';
+import { JWT_ACCESS_TTL, JWT_REFRESH_TTL, jwtAccessSecret, jwtRefreshSecret } from 'config/env.config';
 
 const TTL_UNIT_SECONDS: Record<string, number> = {
     s: 1,
@@ -38,8 +39,8 @@ export function parseTtlSeconds(ttl: string): number {
     return seconds;
 }
 
-export const ACCESS_TTL_SECONDS = parseTtlSeconds(process.env.JWT_ACCESS_TTL ?? '');
-export const REFRESH_TTL_SECONDS = parseTtlSeconds(process.env.JWT_REFRESH_TTL ?? '');
+export const ACCESS_TTL_SECONDS = parseTtlSeconds(JWT_ACCESS_TTL);
+export const REFRESH_TTL_SECONDS = parseTtlSeconds(JWT_REFRESH_TTL);
 
 const JWT_ERRORS: Record<string, string> = {
     TokenExpiredError: 'Your access token has expired.',
@@ -60,12 +61,12 @@ export const generateTokens = async (
     };
     const access_token = encode(
         { id: user.id, device, type: 'access', ...session },
-        process.env.JWT_ACCESS_SECRET as string,
+        jwtAccessSecret(),
         ACCESS_TTL_SECONDS,
     );
     const refresh_token = encode(
         { id: user.id, device, type: 'refresh', ...session },
-        process.env.JWT_REFRESH_SECRET as string,
+        jwtRefreshSecret(),
         REFRESH_TTL_SECONDS,
     );
 
@@ -83,7 +84,7 @@ export const rotateAccessToken = (device: string, user: Pick<AuthUser, 'id'>, re
             session_id: refresh.session_id,
             session_expires_at: refresh.session_expires_at,
         },
-        process.env.JWT_ACCESS_SECRET as string,
+        jwtAccessSecret(),
         ACCESS_TTL_SECONDS,
     );
 
@@ -130,7 +131,7 @@ const decodeToken = (token: string, secret: string, type: 'access' | 'refresh'):
 };
 
 export const verifyAccess = async (token: string): Promise<JwtPayload> => {
-    const decoded = decodeToken(token, process.env.JWT_ACCESS_SECRET as string, 'access');
+    const decoded = decodeToken(token, jwtAccessSecret(), 'access');
 
     const hash = crypto.createHash('sha256').update(token).digest('hex');
     const blacklisted = await redis.get(BLACKLISTED_TOKEN_KEY(hash));
@@ -142,7 +143,7 @@ export const verifyAccess = async (token: string): Promise<JwtPayload> => {
 };
 
 export const verifyRefresh = async (token: string): Promise<JwtPayload> => {
-    const decoded = decodeToken(token, process.env.JWT_REFRESH_SECRET as string, 'refresh');
+    const decoded = decodeToken(token, jwtRefreshSecret(), 'refresh');
 
     const stored = await redis.get(REFRESH_TOKEN_KEY(decoded.id, decoded.device));
     if (!stored || stored !== token) {

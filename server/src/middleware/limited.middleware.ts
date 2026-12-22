@@ -6,9 +6,9 @@ import { sendError } from 'util/response.util';
 import { getDeviceCode } from 'util/device.util';
 import logger from 'util/logger.util';
 import { Restriction } from 'util/restriction';
+import { RATE_LIMIT_MAX } from 'config/env.config';
 
 const WINDOW_MS = 5 * 60 * 1000;
-const MAX_REQUESTS = parseInt(process.env.RATE_LIMIT_MAX as string, 10);
 
 export const limited = rateLimit({
     validate: false,
@@ -17,7 +17,7 @@ export const limited = rateLimit({
         prefix: 'v1:requests:limit:',
     }),
     windowMs: WINDOW_MS,
-    limit: MAX_REQUESTS,
+    limit: RATE_LIMIT_MAX,
     keyGenerator: getDeviceCode,
     handler: (req: Request, res: Response) => {
         logger.warn(`[RateLimit] ${req.method} ${req.originalUrl}` + ` - Limit exhausted for: ${getDeviceCode(req)}`);

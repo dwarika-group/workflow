@@ -75,7 +75,7 @@ import type {
 } from './PipelinesLayout.types';
 import { usePipelinesRepeating } from './usePipelinesRepeating';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 
 const searchBlueprintPage = async (...args: Parameters<typeof PipelineService.search>) => {
     const { blueprints, pagination } = await PipelineService.search(...args);

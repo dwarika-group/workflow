@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './discredits.constants';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 export type DiscreditRow = Prisma.PerformanceDiscreditGetPayload<{ select: typeof LIST_SELECT }>;
 

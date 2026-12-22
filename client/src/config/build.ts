@@ -1,1 +1,3 @@
-export const getBuildNumber = (): string => (import.meta.env.VITE_COMMIT_ID ?? '').toUpperCase();
+import { COMMIT_ID } from './env';
+
+export const getBuildNumber = (): string => COMMIT_ID.toUpperCase();

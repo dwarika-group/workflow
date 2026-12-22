@@ -37,7 +37,6 @@ import {
     buildTabs,
     canSeeProject,
     projectExcludesEmployee,
-    MAX_TIMELINE_TABS,
     WORKSPACE_TAB,
     WORKSPACE_TAB_ID,
     FORMS_TAB_ID,
@@ -53,6 +52,7 @@ import { socket } from 'services/socketClient';
 import { previewFormCards } from 'features/chainlists/forms/series/FormsView.model';
 import { useFormsViewModel } from 'features/chainlists/forms/series/FormsView.viewmodel';
 import { useTimelineNavigation } from './useTimelineNavigation';
+import { TIMELINE_TABS } from 'config/env';
 
 export function useChainlistsLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -80,12 +80,12 @@ export function useChainlistsLayoutViewModel() {
     );
 
     const [initialProjects] = useState(() =>
-        currentEmployeeId ? restoreChainlistSlots(currentEmployeeId, MAX_TIMELINE_TABS) : [],
+        currentEmployeeId ? restoreChainlistSlots(currentEmployeeId, TIMELINE_TABS) : [],
     );
     const initialProjectIdsRef = useRef<Record<number, string>>({ ...initialProjects });
     const [slotOrder, setSlotOrder] = useState<number[]>(() => {
         const selected = initialProjects.map((_, index) => index);
-        return timelineSlotsWithPicker(selected, new Set(selected), MAX_TIMELINE_TABS);
+        return timelineSlotsWithPicker(selected, new Set(selected), TIMELINE_TABS);
     });
     const consumedInitialSlotsRef = useRef<Set<number>>(new Set());
     useEffect(() => {
@@ -258,7 +258,7 @@ export function useChainlistsLayoutViewModel() {
                 return state ? !!state.selectedProjectId : !!initialProjectIdsRef.current[index];
             }),
         );
-        const next = timelineSlotsWithPicker(slotOrder, selectedSlots, MAX_TIMELINE_TABS, activeSlot);
+        const next = timelineSlotsWithPicker(slotOrder, selectedSlots, TIMELINE_TABS, activeSlot);
         if (next.length === slotOrder.length && next.every((slot, position) => slot === slotOrder[position])) return;
         const extras = slotOrder.filter((slot) => !next.includes(slot));
         if (extras.length) {

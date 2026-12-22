@@ -7,7 +7,8 @@ import {
     findTasksInRange,
 } from 'modules/performance/analyze/analyze.model';
 import type { ChainlistRangeRow, ChecklistRangeRow } from 'modules/performance/analyze/analyze.model';
-import { TIMEZONE, fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import { err } from 'util/errors.util';
 import { isChainlistTaskLate, isChecklistTaskLate } from './performance.model';
 import { deviceScore, gradeForComponents, taskScore } from './performance.scoring';

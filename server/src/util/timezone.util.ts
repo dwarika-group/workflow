@@ -1,4 +1,4 @@
-export const TIMEZONE = process.env.TIMEZONE || 'UTC';
+import { TIMEZONE } from 'config/env.config';
 
 export interface ZonedDateParts {
     year: number;

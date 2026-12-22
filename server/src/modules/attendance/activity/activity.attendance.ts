@@ -1,10 +1,5 @@
-import {
-    BREAK_DETECTION_RATIO,
-    HALF_DAY_RATIO,
-    MIN_ACTIVITY_ENTRIES,
-    MIN_BREAK_GAP_MINUTES,
-    MIN_MILESTONES,
-} from './activity.constants';
+import { BREAK_DETECTION_RATIO, HALF_DAY_RATIO, MIN_BREAK_GAP_MINUTES, MIN_MILESTONES } from './activity.constants';
+import { ATTENDANCE_MIN } from 'config/env.config';
 import type { ActivityDateGroup, ActivityDateResult, ActivityPoint, ActivityWinner } from './activity.types';
 
 const MINUTE_MS = 60_000;
@@ -17,7 +12,7 @@ export const inferAttendance = (
     { dateKey, points, scheduledStart }: ActivityDateGroup,
     workingHours: number,
     breakDuration: number,
-    minEntries = MIN_ACTIVITY_ENTRIES,
+    minEntries = ATTENDANCE_MIN,
 ): ActivityDateResult => {
     if (points.length < Math.max(minEntries, MIN_MILESTONES)) return { dateKey, winners: null };
 

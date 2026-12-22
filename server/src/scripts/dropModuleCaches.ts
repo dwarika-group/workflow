@@ -1,6 +1,7 @@
 import path from 'path';
 import dotenv from 'dotenv';
 import Redis from 'ioredis';
+import { redisOptions } from '../config/connection.config';
 
 export const DROP_MARKER = 'release:cache-drop:2026-12-17-file-structure';
 export const DROPPED_PREFIXES = ['checklists:', 'chainlists:', 'pipelines:', 'employees:'];
@@ -35,14 +36,7 @@ const run = async (): Promise<void> => {
     if (process.env.NODE_ENV !== 'production') {
         dotenv.config({ path: path.join(__dirname, '../../.env'), quiet: true });
     }
-    const redis = new Redis({
-        host: process.env.REDIS_HOST,
-        port: parseInt(process.env.REDIS_PORT as string, 10),
-        password: process.env.REDIS_PASSWORD || undefined,
-        db: parseInt(process.env.REDIS_DB as string, 10),
-        ...(process.env.REDIS_TLS === 'true' ? { tls: {} } : {}),
-        maxRetriesPerRequest: 3,
-    });
+    const redis = new Redis({ ...redisOptions(), maxRetriesPerRequest: 3 });
     try {
         const dropped = await dropModuleCaches(redis);
         console.info(

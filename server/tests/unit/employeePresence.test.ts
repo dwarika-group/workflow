@@ -56,8 +56,6 @@ vi.mock('config/cache.config', () => ({
     dropByPattern: mocks.dropByPattern,
     jitter: (ttl: number) => ttl,
     singleFlight: (_key: string, fn: () => unknown) => fn(),
-    REDIS_TTL: 60,
-    PAGE_SIZE: 10,
 }));
 vi.mock('core/emitter', () => ({ emitToAll: mocks.emitToAll, emitToUser: mocks.emitToUser }));
 vi.mock('util/logger.util', () => ({ default: { error: mocks.logError } }));

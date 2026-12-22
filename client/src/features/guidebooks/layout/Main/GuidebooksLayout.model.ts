@@ -2,6 +2,7 @@ import LocalLibraryTwoToneIcon from '@mui/icons-material/LocalLibraryTwoTone';
 import CategoryTwoToneIcon from '@mui/icons-material/CategoryTwoTone';
 import HistoryEduTwoToneIcon from '@mui/icons-material/HistoryEduTwoTone';
 import dayjs from 'utils/dayjs';
+import { TOAST_TTL } from 'config/env';
 import type { Permission } from 'providers/AuthProvider';
 import { hasModuleAccess } from 'providers/AuthProvider/AuthProvider.model';
 import type { GuidebooksItemData } from 'features/guidebooks/series/Main';
@@ -16,10 +17,19 @@ export const TABS = [
     { id: 'CHANGELOG', label: 'Changelog', icon: HistoryEduTwoToneIcon, type: 'changelog' },
 ] as const;
 
-export const rawModules = import.meta.glob('../../assets/*.md', {
+const guideValues: Record<string, string> = { UNDO_SECONDS: String(Math.round(TOAST_TTL / 1000)) };
+
+export const fillGuideValues = (text: string): string =>
+    text.replace(/\{\{([A-Z_]+)\}\}/g, (match, name: string) => guideValues[name] ?? match);
+
+const guideFiles = import.meta.glob('../../assets/*.md', {
     query: '?raw',
     import: 'default',
 }) as Record<string, () => Promise<string>>;
+
+export const rawModules = Object.fromEntries(
+    Object.entries(guideFiles).map(([path, load]) => [path, () => load().then(fillGuideValues)]),
+) as Record<string, () => Promise<string>>;
 
 const formatGuideDate = (date: string | null): string => {
     if (!date) return 'Unreleased';

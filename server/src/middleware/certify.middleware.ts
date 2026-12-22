@@ -6,6 +6,7 @@ import { validate } from './validation.middleware';
 import type { ValidationSchema } from './validation.middleware';
 import logger from 'util/logger.util';
 import { Restriction } from 'util/restriction';
+import { APP_KEY } from 'config/env.config';
 
 const iHeader: ValidationSchema = { schema: z.object({ certificate: z.string() }).passthrough(), type: 'headers' };
 
@@ -21,7 +22,7 @@ const buildClockSkewMessage = (driftMs: number): string => {
 const authenticate = (req: Request, res: Response, next: NextFunction) => {
     const { certificate } = req.headers;
 
-    if (certificate !== process.env.APP_KEY) {
+    if (certificate !== APP_KEY) {
         logger.warn(`[Certify] ${req.method} ${req.originalUrl}` + ' - Application certificate is invalid.');
         return sendError(res)
             .message('Invalid or missing app certificate.')

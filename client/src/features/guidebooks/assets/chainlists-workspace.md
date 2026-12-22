@@ -87,7 +87,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Removing an entry                         | "Entry will be deleted"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
 
-You have a **30-second undo window**.
+You have a **{{UNDO_SECONDS}}-second undo window**.
 
 - Tap **Undo** and the change is reverted. For **Form submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.
@@ -184,7 +184,7 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 
 - You must be its doer.
 - Once resolved, the card disappears from the list.
-- The 30-second undo window applies (4.1). **Undo** brings the card back.
+- The {{UNDO_SECONDS}}-second undo window applies (4.1). **Undo** brings the card back.
 - The Workspace list shows pending work. Search also finds your completed steps.
 
 Workspace has its own search and sort control. More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.

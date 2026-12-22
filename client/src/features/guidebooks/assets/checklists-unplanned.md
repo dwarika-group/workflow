@@ -116,7 +116,7 @@ For Unplanned and Delegated tasks, the frequency is fixed to **Once**. It cannot
 More about repeating tasks:
 
 - The picker starts on **Daily**.
-- You can have up to **100** active repeating tasks for each frequency. After that, saving another one of the same frequency fails with "Repeating task limit reached."
+- There is a limit on active repeating tasks for each frequency. After you reach it, saving another one of the same frequency fails with "Repeating task limit reached."
 - Occurrences are created on their due dates.
 - If a due date falls on a day the office is closed or you are on leave, the occurrence moves. It moves to the next day you are available (see the **Repeating** guide).
 
@@ -190,7 +190,7 @@ Working with rows:
 Tap **Save**.
 
 1. The task appears in your list at once in a **pending state**. Its checkbox and options button are disabled.
-2. A **30-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
+2. A **{{UNDO_SECONDS}}-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
@@ -202,7 +202,7 @@ When the window closes, the task is sent to the server.
 
 ## 4.2 Unplanned
 
-Tap the **checkbox** on an Unplanned task card to complete it. A **30-second undo window** opens in every case.
+Tap the **checkbox** on an Unplanned task card to complete it. A **{{UNDO_SECONDS}}-second undo window** opens in every case.
 
 | Task type                                          | What happens                                                                                                                                                                                                                                                            |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

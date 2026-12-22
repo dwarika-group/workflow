@@ -1,7 +1,8 @@
 import { prisma } from 'config/database.config';
 import { emitPerformanceEvent } from 'modules/performance/performance.socket';
 import { err } from 'util/errors.util';
-import { TIMEZONE, toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
+import { toZonedUTCDay, fromZonedWallClock } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import { searchKeywords, matchesSearchFields } from 'util/searchMatch';
 import { chainlistDateSearchFields } from 'util/chainlistSearch';
 import { isChainlistTaskLate, isChecklistTaskLate } from 'modules/performance/performance.model';

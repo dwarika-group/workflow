@@ -2,7 +2,7 @@ import { FREQUENCY_LABEL } from 'util/repeatDay';
 import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 export type ChecklistSearchKind = 'unplanned' | 'repeating' | 'delegated';
 

@@ -1,4 +1,6 @@
+import { APP_NAME, orgName } from 'config/env.config';
+
 export const notificationSubject = (label: string): string => {
-    const organization = process.env.ORG_NAME?.trim() || process.env.APP_NAME?.trim();
+    const organization = orgName() || APP_NAME;
     return organization ? `${label} — ${organization}` : label;
 };

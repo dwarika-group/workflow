@@ -8,7 +8,8 @@ import {
 import { spawnRow, shapeNewRow } from 'modules/chainlists/timeline/timeline.service';
 import { refreshPublicForms } from 'modules/chainlists/chainlists.service';
 import { err } from 'util/errors.util';
-import { getDueDates, MAX_REPEATING_PER_FREQUENCY } from 'util/repeating.util';
+import { getDueDates } from 'util/repeating.util';
+import { REPEATING_MAX } from 'config/env.config';
 import logger from 'util/logger.util';
 import type { RepeatingRow } from './repeating.model';
 import type {
@@ -61,7 +62,7 @@ export const verifyRepeatingLimit = async (
     projectId: string,
     frequency: RepeatingRow['frequency'],
 ): Promise<RepeatingLimitResult> => {
-    return { limit_reached: (await countRepeating(projectId, frequency)) >= MAX_REPEATING_PER_FREQUENCY };
+    return { limit_reached: (await countRepeating(projectId, frequency)) >= REPEATING_MAX };
 };
 
 export const queryRepeating = async (
@@ -107,7 +108,7 @@ export const scheduleRepeating = async ({
     };
 
     const count = await countRepeating(project_id, frequency);
-    if (count >= MAX_REPEATING_PER_FREQUENCY) throw err('Repeating chaintask limit reached.', 409);
+    if (count >= REPEATING_MAX) throw err('Repeating chaintask limit reached.', 409);
 
     const repeating = await createRepeating({ blueprint_id, project_id, name, frequency, starts_at });
     await invalidatePipelineCaches('repeating', []);

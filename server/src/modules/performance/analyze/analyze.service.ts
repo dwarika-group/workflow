@@ -1,5 +1,6 @@
 import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
-import { TIMEZONE, toZonedDateKey } from 'util/timezone.util';
+import { toZonedDateKey } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import { invalidateDisputes } from 'modules/performance/disputes/disputes.service';
 import { score } from '../performance.service';
 import { ANALYZE_EMPLOYEE_PATTERN, ANALYZE_ITEM_KEY } from './analyze.constants';

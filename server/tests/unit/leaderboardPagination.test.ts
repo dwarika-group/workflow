@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const settings = vi.hoisted(() => ({ pageSize: 100, total: 0 }));
+const settings = vi.hoisted(() => ({ total: 0 }));
 
-vi.mock('config/cache.config', () => ({
-    get PAGE_SIZE() {
-        return settings.pageSize;
-    },
-    REDIS_TTL: 60,
-}));
 vi.mock('util/cacheBuild.util', () => ({
     readCached: <T>(_key: string, load: () => Promise<T>) => load(),
     dropCached: vi.fn(),
@@ -26,7 +20,7 @@ vi.mock('modules/performance/leaderboard/leaderboard.model', () => ({
 const loadService = async (cap: number, pageSize: number, total: number) => {
     vi.resetModules();
     vi.stubEnv('LEADERBOARD_MAX', String(cap));
-    settings.pageSize = pageSize;
+    vi.stubEnv('PAGINATION_MAX', String(pageSize));
     settings.total = total;
     return import('modules/performance/leaderboard/leaderboard.service');
 };

@@ -13,15 +13,15 @@ import {
 import {
     DESKTOP_TOAST_WIDTH,
     getToastChannels,
-    TOAST_DELAY_MS,
     TOAST_EXIT_MS,
     toastClearance,
     toastMessageSx,
 } from './ToastStack.model';
 import type { QueueItem, ToastStackProps } from './ToastStack.types';
+import { TOAST_TTL } from 'config/env';
 
 function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
-    const calc = useCallback(() => Math.min(100, ((Date.now() - enqueuedAt) / TOAST_DELAY_MS) * 100), [enqueuedAt]);
+    const calc = useCallback(() => Math.min(100, ((Date.now() - enqueuedAt) / TOAST_TTL) * 100), [enqueuedAt]);
     const [value, setValue] = useState(calc);
 
     useEffect(() => {

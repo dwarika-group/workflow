@@ -1,1 +1,3 @@
-export const STORAGE_KEY_PREFIX = `${import.meta.env.VITE_LS_KEY}:v5`;
+import { LS_KEY } from './env';
+
+export const STORAGE_KEY_PREFIX = `${LS_KEY}:v5`;

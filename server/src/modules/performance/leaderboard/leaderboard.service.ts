@@ -1,11 +1,10 @@
-import { PAGE_SIZE } from 'config/cache.config';
+import { LEADERBOARD_MAX, PAGINATION_MAX } from 'config/env.config';
 import { dropCached, readCached } from 'util/cacheBuild.util';
 import { paginate } from 'util/search.util';
 import { findLeaderboard } from './leaderboard.model';
 import { LEADERBOARD_LIST_KEY, LEADERBOARD_MIN } from './leaderboard.constants';
 
-const configuredLimit = Number(process.env.LEADERBOARD_MAX);
-const LEADERBOARD_MAX = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
+if (LEADERBOARD_MAX < LEADERBOARD_MIN) throw new Error(`LEADERBOARD_MAX must be at least ${LEADERBOARD_MIN}.`);
 
 export const rankLeaderboard = (rows: Awaited<ReturnType<typeof findLeaderboard>>) => {
     let rank = 0;
@@ -31,7 +30,7 @@ export const listLeaderboard = async (page = 1) => {
     const { pageIds, safePage, total_pages } = paginate(
         shown.map(({ employee_id }) => employee_id),
         page,
-        PAGE_SIZE,
+        PAGINATION_MAX,
     );
     const onPage = new Set(pageIds);
     return {

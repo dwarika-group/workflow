@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useMemo, useState } from 'react';
-import { PAGINATION_MAX } from 'config/pagination';
+import { PAGINATION_MAX } from 'config/env';
 import { startFakeAppBarBusy } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';

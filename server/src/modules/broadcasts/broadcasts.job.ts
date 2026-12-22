@@ -13,7 +13,6 @@ import { invalidateBroadcastSchedule } from './broadcasts.cache';
 import { shapeBroadcast } from './broadcasts.view';
 
 const RESCAN_MS = 60 * 60 * 1000;
-const SCHEDULE_TTL = 24 * 60 * 60;
 
 const DUE_SELECT = {
     ...LIST_SELECT,
@@ -38,7 +37,6 @@ const loadBroadcastSchedule = () =>
     cacheAsideItems({
         idsKey: BROADCASTS_SCHEDULE_KEY,
         itemKey: BROADCAST_ITEM_KEY,
-        ttl: SCHEDULE_TTL,
         rebuild: findScheduledBroadcasts,
         fetchMissing: findByIds,
         shape: shapeBroadcast,

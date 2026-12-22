@@ -42,7 +42,7 @@ Adding several entries at once:
 After you tap **Save**:
 
 - The new discredits appear in the list straight away.
-- A **30-second undo window** opens.
+- A **{{UNDO_SECONDS}}-second undo window** opens.
 - During that window they have not been saved yet. Their options menu is greyed out.
 - If you tap **Undo**, they are taken out of the list. The form reopens with what you typed. You can correct it and save again.
 - If the server rejects the entries, an error message appears. They are removed from the list, and the form reopens in the same way.
@@ -62,7 +62,7 @@ Good to know:
 - A discredit that is still inside its creation undo window cannot be modified yet.
 - The date on the card stays the date the discredit was originally created.
 
-After saving, the change shows straight away and a **30-second undo window** opens. If you tap **Undo**, the discredit goes back to its previous note and points. The form reopens with your edits.
+After saving, the change shows straight away and a **{{UNDO_SECONDS}}-second undo window** opens. If you tap **Undo**, the discredit goes back to its previous note and points. The form reopens with your edits.
 
 ## 6.3 Withdrawing a Discredit
 
@@ -75,7 +75,7 @@ Use this when a discredit was raised in error, or the matter has been resolved.
 Then:
 
 - The entry leaves the list immediately.
-- A **30-second undo window** opens. If you tap **Undo**, the discredit comes back.
+- A **{{UNDO_SECONDS}}-second undo window** opens. If you tap **Undo**, the discredit comes back.
 - When the window closes, the discredit is permanently removed. Its penalty is removed from the discredit list.
 
 ## 6.4 Penalty Values

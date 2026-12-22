@@ -1,7 +1,3 @@
-import { PAGE_SIZE } from 'config/cache.config';
-
-export { PAGE_SIZE };
-
 export const PROJECT_SELECT = {
     id: true,
     blueprint_id: true,

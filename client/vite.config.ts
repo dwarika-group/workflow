@@ -1,4 +1,5 @@
 import { light, dark } from './src/config/theme';
+import { readClientEnv } from './src/config/env.rules';
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -95,10 +96,12 @@ const webManifestPlugin = (env: Record<string, string>): Plugin => {
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
+    const commitId = getGitCommit();
+    readClientEnv({ ...env, VITE_FEEDBACK_FORM: env.FEEDBACK_FORM, VITE_COMMIT_ID: commitId });
     return {
         plugins: [react(), tsconfigPaths(), webManifestPlugin(env)],
         define: {
-            'import.meta.env.VITE_COMMIT_ID': JSON.stringify(getGitCommit()),
+            'import.meta.env.VITE_COMMIT_ID': JSON.stringify(commitId),
             'import.meta.env.VITE_FEEDBACK_FORM': JSON.stringify(env.FEEDBACK_FORM ?? ''),
         },
         resolve: {

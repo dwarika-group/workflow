@@ -30,8 +30,6 @@ vi.mock('config/database.config', () => {
 });
 vi.mock('config/cache.config', () => ({
     jitter: (ttl: number) => ttl,
-    REDIS_TTL: 60,
-    PAGE_SIZE: 10,
 }));
 vi.mock('config/redisRecord.config', () => ({ redisRecord: { set: mocks.cacheSet } }));
 vi.mock('util/cacheBuild.util', () => ({

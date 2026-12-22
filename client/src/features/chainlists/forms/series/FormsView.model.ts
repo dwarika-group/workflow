@@ -1,6 +1,6 @@
 import { projectFormSearchFields, sortPipelineNames, type PipelineSearchPerson } from '@shared/pipeline-search';
 import { findProjectForms } from '@shared/project-forms';
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import { searchKeywords, matchesSearchFields } from 'utils/searchKeywords';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';

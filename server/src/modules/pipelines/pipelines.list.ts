@@ -1,4 +1,3 @@
-import { PAGE_SIZE } from 'config/cache.config';
 import { dropCachedPattern } from 'util/cacheBuild.util';
 import { dropCachedItems } from 'util/cacheItems.util';
 import { searchKeywords } from 'util/searchMatch';
@@ -17,6 +16,7 @@ import {
     type PipelineOrder,
     type PipelineSubmodule,
 } from './pipelines.constants';
+import { PAGINATION_MAX } from 'config/env.config';
 
 export type { PipelineOrder, PipelineSubmodule };
 
@@ -68,7 +68,7 @@ export const listPipelineRows = <T extends Row>(
         source,
         PIPELINE_LIST_KEY(source.submodule, isWrite, employeeId, order),
         page,
-        PAGE_SIZE,
+        PAGINATION_MAX,
         async () => sortRows(await source.load(), order, byName),
     );
 
@@ -99,7 +99,7 @@ export const searchPipelineRows = async <T extends Row>(
         source,
         PIPELINE_SEARCH_KEY(source.submodule, isWrite, employeeId, order, terms),
         page,
-        PAGE_SIZE,
+        PAGINATION_MAX,
         async () => {
             const rows = await source.load();
             const matchedIds = await findIds(rows, terms);

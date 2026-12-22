@@ -4,9 +4,10 @@ import { releaseAllPendingChanges } from 'services/indexedDb';
 import { Restriction } from '@shared/restriction';
 import { useNavigationContext } from 'routes/NavigationContext';
 import type { ModuleId } from 'routes/NavigationContext';
-import { TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
+import { TOAST_EXIT_MS } from './ToastStack.model';
 import { appendToast, heldModulesOf, removeToast, replaceToast, restoreDestination } from './ToastProvider.model';
 import type { EnqueueOptions, InternalItem } from './ToastProvider.types';
+import { TOAST_TTL } from 'config/env';
 
 export function useToastViewModel() {
     const [queue, setQueue] = useState<InternalItem[]>([]);
@@ -181,7 +182,7 @@ export function useToastViewModel() {
             if (enqueuedAt === undefined || timersRef.current.has(key) || exitingRef.current.has(key)) continue;
             const timer = setTimeout(
                 () => handleStartExit(key, 'dismiss'),
-                Math.max(0, enqueuedAt + TOAST_DELAY_MS - Date.now()),
+                Math.max(0, enqueuedAt + TOAST_TTL - Date.now()),
             );
             timersRef.current.set(key, timer);
         }

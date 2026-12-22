@@ -14,6 +14,7 @@ import {
 } from '../src/modules/attendance/devices/devices.constants';
 
 const { DB_URL } = require('./prisma.config') as { DB_URL: string };
+const { TIMEZONE } = require('../src/config/env.config') as typeof import('../src/config/env.config');
 
 const prisma = new PrismaClient({ adapter: new PrismaPg(new Pool({ connectionString: DB_URL })) });
 
@@ -451,7 +452,7 @@ async function main(): Promise<void> {
 
     await seedWeeks();
     await seedHolidays();
-    await seedSystemDevice(process.env.TIMEZONE || 'UTC');
+    await seedSystemDevice(TIMEZONE);
 }
 
 export { prisma };

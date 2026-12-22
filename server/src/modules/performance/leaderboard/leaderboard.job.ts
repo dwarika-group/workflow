@@ -1,6 +1,7 @@
 import { emitToAll } from 'core/emitter';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
-import { TIMEZONE, fromZonedWallClock, previousZonedDay } from 'util/timezone.util';
+import { fromZonedWallClock, previousZonedDay } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import logger from 'util/logger.util';
 import { run as generateAttendance } from 'modules/attendance/activity/activity.job';
 import { score } from '../performance.service';

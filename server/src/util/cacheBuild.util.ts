@@ -1,5 +1,6 @@
-import { dropByPattern, dropKeys, jitter, REDIS_TTL } from 'config/cache.config';
+import { dropByPattern, dropKeys, jitter } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
+import { REDIS_TTL } from 'config/env.config';
 
 const building = new Map<string, Promise<unknown>>();
 

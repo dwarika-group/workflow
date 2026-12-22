@@ -73,7 +73,7 @@ import {
 import type { OfficeCalendarInput } from 'utils/officeCalendar';
 import { jsonEqual, mergeById, replaceByIdStable } from 'utils/pagination';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 
 interface RowsBucket {
     rows: TaskRow[];

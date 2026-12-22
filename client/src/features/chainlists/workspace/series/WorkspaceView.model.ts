@@ -5,7 +5,7 @@ import { taskFileLocation } from 'features/chainlists/shared/utility/chainlistFi
 import { workspaceSearchFields } from '@shared/chainlist-search';
 import { getDisabledResolutions } from 'features/chainlists/timeline/series/ProjectTaskRow.model';
 import type { WorkspaceTask } from './WorkspaceView.types';
-import { TIMEZONE } from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 
 export const WORKSPACE_TASK_GRID_MIN = 560;
 

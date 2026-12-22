@@ -23,6 +23,16 @@ const state = vi.hoisted(() => ({
     styledSx: [] as unknown[],
     iconButtons: [] as Array<{ label?: string; expanded?: boolean | 'true' | 'false'; onClick?: () => void }>,
     listButtons: [] as Array<{ label?: string; disabled?: boolean; onClick?: () => void }>,
+    commitId: 'abc1234',
+}));
+
+vi.mock('config/env', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('config/env')>()),
+    APP_NAME: 'App Title',
+    ORG_NAME: 'Company Title',
+    get COMMIT_ID() {
+        return state.commitId;
+    },
 }));
 
 vi.mock('@mui/material/useMediaQuery', () => ({ default: () => state.desktop }));
@@ -183,9 +193,7 @@ beforeEach(() => {
     state.toggleNote.mockClear();
     state.tooltipButtons.length = 0;
     state.styledSx.length = 0;
-    vi.stubEnv('VITE_APP_NAME', 'App Title');
-    vi.stubEnv('VITE_ORG_NAME', 'Company Title');
-    vi.stubEnv('VITE_COMMIT_ID', 'abc1234');
+    state.commitId = 'abc1234';
 });
 
 describe('persistent app bar search', () => {
@@ -314,7 +322,7 @@ describe('profile and signout actions', () => {
     );
 
     it('shows a build dash when no commit is configured', () => {
-        vi.stubEnv('VITE_COMMIT_ID', '');
+        state.commitId = '';
         renderToStaticMarkup(
             createElement(MainDrawerLayout, {
                 onSignout: vi.fn(),

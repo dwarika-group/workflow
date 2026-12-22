@@ -1,7 +1,4 @@
-import { PAGE_SIZE } from 'config/cache.config';
 import { SETTING_ROWS_SELECT } from 'util/settings.util';
-
-export { PAGE_SIZE };
 
 export const REPEATING_SELECT = {
     id: true,

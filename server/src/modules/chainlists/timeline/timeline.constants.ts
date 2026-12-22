@@ -1,7 +1,6 @@
 import { FORM_RECORD_SELECT } from 'util/formRecord.util';
 import { ATTACHMENT_RECORD_SELECT } from 'util/storage.util';
 import { encodeSearchCacheTerm } from 'util/search.util';
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { STEP_SELECT } from 'modules/pipelines/blueprints/blueprints.constants';
 import { INDEPENDENT_FORM_ROWS_SELECT, SETTING_ROWS_SELECT } from 'util/settings.util';
 
@@ -43,8 +42,6 @@ export const TIMELINE_PATTERN = 'v1:chainlists:timeline:*';
 export const TIMELINE_SEARCHES_PATTERN = 'v1:chainlists:timeline:search:*';
 
 export const WORKSPACE_ITEM_PATTERN = (taskId: string): string => `v1:chainlists:workspace:item:${taskId}:*`;
-
-export { REDIS_TTL, PAGE_SIZE };
 
 export const CHAIN_STEP_SELECT = {
     id: true,

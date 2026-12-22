@@ -3,6 +3,14 @@ import { processPendingNotifications, NotificationItem, queueLength, onEnqueue }
 import type { NotificationChannel } from 'util/notification.util';
 import { register, interval } from './manager.job';
 import nodemailer from 'nodemailer';
+import {
+    APP_NAME,
+    GMAIL_APP_KEY,
+    GMAIL_EMAIL_ID,
+    MAYTAPI_API_KEY,
+    MAYTAPI_PHONE_ID,
+    MAYTAPI_PRODUCT_ID,
+} from 'config/env.config';
 
 const FAST = 5 * 1000;
 const SEND_TIMEOUT_MS = 15 * 1000;
@@ -10,8 +18,8 @@ const SEND_TIMEOUT_MS = 15 * 1000;
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: process.env.GMAIL_EMAIL_ID,
-        pass: process.env.GMAIL_APP_KEY,
+        user: GMAIL_EMAIL_ID,
+        pass: GMAIL_APP_KEY,
     },
     connectionTimeout: SEND_TIMEOUT_MS,
     greetingTimeout: SEND_TIMEOUT_MS,
@@ -19,14 +27,13 @@ const transporter = nodemailer.createTransport({
 });
 
 export const sendGmailMessage = async (item: NotificationItem): Promise<void> => {
-    const { APP_NAME: appName, GMAIL_EMAIL_ID: gmailAddress } = process.env;
-    if (!gmailAddress) throw new Error('GMAIL_EMAIL_ID is required to send email.');
+    if (!GMAIL_EMAIL_ID) throw new Error('GMAIL_EMAIL_ID is required to send email.');
 
     try {
         await transporter.sendMail({
-            from: { name: appName, address: gmailAddress },
+            from: { name: APP_NAME, address: GMAIL_EMAIL_ID },
             to: item.to,
-            subject: item.subject ?? appName,
+            subject: item.subject ?? APP_NAME,
             text: item.text,
         });
     } catch (error) {
@@ -34,8 +41,7 @@ export const sendGmailMessage = async (item: NotificationItem): Promise<void> =>
     }
 };
 
-const maytapiUrl =
-    `https://api.maytapi.com/api/${process.env.MAYTAPI_PRODUCT_ID}` + `/${process.env.MAYTAPI_PHONE_ID}/sendMessage`;
+const maytapiUrl = `https://api.maytapi.com/api/${MAYTAPI_PRODUCT_ID}/${MAYTAPI_PHONE_ID}/sendMessage`;
 
 const readMaytapiResult = (body: string): { success?: boolean; message?: string } | null => {
     try {
@@ -50,7 +56,7 @@ export const sendMaytapiMessage = async (item: NotificationItem): Promise<void> 
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            'x-maytapi-key': process.env.MAYTAPI_API_KEY as string,
+            'x-maytapi-key': MAYTAPI_API_KEY,
         },
         body: JSON.stringify({
             to_number: item.to,

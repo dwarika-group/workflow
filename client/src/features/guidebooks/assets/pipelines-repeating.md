@@ -32,7 +32,7 @@ Open its options menu to find these:
 | Option          | What it does                                                                                                   |
 | --------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Preview**     | A read-only view of the rule. Everyone can use it.                                                             |
-| **Discontinue** | Stops the rule. You are asked to confirm. A toast gives you 30 seconds to undo the action. Needs write access. |
+| **Discontinue** | Stops the rule. You are asked to confirm. A toast gives you {{UNDO_SECONDS}} seconds to undo the action. Needs write access. |
 
 More facts:
 

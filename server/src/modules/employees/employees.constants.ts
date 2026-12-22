@@ -1,4 +1,3 @@
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { LATEST_ACTIVITY_SELECT } from 'util/activity.util';
 import { PHOTO_RECORD_SELECT } from './employees.record';
@@ -12,7 +11,6 @@ export const BIRTHDAY_ASSIGNMENTS_KEY = (dateKey: string): string => `v1:employe
 export const BIRTHDAY_GREETINGS_KEY = (dateKey: string): string => `v1:employees:birthday:greetings:${dateKey}`;
 export const EMPLOYEE_SCHEDULE_KEY = (id: string): string => `v1:employees:item:schedule:${id}`;
 export const EMPLOYEE_DETAIL_KEY = (id: string): string => `v1:employees:item:detail:${id}`;
-export { REDIS_TTL, PAGE_SIZE };
 
 const BASIC_SELECT = {
     ...LATEST_ACTIVITY_SELECT,

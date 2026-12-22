@@ -9,7 +9,7 @@ import {
     stepFlagSql,
     termInWords,
 } from 'util/searchSql';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 const dates = (term: string, pattern: string, ...columns: Prisma.Sql[]) =>
     Prisma.join(

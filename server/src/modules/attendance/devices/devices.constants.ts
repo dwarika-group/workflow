@@ -38,7 +38,6 @@ export const DEVICE_PUNCH_BATCH_MAX = 100;
 
 /** The attendance app CI builds and publishes to the bucket's downloads folder. */
 export const DEVICE_APP = {
-    filename: 'attendance.apk',
     key: 'downloads/attendance.apk',
     contentType: 'application/vnd.android.package-archive',
 } as const;

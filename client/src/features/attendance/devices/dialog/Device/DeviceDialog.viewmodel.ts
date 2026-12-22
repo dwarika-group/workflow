@@ -23,7 +23,6 @@ const QR_RETRY_MS = 10_000;
 
 type DeviceQrCode = { deviceId: string; src: string; error: null } | { deviceId: string; src: null; error: string };
 
-const DEVICE_APP_FILENAME = 'attendance.apk';
 const DEVICE_APP_PATH = '/api/v1/attendance/devices/download';
 
 export function useDeviceDialogViewModel({
@@ -146,7 +145,7 @@ export function useDeviceDialogViewModel({
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
         link.href = url;
-        link.download = DEVICE_APP_FILENAME;
+        link.download = `${Date.now()}.apk`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
     };

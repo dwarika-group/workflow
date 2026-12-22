@@ -12,6 +12,7 @@ export default function EmployeeLayout() {
         tab,
         setTab,
         displayItems,
+        paginationResetKey,
         canWrite,
         writeLocked,
         canReadPerformance,
@@ -82,6 +83,7 @@ export default function EmployeeLayout() {
         >
             <EmployeeItemRecord
                 items={displayItems}
+                paginationResetKey={paginationResetKey}
                 is_deleted={tab === 'INACTIVE'}
                 canWrite={canWrite}
                 canReadPerformance={canReadPerformance}

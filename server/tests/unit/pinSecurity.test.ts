@@ -164,8 +164,6 @@ vi.mock('config/cache.config', () => {
         dropKeys: async (keys: string[]) => {
             if (keys.length) await del(...keys);
         },
-        REDIS_TTL: 60,
-        PAGE_SIZE: 10,
     };
 });
 vi.mock('util/notification.util', () => ({

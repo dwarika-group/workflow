@@ -37,7 +37,7 @@ import { queueRowRemoval } from 'features/chainlists/shared/utility/removedRows'
 import { useRemovedFiles } from 'features/chainlists/shared/hooks/useRemovedFiles';
 import { isTemporaryRowId } from 'features/chainlists/shared/utility/removedRows';
 import { useRemovedRows } from 'features/chainlists/shared/hooks/useRemovedRows';
-import { getCurrentPlace, type Place } from 'utils/geolocation';
+import { captureStepPlace } from 'features/chainlists/shared/utility/stepPlace';
 import type { DoerChoice, PointResolution } from 'features/chainlists/shared/series/Task.types';
 import type { ChainlistProjectData } from 'features/chainlists/shared/series/ProjectItem.types';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -49,6 +49,7 @@ import {
 } from './WorkspaceView.model';
 import { WORKSPACE_STORE, pruneWorkspaceExpansion, updateWorkspaceTasks } from './WorkspaceView.cache';
 import { useStoredList } from 'hooks/useStoredList';
+import { usePendingChanges } from 'hooks/usePendingChanges';
 import type { WorkspaceTask } from './WorkspaceView.types';
 import { ApiEndpoint, failureMessage } from 'services/apiClient';
 
@@ -200,7 +201,7 @@ export function useWorkspaceViewModel({
                 })
                 .catch((error) => {
                     if (searchRequest.current === request)
-                        enqueue({ message: failureMessage(error, 'Search request failed') });
+                        enqueue({ message: failureMessage(error, 'Failed to load search results') });
                 })
                 .finally(() => {
                     if (searchArrivals.current === arrivals) searchArrivals.current = null;
@@ -224,7 +225,15 @@ export function useWorkspaceViewModel({
         if (trimmed) loadSearch(trimmed, order);
     };
 
-    const activeBucket = searchQuery ? searchResults : list;
+    const pendingSearchTasks = usePendingChanges(employeeId, WORKSPACE_STORE, searchResults?.tasks ?? EMPTY_TASKS);
+    const shownSearchResults = useMemo(
+        () =>
+            searchResults && pendingSearchTasks !== searchResults.tasks
+                ? { ...searchResults, tasks: pendingSearchTasks }
+                : searchResults,
+        [searchResults, pendingSearchTasks],
+    );
+    const activeBucket = searchQuery ? shownSearchResults : list;
     const loadMoreTasks = async () => {
         if (!activeBucket?.hasNext || pageRequest.current) return;
         const ownerId = ownerIdRef.current;
@@ -614,8 +623,10 @@ export function useWorkspaceViewModel({
                 message: 'Step will be updated',
                 failure: fallback,
                 commit,
+                onSuccess: () => updateBucket(searchQuery, removeTask),
                 revert: () => updateBucket(searchQuery, (b) => ({ ...b, tasks: restoreById(b.tasks, task, index) })),
                 settle: release,
+                pending: [{ employeeId: ownerIdRef.current, store: WORKSPACE_STORE, ids: [task.id] }],
             });
         },
         [searchQuery, activeBucket, enqueue, updateBucket],
@@ -627,18 +638,15 @@ export function useWorkspaceViewModel({
             const task = bucket?.tasks.find((t) => t.id === taskId);
             if (!task) return;
 
-            let place: Place | undefined;
             const step = blueprintsRef.current
                 .find((blueprint) => blueprint.id === task.blueprint_id)
                 ?.steps.find((item) => item.id === task.step_id);
-            if (step?.setting_record_location ?? task.setting_record_location) {
-                try {
-                    place = await getCurrentPlace();
-                } catch (error) {
-                    enqueue({ message: failureMessage(error, 'Failed to get your location') });
-                    return;
-                }
-            }
+            const captured = await captureStepPlace(
+                step?.setting_record_location ?? task.setting_record_location,
+                enqueue,
+            );
+            if (!captured) return;
+            const { place } = captured;
 
             removeTaskWithUndo(
                 task,
@@ -753,8 +761,10 @@ export function useWorkspaceViewModel({
                         remarks,
                         origin.expected,
                     );
-                    if (task) patchActiveTask(taskId, { remarks: task.remarks });
-                    else if (task === null) dropGoneTask(existing);
+                    return () => {
+                        if (task) patchActiveTask(taskId, { remarks: task.remarks });
+                        else if (task === null) dropGoneTask(existing);
+                    };
                 },
                 'Failed to save remarks',
                 (origin) => patchActiveTask(taskId, { remarks: origin.remarks }, next),
@@ -764,9 +774,12 @@ export function useWorkspaceViewModel({
                     key: `remarks:${taskId}`,
                     origin: { remarks: existing.remarks, expected: expectedRemarks.trim() || null },
                 },
+                storedTasks.some(({ id }) => id === taskId)
+                    ? [{ employeeId: ownerIdRef.current, store: WORKSPACE_STORE, ids: [taskId] }]
+                    : [],
             );
         },
-        [activeBucket, enqueue, patchActiveTask, dropGoneTask],
+        [activeBucket, storedTasks, enqueue, patchActiveTask, dropGoneTask],
     );
 
     const removeRow = useCallback(

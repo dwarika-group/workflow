@@ -3,7 +3,7 @@ import RichNoteContent from 'components/NoteEditor/RichNoteContent';
 import { Box, Divider, Drawer, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useIsDesktop } from 'hooks/useResponsive';
-import { DRAWER_WIDTH, paperSx } from './NoteDrawerLayout.model';
+import { DESKTOP_DRAWER_WIDTH, DRAWER_WIDTH, drawerPaperSx } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useNoteDrawerViewModel } from './NoteDrawerLayout.viewmodel';
 import type { createNoteDraft } from './noteDraft';
 import { useNoteContext } from 'providers/NoteProvider';
@@ -17,7 +17,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
     const noteContent = (
         <Box
             sx={{
-                width: DRAWER_WIDTH,
+                width: isDesktop ? DESKTOP_DRAWER_WIDTH : DRAWER_WIDTH,
                 display: 'flex',
                 flexDirection: 'column',
                 height: '100%',
@@ -58,7 +58,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
                 sx={{
                     flexShrink: 0,
                     overflow: 'hidden',
-                    width: open ? DRAWER_WIDTH : 0,
+                    width: open ? DESKTOP_DRAWER_WIDTH : 0,
                     transition: theme.transitions.create('width', {
                         easing: open ? theme.transitions.easing.easeOut : theme.transitions.easing.sharp,
                         duration: open
@@ -69,7 +69,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
             >
                 <Box
                     sx={{
-                        width: DRAWER_WIDTH,
+                        width: DESKTOP_DRAWER_WIDTH,
                         height: '100%',
                         bgcolor: 'background.paper',
                         borderLeft: `1px solid ${theme.palette.divider}`,
@@ -92,7 +92,7 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
             sx={{
                 zIndex: (t) => t.zIndex.snackbar + 2,
                 '& .MuiDrawer-paper': {
-                    ...paperSx,
+                    ...drawerPaperSx,
                     borderLeft: `1px solid ${theme.palette.divider}`,
                 },
             }}

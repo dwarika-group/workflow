@@ -25,8 +25,6 @@ vi.mock('config/cache.config', () => ({
     dropByPattern: async () => undefined,
     singleFlight: (_key: string, load: () => Promise<unknown>) => load(),
     jitter: (ttl: number) => ttl,
-    REDIS_TTL: 3600,
-    PAGE_SIZE: 100,
 }));
 vi.mock('modules/broadcasts/broadcasts.service', () => ({
     markBroadcastChanged: async (id: string) => {

@@ -45,7 +45,7 @@ Steps:
 
 After you tap **Save**:
 
-- The form closes and a **30-second undo window** opens. Keep the device on and in range during this time.
+- The form closes and a **{{UNDO_SECONDS}}-second undo window** opens. Keep the device on and in range during this time.
 - When the window ends, the app registers the device on the server.
 - It sends the Wi-Fi details and connection details to the device over Bluetooth.
 - The device restarts to apply them.
@@ -67,7 +67,7 @@ If anything fails, the registration is rolled back. You see _Failed to connect t
 2. Choose the device in your browser's Bluetooth picker.
 3. The app connects and checks the device's identity before it lets you edit. If it does not match, you see _Device ID did not match_. The device must be on and in range.
 4. In the **Modify device** dialog, change the **Name**, **Country**, **Wi-Fi SSID** or **Wi-Fi Password**.
-5. Save. A **30-second undo window** opens.
+5. Save. A **{{UNDO_SECONDS}}-second undo window** opens.
 6. When the window ends, the new name and Wi-Fi details are sent to the device over Bluetooth. The record is updated on the server.
 
 ## 4.3 Managing Employees on a Device

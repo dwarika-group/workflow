@@ -1,10 +1,10 @@
-import { REDIS_TTL } from 'config/cache.config';
 import { dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { pickCachedItems, readCachedItems, refreshCachedItems, writeCachedItems } from 'util/cacheItems.util';
 import { TIMELINE_ITEM_KEY, TIMELINE_SEARCH_PATTERN } from './timeline.constants';
 import { findTimelineRowIdsByTaskIds, findTimelineRowsByIds } from './timeline.model';
 import { shapeRow } from './timeline.view';
 import type { Pagination, ShapedRow, TimelineRowsResult } from './timeline.types';
+import { REDIS_TTL } from 'config/env.config';
 
 type TimelinePageIds = { blueprints: { blueprint_id: string; row_ids: string[]; pagination: Pagination }[] };
 

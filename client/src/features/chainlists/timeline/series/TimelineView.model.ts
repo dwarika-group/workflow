@@ -2,7 +2,7 @@ import { FORM_SUBMIT_ITEM } from 'features/chainlists/shared/utility/formMenu';
 import AddIcon from '@mui/icons-material/AddTwoTone';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import type { OptionMenuItem } from 'components';
-import { DRAWER_WIDTH } from 'layouts/MainDrawerLayout/MainDrawerLayout.model';
+import { DRAWER_WIDTH } from 'providers/LayoutProvider/LayoutProvider.model';
 import type { ChainlistStep } from 'features/chainlists/shared/series/BlueprintItem.types';
 import type { RowFormField } from 'features/chainlists/shared/series/Task.types';
 import type { OfficeCalendarInput } from 'utils/officeCalendar';

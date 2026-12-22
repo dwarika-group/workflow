@@ -59,8 +59,8 @@ export const queueRowRemoval = ({ rowId, row, remove, enqueue }: RowRemoval): vo
     if (removedRows.has(rowId)) return;
     markRowRemoved(rowId, row);
     enqueueUndoable(enqueue, {
-        message: 'Entry will be deleted',
-        failure: 'Failed to remove row',
+        message: 'Entry will be removed',
+        failure: 'Failed to remove entry',
         commit: remove,
         onSuccess: () => settleRemovedRow(rowId),
         revert: () => restoreRemovedRow(rowId),

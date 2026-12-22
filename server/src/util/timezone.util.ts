@@ -1,4 +1,4 @@
-export const TIMEZONE = process.env.TIMEZONE || 'UTC';
+import { TIMEZONE } from 'config/env.config';
 
 export interface ZonedDateParts {
     year: number;
@@ -48,7 +48,7 @@ export const previousZonedDay = (timeZone = TIMEZONE): Date => {
     return day;
 };
 
-export const PLANNING_DATE_RANGE_MESSAGE = 'Choose a date in the previous, current, or next month.';
+export const PLANNING_DATE_RANGE_MESSAGE = 'Choose last, this or next month.';
 
 export const isInPlanningDateRange = (date: Date, today: Date): boolean => {
     const year = today.getUTCFullYear();

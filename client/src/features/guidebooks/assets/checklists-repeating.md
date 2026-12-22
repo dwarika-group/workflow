@@ -120,7 +120,7 @@ For Unplanned and Delegated tasks, the frequency is fixed to **Once**. It cannot
 More about repeating tasks:
 
 - The picker starts on **Daily**.
-- You can have up to **100** active repeating tasks for each frequency. After that, saving another one of the same frequency fails with "Repeating task limit reached."
+- There is a limit on active repeating tasks for each frequency. After you reach it, saving another one of the same frequency fails with "Repeating task limit reached."
 - Occurrences are created on their due dates.
 - If a due date falls on a day the office is closed or you are on leave, the occurrence moves. It moves to the next day you are available (see Chapter 7).
 
@@ -194,7 +194,7 @@ Working with rows:
 Tap **Save**.
 
 1. A rule starting today shows a pending card. For a past start date, the app uses its saved Timetables data to preview eligible occurrences. The preview checks closed weekdays, holidays, full-day office closures and the doer’s full-day leave. Occurrences dated before today are already checked. A future start date shows no temporary card.
-2. A **30-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
+2. A **{{UNDO_SECONDS}}-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, any previewed cards are removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
@@ -209,7 +209,7 @@ When the window closes, the task is sent to the server.
 Tap the **checkbox** on a Repeating task card to complete it.
 
 - The task disappears from the list at once.
-- A **30-second undo window** opens. If you tap **Undo**, the task comes back.
+- A **{{UNDO_SECONDS}}-second undo window** opens. If you tap **Undo**, the task comes back.
 - Repeating tasks are always self-assigned, so completing one finishes it. There is no verification step.
 
 ## 5.1 Repeating Tasks
@@ -252,7 +252,7 @@ Each task row has a **Discontinue** button on the right.
 1. Tap **Discontinue**. A **Confirm action** dialog opens ("Do you really want to discontinue this rule?").
 2. Tap **Yes** to continue.
 3. The rule disappears from the list, and its open occurrences disappear from the Repeating tab.
-4. A **30-second undo window** opens.
+4. A **{{UNDO_SECONDS}}-second undo window** opens.
 
 What happens next:
 

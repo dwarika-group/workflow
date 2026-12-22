@@ -52,7 +52,7 @@ When the leave is saved, the server checks the dates again and applies the same 
 
 After submitting:
 
-- A **30-second undo window** opens.
+- A **{{UNDO_SECONDS}}-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled.
 
 ## 5.2 Modifying a Leave Entry
@@ -70,7 +70,7 @@ The form opens in single-row mode.
 
 After saving an edit:
 
-- A **30-second undo window** opens.
+- A **{{UNDO_SECONDS}}-second undo window** opens.
 - Tapping **Undo** puts the entry back as it was. It reopens the edit form with the changes you had just made, so you can adjust them.
 
 ## 5.3 Withdrawing a Leave Entry
@@ -82,7 +82,7 @@ After saving an edit:
 Then:
 
 - The leave disappears from the list.
-- A **30-second undo window** opens. Tap **Undo** to bring it back.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 - Once the window closes, the withdrawal is final.
 
 ## 5.4 Sorting

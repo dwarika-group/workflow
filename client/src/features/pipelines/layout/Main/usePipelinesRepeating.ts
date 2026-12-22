@@ -24,6 +24,7 @@ import type { SearchFilters } from 'providers/LayoutProvider';
 import type { ModuleId } from 'routes/NavigationContext';
 import { replaceWithPendingItems, sortNewestFirst } from './PipelinesLayout.model';
 import { failureMessage } from 'services/apiClient';
+import { TIMEZONE } from 'config/env';
 
 const toRepeatingViewRecord = (target: PipelineRepeatingData): RepeatingViewRecord => ({
     project_id: target.project.id,
@@ -92,6 +93,7 @@ export function usePipelinesRepeating({
         searchRepeatingPage,
         filters.order,
         ownerId,
+        PIPELINE_REPEATING_STORE,
         page === 'PIPELINES' && searchActive,
         repeating,
         enqueue,
@@ -240,8 +242,9 @@ export function usePipelinesRepeating({
         close();
 
         enqueueUndoable(enqueue, {
-            message: 'chaintask will be created',
+            message: 'Repeating chaintask will be created',
             failure: 'Failed to create repeating chaintask',
+            pending: [{ employeeId: ownerId, store: PIPELINE_REPEATING_STORE, ids: startsToday ? [tempId] : [] }],
             commit: () =>
                 RepeatingService.create(
                     {
@@ -286,9 +289,13 @@ export function usePipelinesRepeating({
         markPending(id);
 
         enqueueUndoable(enqueue, {
-            message: 'Chaintask will be discontinued',
+            message: 'Repeating chaintask will be discontinued',
             failure: 'Failed to discontinue repeating chaintask',
+            pending: [{ employeeId: ownerId, store: PIPELINE_REPEATING_STORE, ids: [id] }],
             commit: () => RepeatingService.discontinue(id),
+            onSuccess: (result) => {
+                if (result === null) search.updateItems((items) => items.filter((r) => r.id !== id));
+            },
             revert: () => {
                 if (listIndex !== -1) void updateRepeating((prev) => restoreById(prev, target, listIndex));
                 if (searchIndex !== -1) search.updateItems((items) => restoreById(items, target, searchIndex));
@@ -319,11 +326,7 @@ export function usePipelinesRepeating({
                       keywords.length > 0 &&
                       matchesSearchFields(
                           keywords,
-                          repeatingPipelineSearchFields(
-                              withProjectName(item),
-                              import.meta.env.VITE_TIMEZONE || 'UTC',
-                              getEmployeeById,
-                          ),
+                          repeatingPipelineSearchFields(withProjectName(item), TIMEZONE, getEmployeeById),
                       ),
                   pendingIds,
               )

@@ -110,6 +110,9 @@ export const spaceBetween = {
     alignItems: 'center',
 } as const;
 
+export const SPACING_UNIT_PX = 8;
+export const TOUCH_DEVICE_MEDIA_QUERY = '@media (hover: none)';
+export const BOTTOM_NAV_TOUCH_PADDING_PX = 16;
 export const APP_SPACING = { xs: 1.5, sm: 1.5 } as const;
 
 export const statusBadgeSlotProps = {
@@ -132,6 +135,13 @@ const MuiPickersOutlinedInput = {
 const BADGE_SIZE = 20;
 
 const commonComponents = {
+    MuiButtonBase: {
+        styleOverrides: {
+            root: {
+                '& .MuiTouchRipple-child.MuiTouchRipple-childLeaving': { opacity: 0, animationFillMode: 'forwards' },
+            },
+        },
+    },
     MuiBadge: {
         styleOverrides: {
             standard: {
@@ -291,4 +301,5 @@ export const globalCss = (theme: Theme) =>
             '--app-input-hint': theme.palette.text.secondary,
         },
         body: { touchAction: 'pan-x pan-y' },
+        [TOUCH_DEVICE_MEDIA_QUERY]: { html: { '--bottom-nav-touch-padding': `${BOTTOM_NAV_TOUCH_PADDING_PX}px` } },
     }) as const;

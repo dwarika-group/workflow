@@ -1,7 +1,8 @@
 import { redisRecord } from 'config/redisRecord.config';
-import { getCacheRevision, singleFlight, jitter, REDIS_TTL } from 'config/cache.config';
+import { getCacheRevision, singleFlight, jitter } from 'config/cache.config';
 import { DEVICES_REVISION_KEY, DEVICES_LIST_KEY, DEVICE_BASIC_KEY } from './devices.constants';
 import { findDeviceBasic, findDeviceMetadata, type DeviceMetadata } from './devices.model';
+import { REDIS_TTL } from 'config/env.config';
 
 export const loadDeviceMetadata = async (revision: string): Promise<DeviceMetadata[]> => {
     const key = DEVICES_LIST_KEY(revision);

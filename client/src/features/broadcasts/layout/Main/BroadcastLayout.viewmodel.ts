@@ -21,6 +21,7 @@ import {
     settleTempItems,
 } from 'utils/pagination';
 import { useStoredList } from 'hooks/useStoredList';
+import { usePendingChanges } from 'hooks/usePendingChanges';
 import { BROADCASTS_STORE, updateBroadcasts } from './BroadcastLayout.cache';
 import type { Employee } from 'providers/EmployeeProvider';
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
@@ -34,6 +35,13 @@ import { readTabId } from 'utils/tabs';
 import { TABS, API_TAB_KEY, matchesBroadcast, orderBroadcasts } from './BroadcastLayout.model';
 import type { BroadcastDialogInstance, SearchState } from './BroadcastLayout.types';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
+
+const withoutFrequency = (item: BroadcastItemData): BroadcastItemData => {
+    const { frequency: _dropped, ...rest } = item.broadcast;
+    return { ...item, broadcast: rest };
+};
+
+const EMPTY: BroadcastItemData[] = [];
 
 export function useBroadcastLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -130,7 +138,7 @@ export function useBroadcastLayoutViewModel() {
                 });
             })
             .catch((error) => {
-                if (!cancelled) enqueue({ message: failureMessage(error, 'Search request failed') });
+                if (!cancelled) enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
         return () => {
             cancelled = true;
@@ -292,17 +300,18 @@ export function useBroadcastLayoutViewModel() {
         [orderedBroadcasts],
     );
     const listedBroadcasts = tab === 'SCHEDULED' ? scheduledBroadcasts : sentBroadcasts;
+    const pendingSearchHits = usePendingChanges(employeeId, BROADCASTS_STORE, searchResults?.broadcasts ?? EMPTY);
     const tabBroadcasts = useMemo(() => {
         if (!searchQuery) return listedBroadcasts;
         const keywords = searchKeywords(searchQuery);
         return orderBroadcasts(
             mergeById(
-                searchResults?.broadcasts ?? [],
+                pendingSearchHits.map((item) => (pendingChange.ids.has(item.id) ? withoutFrequency(item) : item)),
                 listedBroadcasts.filter((item) => matchesBroadcast(item, keywords, getEmployeeById)),
             ).filter((item) => item.broadcast.is_scheduled === (tab === 'SCHEDULED')),
             filters,
         );
-    }, [searchResults, listedBroadcasts, searchQuery, getEmployeeById, tab, filters]);
+    }, [pendingSearchHits, listedBroadcasts, searchQuery, getEmployeeById, tab, filters, pendingChange.ids]);
     const tabHasNext = searchQuery ? (searchResults?.hasNext ?? false) : hasNextPage;
 
     useEffect(() => {
@@ -343,7 +352,7 @@ export function useBroadcastLayoutViewModel() {
 
         enqueueUndoable(enqueue, {
             message: 'Broadcast will be scheduled',
-            failure: 'Failed to create broadcast',
+            failure: 'Failed to schedule broadcast',
             commit: () =>
                 BroadcastService.create(
                     {
@@ -364,6 +373,7 @@ export function useBroadcastLayoutViewModel() {
                 else setBroadcasts((prev) => prev.filter((b) => b.id !== tempId));
             },
             revert: () => setBroadcasts((prev) => prev.filter((b) => b.id !== tempId)),
+            pending: [{ employeeId, store: BROADCASTS_STORE, ids: [tempId] }],
             settle: () => {
                 if (queued) return;
                 pendingAdd.remove(tempId);
@@ -401,6 +411,8 @@ export function useBroadcastLayoutViewModel() {
             message: 'Broadcast will be withdrawn',
             failure: 'Failed to withdraw broadcast',
             commit: () => BroadcastService.withdraw(id),
+            onSuccess: () => removeBroadcast(id),
+            pending: [{ employeeId, store: BROADCASTS_STORE, ids: [id] }],
             revert: () => {
                 if (listIndex !== -1) setBroadcasts((list) => restoreById(list, target, listIndex));
                 if (searchIndex !== -1 && searchScopeRef.current === searchScope)
@@ -421,11 +433,7 @@ export function useBroadcastLayoutViewModel() {
         }
 
         const previousFrequency = target.broadcast.frequency;
-        const clearFrequency = (b: BroadcastItemData) => {
-            if (b.id !== id) return b;
-            const { frequency: _dropped, ...rest } = b.broadcast;
-            return { ...b, broadcast: rest };
-        };
+        const clearFrequency = (b: BroadcastItemData) => (b.id === id ? withoutFrequency(b) : b);
         const restoreFrequency = (b: BroadcastItemData) =>
             b.id === id ? { ...b, broadcast: { ...b.broadcast, frequency: previousFrequency } } : b;
 
@@ -442,6 +450,7 @@ export function useBroadcastLayoutViewModel() {
                 else removeBroadcast(id);
             },
             revert: () => updateEverywhere((list) => list.map(restoreFrequency)),
+            pending: broadcasts.some((b) => b.id === id) ? [{ employeeId, store: BROADCASTS_STORE, ids: [id] }] : [],
             settle: () => pendingChange.remove(id),
         });
     };

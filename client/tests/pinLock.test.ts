@@ -8,7 +8,7 @@ import type { AutoLock, PinUnlockReceipt } from 'providers/PinProvider/pinLock';
 import type { PinMetadata } from 'services/PinService';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import type { SigninDialogProps } from 'components/Dialog/SigninDialog/SigninDialog.types';
-import { TOAST_DELAY_MS } from 'providers/ToastProvider/ToastStack.model';
+import { TOAST_TTL } from 'config/env';
 
 const fake = vi.hoisted(() => {
     interface Slot {
@@ -380,7 +380,7 @@ describe('PIN screen lock lifecycle', () => {
         storeReceipt();
         expect(render().context.autoLock).toEqual(DEFAULT_AUTO_LOCK);
         const deadline = receipt.entered_at + 30 * 60_000;
-        vi.setSystemTime(deadline + TOAST_DELAY_MS / 2);
+        vi.setSystemTime(deadline + TOAST_TTL / 2);
         window.dispatchEvent(new Event('pageshow'));
         expect(fake.enqueue).toHaveBeenCalledOnce();
         expect(fake.enqueue.mock.lastCall?.[0]).toMatchObject({

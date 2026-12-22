@@ -166,7 +166,7 @@ describe('concurrent doer assignment', () => {
         const failed = results.filter((r) => r.status === 'rejected');
         expect(succeeded).toHaveLength(1);
         expect(failed).toHaveLength(1);
-        expect((failed[0] as PromiseRejectedResult).reason.message).toMatch(/already been assigned/i);
+        expect((failed[0] as PromiseRejectedResult).reason.message).toMatch(/already assigned/i);
 
         const final = await prisma.chainlistRowTask.findUnique({ where: { id: taskId }, select: { doer_id: true } });
         expect([b!.id, c!.id]).toContain(final!.doer_id);

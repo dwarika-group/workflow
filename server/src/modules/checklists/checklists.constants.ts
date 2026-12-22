@@ -1,5 +1,4 @@
 import { encodeSearchCacheTerm } from 'util/search.util';
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import type { ChecklistSearchKind } from './checklists.search';
 
 export const CHECKLIST_LIST_ORDERS = ['NEWEST', 'OLDEST'] as const;
@@ -36,5 +35,3 @@ export const SEARCH_TASK_SELECT = {
     verified_at: true,
     repeating: { select: { frequency: true } },
 };
-
-export { PAGE_SIZE, REDIS_TTL };

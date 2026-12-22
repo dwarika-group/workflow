@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import type { ZodType, ZodIssue } from 'zod';
 import { sendError } from 'util/response.util';
 import logger from 'util/logger.util';
+import { APP_DEBUG } from 'config/env.config';
 
 export type ValidationTarget = 'body' | 'query' | 'params' | 'headers';
 
@@ -69,7 +70,7 @@ const run = (req: Request, res: Response, next: NextFunction, schema: ZodType, t
             const key = issue.path.length > 0 ? issue.path.join('.') : type;
             const text = describeIssue(issue, req[type], type);
             (errors[key] ??= []).push(text);
-            if (process.env.APP_DEBUG === 'true') {
+            if (APP_DEBUG) {
                 logger.warn(`[Validation] ${req.method} ${req.originalUrl}` + ` - Field "${key}" in ${type}: ${text}`);
             }
         });

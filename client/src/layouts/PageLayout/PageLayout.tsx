@@ -11,15 +11,15 @@ import {
     Zoom,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { TOUCH_DEVICE_MEDIA_QUERY } from 'hooks/useResponsive';
+import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import AddIcon from '@mui/icons-material/AddTwoTone';
 import type { FabConfig, NavConfig, PlaceholderConfig } from 'providers/LayoutProvider/LayoutProvider.types';
-import { useFabBottom, useFabScroll, useInfiniteScroll, useLongPressHandlers } from './PageLayout.viewmodel';
+import { useFabLift, useFabScroll, useInfiniteScroll, useLongPressHandlers } from './PageLayout.viewmodel';
 import {
     NAVIGATION_SAFE_AREA_INSET,
-    BOTTOM_NAV_PADDING_MOBILE,
     BOTTOM_NAV_BORDER_WIDTH,
-    EXTRA_MOBILE_NAVIGATION_INSET,
+    BOTTOM_NAV_INSET,
+    BOTTOM_NAV_OFFSET,
     FAB_GAP,
     FAB_GAP_MOBILE,
 } from 'providers/LayoutProvider/LayoutProvider.model';
@@ -79,7 +79,7 @@ export function PageLayout({
     const { fabVisible, handleScroll } = useFabScroll(`${page}:${nav?.value}`);
     const sentinelRef = useInfiniteScroll(onLoadMore, hasNextPage, disableScroll);
     const { longPress, consumeLongPress } = useLongPressHandlers();
-    const fabBottom = useFabBottom(!!nav, fab?.bottom);
+    const fabLift = useFabLift();
     const { sx: fabLongPressSx, ...fabLongPressHandlers } = longPress('fab', fab?.onLongPress) ?? {};
 
     return (
@@ -146,10 +146,7 @@ export function PageLayout({
                         flexShrink: 0,
                         borderTop: `${BOTTOM_NAV_BORDER_WIDTH}px solid ${theme.palette.divider}`,
                         bgcolor: 'background.paper',
-                        pb: NAVIGATION_SAFE_AREA_INSET,
-                        [TOUCH_DEVICE_MEDIA_QUERY]: {
-                            pb: `max(${BOTTOM_NAV_PADDING_MOBILE}px, ${NAVIGATION_SAFE_AREA_INSET})`,
-                        },
+                        pb: BOTTOM_NAV_INSET,
                     }}
                 >
                     <BottomNavigation showLabels value={nav.value} onChange={(_, v) => nav.onChange(v)}>
@@ -190,11 +187,8 @@ export function PageLayout({
                             {...fabLongPressHandlers}
                             sx={{
                                 position: 'absolute',
-                                bottom: {
-                                    xs: `calc(${fabBottom}px + ${nav ? EXTRA_MOBILE_NAVIGATION_INSET : NAVIGATION_SAFE_AREA_INSET})`,
-                                    md: `calc(${fabBottom}px + ${NAVIGATION_SAFE_AREA_INSET})`,
-                                },
-                                right: { xs: FAB_GAP_MOBILE, sm: FAB_GAP },
+                                bottom: `calc(${nav ? BOTTOM_NAV_OFFSET : NAVIGATION_SAFE_AREA_INSET} + ${fabLift}px)`,
+                                right: { xs: FAB_GAP_MOBILE, [DESKTOP_BREAKPOINT]: FAB_GAP },
                                 transition: 'bottom 0.2s ease',
                                 ...fabLongPressSx,
                             }}

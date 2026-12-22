@@ -1,13 +1,12 @@
 import { forwardRef, useCallback, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Box } from '@mui/material';
-import { useIsCompactScreen } from 'hooks/useResponsive';
 import { VirtuosoGrid } from 'react-virtuoso';
 import type { GridListProps } from 'react-virtuoso';
 import { APP_SPACING } from 'config/theme';
 import type { VirtualizedGridProps } from 'providers/LayoutProvider/LayoutProvider.types';
-import { computeFabVisible, fabScrollSignal, useListBottomClearance } from './PageLayout/PageLayout.viewmodel';
-import { SPACING_UNIT_PX, getResponsiveGridColumns } from './grid.model';
+import { computeFabVisible, fabScrollSignal, useGridBottomInset } from './PageLayout/PageLayout.viewmodel';
+import { getResponsiveGridColumns } from './grid.model';
 
 interface GridContext {
     header?: ReactNode;
@@ -58,9 +57,7 @@ export function VirtualizedGrid<T>({
     onLoadMore,
 }: VirtualizedGridProps<T>) {
     const fetchingRef = useRef(false);
-    const isMobile = useIsCompactScreen();
-    const fabClearancePx = useListBottomClearance(!!hasFab);
-    const mbPx = hasFab ? fabClearancePx : (isMobile ? APP_SPACING.xs : px) * SPACING_UNIT_PX;
+    const mbPx = useGridBottomInset(!!hasFab, px);
 
     const handleEndReached = () => {
         if (!onLoadMore || !hasNextPage || fetchingRef.current) return;

@@ -55,5 +55,6 @@ Older notes open with their existing formatting. Editing them saves them in the 
 
 - Typing keeps a draft on this device. Click or tap outside the note to exit editing and sync your changes. Closing the drawer also saves your draft.
 - Your note syncs across devices. If you lose your connection, the draft stays on this device and syncs when you reconnect.
-- Changes from another device appear automatically. If you already have an unsent draft, the app keeps it in the editor.
+- Changes from another device appear automatically. While you are editing, the app keeps your unsent draft in the editor.
+- When you open the app, an unsent draft from earlier is kept only if the note has not changed since. If another device saved a newer note, the newer note replaces the draft.
 - Clicking outside clears the caret and selection and switches the editor to reading mode. Locking and unlocking the app restores the most recent local draft.

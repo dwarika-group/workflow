@@ -272,7 +272,7 @@ export function useFormDesignerDialogViewModel({
             const merged = applyImportedForm(parsed.fields, fields, requiresDuration, requiresSerial);
             const result = validateForm(merged, requiresDuration, requiresSerial, reservedLabels);
             if (result.error) {
-                enqueue({ message: 'Imported form is invalid.', immediate: true });
+                enqueue({ message: 'Imported form is invalid', immediate: true });
                 return;
             }
             setFields(merged);

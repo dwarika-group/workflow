@@ -1,7 +1,7 @@
-import { PERFORMANCE_TIME_ZONE } from './performance.constants';
 import type { Prisma } from '@prisma/client';
 import { actionableStepTaskWhere } from 'modules/chainlists/chainlists.model';
 import { fromZonedWallClock, toUTCDateOnly } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 export const reportChecklistTasksWhere = (
     employeeId: string,
@@ -34,7 +34,7 @@ export const reportChainlistTasksWhere = async (
 export const isChecklistTaskLate = (task: { planned_at: Date; completed_at: Date | null }): boolean => {
     const nextDay = toUTCDateOnly(task.planned_at);
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    return task.completed_at !== null && task.completed_at >= fromZonedWallClock(nextDay, PERFORMANCE_TIME_ZONE);
+    return task.completed_at !== null && task.completed_at >= fromZonedWallClock(nextDay, TIMEZONE);
 };
 
 export const isChainlistTaskLate = (task: { planned_at: Date | null; completed_at: Date | null }): boolean =>

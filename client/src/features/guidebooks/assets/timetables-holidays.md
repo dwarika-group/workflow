@@ -26,7 +26,7 @@ To change a holiday's status:
 3. Choose the new value in the **Status** field.
 4. Tap **Save**.
 
-A **30-second undo window** opens, exactly as on the Weeks tab.
+A **{{UNDO_SECONDS}}-second undo window** opens, exactly as on the Weeks tab.
 
 **A change reaches further than one card**
 

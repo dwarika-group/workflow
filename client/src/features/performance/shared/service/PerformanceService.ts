@@ -146,7 +146,7 @@ export const PerformanceService = {
         const res = await api.get<DiscreditListPage>(
             `${endpointPath(ApiEndpoint.performance.searchDiscredits, { deducteeId })}?${params}`,
         );
-        if (!res.success || !res.data) throwOnFailure(res, 'Search failed');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return {
             discredits: res.data.discredits.map(mapDiscredit),
             pagination: res.data.pagination,
@@ -162,7 +162,7 @@ export const PerformanceService = {
             queueOnOffline: true,
             optimisticIds,
         });
-        const created = writeResult(res, 'Failed to add discredits');
+        const created = writeResult(res, 'Failed to create discredits');
         return created && created.map(mapDiscredit);
     },
 

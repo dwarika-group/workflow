@@ -46,7 +46,7 @@ When the closure is saved, the server checks the dates again and prevents duplic
 
 After submitting:
 
-- A **30-second undo window** opens.
+- A **{{UNDO_SECONDS}}-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Timetables first.
 - Once the window closes, a full closure removes Leave and Half Day entries on that date. On Duty entries stay in place. See 6.2.
@@ -65,7 +65,7 @@ The form opens in single-row mode.
 
 After saving an edit:
 
-- A **30-second undo window** opens.
+- A **{{UNDO_SECONDS}}-second undo window** opens.
 - Tapping **Undo** puts the entry back as it was. It reopens the edit form with the changes you had just made, so you can adjust them.
 - Once the window closes, a closure saved as **Closed** removes Leave and Half Day entries on its date. See 6.2.
 
@@ -78,7 +78,7 @@ After saving an edit:
 Then:
 
 - The closure disappears from the list.
-- A **30-second undo window** opens. Tap **Undo** to bring it back.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 - Once the window closes, the withdrawal is final.
 - Any leaves that were removed or converted earlier because of this closure are not restored.
 

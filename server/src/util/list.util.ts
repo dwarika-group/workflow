@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { REDIS_TTL, PAGE_SIZE } from 'config/cache.config';
 import { readCached } from './cacheBuild.util';
 import { pickCachedItems, readCachedItems, writeCachedItems } from './cacheItems.util';
 import { paginate } from './search.util';
+import { PAGINATION_MAX, REDIS_TTL } from 'config/env.config';
 
 export interface CacheAsideListOptions<Row extends { id: string }, Shaped> {
     idsKey: string;
@@ -37,7 +37,7 @@ export const paginateRows = <Row extends { id: string }, Shaped>(
     const { pageIds, safePage, total_pages } = paginate(
         rows.map((r) => r.id),
         page,
-        PAGE_SIZE,
+        PAGINATION_MAX,
     );
     const idSet = new Set(pageIds);
     return {
@@ -50,7 +50,7 @@ export const cacheAsideList = async <Row extends { id: string }, Shaped>({
     idsKey,
     itemKey,
     page = 1,
-    pageSize = PAGE_SIZE,
+    pageSize = PAGINATION_MAX,
     ttl = REDIS_TTL,
     rebuild,
     fetchMissing,

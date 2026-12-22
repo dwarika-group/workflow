@@ -11,6 +11,7 @@ import { newCuid } from 'utils/cuid';
 import { hasRecentForegroundIntent } from './foregroundActivity';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 import { Restriction } from '@shared/restriction';
+import { APP_KEY } from 'config/env';
 
 type BusyListener = () => void;
 
@@ -271,7 +272,7 @@ export function getCsrfToken(): string {
 }
 
 async function fetchFile(path: string): Promise<Blob | null> {
-    const headers = { certificate: import.meta.env.VITE_APP_KEY, 'X-Client-Time': String(Date.now()) };
+    const headers = { certificate: APP_KEY, 'X-Client-Time': String(Date.now()) };
     try {
         if (!(await apiInterceptor.acquireToken())) return null;
         const res = await fetchWithTokenRenewal(
@@ -375,7 +376,7 @@ async function sendUpload<T>(
             method,
             credentials: 'include',
             headers: {
-                certificate: import.meta.env.VITE_APP_KEY,
+                certificate: APP_KEY,
                 'X-Client-Time': String(Date.now()),
                 ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
                 ...extraHeaders,
@@ -439,7 +440,7 @@ async function sendRequest<T>(
     const makeFetch = (): Promise<Response> => {
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
-            certificate: import.meta.env.VITE_APP_KEY,
+            certificate: APP_KEY,
             'X-Client-Time': String(Date.now()),
             ...(passive && { 'X-Activity': 'passive' }),
             ...extraHeaders,
@@ -1052,7 +1053,8 @@ class OperationQueueManager {
                         hadFailure = true;
                         break;
                     }
-                    if (!this.reconcile(op, result) && !result.success) throwOnFailure(result, 'Operation failed');
+                    if (!this.reconcile(op, result) && !result.success)
+                        throwOnFailure(result, 'Failed to sync changes');
                     await deleteRecords(employeeId, QUEUE_STORE, [op.id]);
                     this.notifyChanged();
                 } catch (err) {
@@ -1111,7 +1113,7 @@ class OperationQueueManager {
             await this.add(op);
             return;
         }
-        throwOnFailure(res, 'Operation failed');
+        throwOnFailure(res, 'Failed to sync changes');
     }
 }
 

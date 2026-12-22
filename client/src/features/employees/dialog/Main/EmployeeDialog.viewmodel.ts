@@ -8,6 +8,7 @@ import { useProtectedFile, evictProtectedBlob } from 'hooks/useProtectedFile';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { EMPLOYEES_STORE } from 'providers/EmployeeProvider/EmployeeProvider.cache';
 import { usePreviewContext, usePreviewSource } from 'providers/PreviewProvider';
 import type { PreviewFile } from 'providers/PreviewProvider';
 import { useToastContext, enqueueUndoable } from 'providers/ToastProvider';
@@ -397,7 +398,7 @@ export function useEmployeeDialogViewModel({
         e.target.value = '';
         if (!file) return;
         if (file.size > 10 * 1024 * 1024) {
-            enqueue({ message: 'Photo must be 10 MB or smaller.' });
+            enqueue({ message: 'Photo must be 10 MB or smaller' });
             return;
         }
 
@@ -455,6 +456,7 @@ export function useEmployeeDialogViewModel({
                 evictProtectedBlob(previousPhotoUrl, ownerId);
             },
             revert: restoreAvatar,
+            pending: [{ employeeId: ownerId, store: EMPLOYEES_STORE, ids: [frozenEmployeeId] }],
         });
     };
 
@@ -485,12 +487,17 @@ export function useEmployeeDialogViewModel({
     const handleRecordFileDelete = (recordId: string) => {
         const previousUrl = recordsRowsApi.rows.find((d) => d.id === recordId)?.url;
         const previousInitialUrl = initialFormRef.current.records.find((d) => d.id === recordId)?.url;
+        const previousListRecords = frozenEmployeeId ? getEmployeeById(frozenEmployeeId)?.records : undefined;
 
         recordsRowsApi.setRows((prev) => prev.map((d) => (d.id === recordId ? { ...d, url: undefined } : d)));
         initialFormRef.current = {
             ...initialFormRef.current,
             records: initialFormRef.current.records.map((d) => (d.id === recordId ? { ...d, url: undefined } : d)),
         };
+        if (frozenEmployeeId && previousListRecords)
+            patchEmployee(frozenEmployeeId, {
+                records: previousListRecords.map((d) => (d.id === recordId ? { ...d, url: undefined } : d)),
+            });
 
         const restore = () => {
             recordsRowsApi.setRows((prev) => prev.map((d) => (d.id === recordId ? { ...d, url: previousUrl } : d)));
@@ -500,6 +507,8 @@ export function useEmployeeDialogViewModel({
                     d.id === recordId ? { ...d, url: previousInitialUrl } : d,
                 ),
             };
+            if (frozenEmployeeId && previousListRecords)
+                patchEmployee(frozenEmployeeId, { records: previousListRecords });
         };
 
         enqueueUndoable(enqueue, {
@@ -510,6 +519,9 @@ export function useEmployeeDialogViewModel({
                 if (removed !== undefined) evictProtectedBlob(previousUrl, ownerId);
             },
             revert: restore,
+            pending: frozenEmployeeId
+                ? [{ employeeId: ownerId, store: EMPLOYEES_STORE, ids: [frozenEmployeeId] }]
+                : undefined,
         });
     };
 
@@ -674,25 +686,25 @@ export function useEmployeeDialogViewModel({
         );
         if (recordsIncomplete(prunedRecords) || recordHasPendingFileButBlank) {
             setActiveTab('records');
-            enqueue({ message: 'Fill in all record fields.', immediate: true });
+            enqueue({ message: 'Record fields are incomplete', immediate: true });
             return;
         }
 
         if (accountsIncomplete(prunedAccounts)) {
             setActiveTab('account');
-            enqueue({ message: 'Fill in all bank fields.', immediate: true });
+            enqueue({ message: 'Bank fields are incomplete', immediate: true });
             return;
         }
 
         if (membersIncomplete(prunedMembers)) {
             setActiveTab('members');
-            enqueue({ message: 'Fill in all family fields.', immediate: true });
+            enqueue({ message: 'Family fields are incomplete', immediate: true });
             return;
         }
 
         if (addressesIncomplete(prunedAddresses)) {
             setActiveTab('address');
-            enqueue({ message: 'Fill in all address fields.', immediate: true });
+            enqueue({ message: 'Address fields are incomplete', immediate: true });
             return;
         }
 

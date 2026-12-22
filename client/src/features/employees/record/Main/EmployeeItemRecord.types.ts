@@ -2,6 +2,7 @@ import type { Employee } from 'providers/EmployeeProvider';
 
 export interface EmployeeItemRecordProps {
     items: Employee[];
+    paginationResetKey: string;
     is_deleted?: boolean;
     canWrite?: boolean;
     canReadPerformance?: boolean;

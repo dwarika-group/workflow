@@ -42,7 +42,7 @@ You can create leave in the previous, current or next calendar month. An existin
 After you submit:
 
 - The leave appears in the list at once. It also colors its date in Records.
-- A **30-second undo window** opens. Tap **Undo** to take it back. The form reopens with what you entered.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to take it back. The form reopens with what you entered.
 - If saving fails, a message gives the reason, for example when the office is closed on the date you selected. The entries disappear from the list and the form reopens the same way.
 - If you have moved to another module by then, the app brings you back to Attendance first.
 
@@ -56,7 +56,7 @@ The **Modify leave** form opens with a single row. You can change its status and
 After you save:
 
 - The change shows at once.
-- A **30-second undo window** opens. Tap **Undo** to revert it. The form reopens with what you entered.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to revert it. The form reopens with what you entered.
 - If saving fails, a message gives the reason. The old values come back and the form reopens the same way.
 
 ## 3.4 Withdrawing a Leave
@@ -68,6 +68,6 @@ After you save:
 Then:
 
 - The leave disappears from the list.
-- A **30-second undo window** opens. Tap **Undo** to bring it back.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 - When the window closes, the leave is removed permanently.
 - If the removal fails, the leave returns to the list and an error message appears.

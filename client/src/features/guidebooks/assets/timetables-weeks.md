@@ -27,7 +27,7 @@ To change a day's status:
 What happens next:
 
 - The card updates straight away.
-- A **30-second undo window** opens. You can tap **Undo** to reverse the change before it is saved.
+- A **{{UNDO_SECONDS}}-second undo window** opens. You can tap **Undo** to reverse the change before it is saved.
 - The change only reaches the server, and everyone else's screen, when the countdown ends or you dismiss the notification.
 - While a change is waiting, that card's options menu is disabled.
 

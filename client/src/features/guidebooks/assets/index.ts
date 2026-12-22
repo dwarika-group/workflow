@@ -127,7 +127,7 @@ const guides: GuideDefinition[] = [
             'Submit project forms from Chainlists, manage form access from Pipelines, and find completed steps in Workspace search.',
         date: '26-12-2026',
         file: 'release-7.md',
-        changes: 54,
+        changes: 55,
         type: 'changelog',
     },
     {

@@ -276,7 +276,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Removing an entry                         | "Entry will be deleted"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
 
-You have a **30-second undo window**.
+You have a **{{UNDO_SECONDS}}-second undo window**.
 
 - Tap **Undo** and the change is reverted. For **Form Submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.

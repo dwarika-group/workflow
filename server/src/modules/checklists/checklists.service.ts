@@ -35,6 +35,7 @@ import {
     findCreatedBlueprintTasks,
 } from './repeating/repeating.model';
 import { planRepeatingOccurrences } from './repeating/repeating.schedule';
+import { REPEATING_MAX } from 'config/env.config';
 import type { RecurringRow } from './repeating/repeating.model';
 import type { CreateItem, PostponeBody } from './checklists.validation';
 import type {
@@ -135,14 +136,14 @@ const createOne = async (
                 backfill_dates.some((date) => !allowed.has(date)) ||
                 availableDates.some((date) => !submitted.has(dateKey(date)))
             ) {
-                throw err('Submit all available repeating task dates from the start date through today.', 422);
+                throw err('Submit every date since the start.', 422);
             }
         } else if (backfill_dates !== undefined) {
-            throw err('Backfill dates require a past repeating task start date.', 422);
+            throw err('Backfill needs a past start date.', 422);
         }
 
         const blueprintCount = await countActiveBlueprints(doer_id, frequency, tx);
-        if (blueprintCount >= 100) throw err('Repeating task limit reached.', 409);
+        if (blueprintCount >= REPEATING_MAX) throw err('Repeating task limit reached.', 409);
 
         const rule = await createBlueprintRule(
             { doer_id, name, priority, frequency, starts_at, executed_at: resumeFrom ?? new Date() },
@@ -184,7 +185,7 @@ const createOne = async (
     const backdated = await validatePlannedAt(planned_at, doer_id, assignerId, calendar);
     const plannedDate = toZonedUTCDay(planned_at);
     if (await findMatchingTask(tx, doer_id, name, plannedDate)) {
-        throw err('A task with this name already exists for the doer on this date.', 409);
+        throw err('Task already exists on this date.', 409);
     }
 
     const task = await createSingleTask(
@@ -326,11 +327,11 @@ export const updateTaskRemarks = async (id: string, employeeId: string, remarks:
         const task = await findTaskBasic(id, tx);
         if (!task) throw err(TASK_GONE, 404);
         if (employeeId !== task.assigner_id && employeeId !== task.doer_id) {
-            throw err('Only the assigner or doer can update remarks.', 403);
+            throw err('Only assigner or doer can edit remarks.', 403);
         }
 
         if (task.repeating_id) {
-            throw err('Repeating remarks must be updated on the repeating blueprint.', 409);
+            throw err('Edit remarks on the repeating blueprint.', 409);
         }
 
         const count = await updateTask(id, { remarks }, { repeating_id: null }, tx);
@@ -377,9 +378,9 @@ export const postponeTask = async (
     const lastDay = new Date(today);
     lastDay.setUTCDate(lastDay.getUTCDate() + (overdue ? 6 : 7));
     if (day > lastDay || (!overdue && day <= today)) {
-        throw err('Choose an available date within the postpone window.', 422);
+        throw err('Date is outside the postpone window.', 422);
     }
-    if (!overdue && day < task.planned_at) throw err('Task is already planned for a later date.', 409);
+    if (!overdue && day < task.planned_at) throw err('Task is already planned later.', 409);
     const calendar = await createCalendar();
     if (calendar.officeCloseReason(planned_at)) throw err('Office is closed that day.', 422);
     if (await calendar.isOnLeave(task.doer_id, planned_at)) throw err('Doer is on leave.', 422);
@@ -387,7 +388,7 @@ export const postponeTask = async (
     const count = await runTransaction(async (tx) => {
         await lockChecklistDoer(tx, task.doer_id);
         if (await findMatchingTask(tx, task.doer_id, task.name, day)) {
-            throw err('A task with this name already exists for the doer on this date.', 409);
+            throw err('Task already exists on this date.', 409);
         }
 
         return updateTask(

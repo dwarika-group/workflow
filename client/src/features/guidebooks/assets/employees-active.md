@@ -104,7 +104,7 @@ Click the avatar to upload a photo. It is optional.
 
 When you modify an employee who already has a photo, a red **Remove** button appears beside the avatar.
 
-- After you confirm, a **Photo will be removed** notice appears. It has its own 30-second **Undo**.
+- After you confirm, a **Photo will be removed** notice appears. It has its own {{UNDO_SECONDS}}-second **Undo**.
 - The removal is applied separately from **Save**.
 
 ## 3.2 General — Basic Information
@@ -178,7 +178,7 @@ Files:
 
 - A PDF added to a new row is uploaded after the employee is saved. The retry behaviour is the same as for the photo (3.1).
 - When you modify an employee, choosing a PDF for a row that is already saved uploads it straight away.
-- Opening a saved file's preview offers **Remove** in its **Options** button. After you confirm, a **Record will be removed** notice appears with a 30-second **Undo**.
+- Opening a saved file's preview offers **Remove** in its **Options** button. After you confirm, a **Record will be removed** notice appears with a {{UNDO_SECONDS}}-second **Undo**.
 - The row's red **Remove** icon deletes the whole row when you save.
 
 ## 3.6 Members
@@ -308,7 +308,7 @@ Tap **Save**.
 
 1. The phone number and email address are checked first (3.2). If either is taken, the form stays open with that field highlighted.
 2. Otherwise the form closes and the new employee's card appears on the Active tab at once.
-3. A **30-second undo window** opens (_Employee will be created_).
+3. A **{{UNDO_SECONDS}}-second undo window** opens (_Employee will be created_).
 4. The employee is saved only when the window closes. Dismiss the notice to save immediately.
 5. While the window is open, **Modify** and **Deactivate** are disabled on the new card.
 
@@ -342,7 +342,7 @@ Who can edit:
 After you save:
 
 - The card updates at once.
-- A **30-second undo window** opens (_Employee will be updated_). The change is sent only when the window closes.
+- A **{{UNDO_SECONDS}}-second undo window** opens (_Employee will be updated_). The change is sent only when the window closes.
 - While the window is open, **Modify** and **Deactivate** are disabled on that card.
 - Tapping **Undo** puts the card back as it was. The form reopens with the changes you made, so you can adjust or discard them.
 - If the server rejects the save when it is finally sent, you see an error. The form reopens the same way.
@@ -360,7 +360,7 @@ When a profile is saved:
 1. Tap the options menu on an active employee card and select **Deactivate**.
 2. Confirm with **Yes** (_Do you really want to deactivate this employee?_).
 3. The employee moves to the Inactive tab at once.
-4. A **30-second undo window** opens (_Employee will be deactivated_).
+4. A **{{UNDO_SECONDS}}-second undo window** opens (_Employee will be deactivated_).
 
 The change is sent only when the window closes. **Undo** moves the employee back.
 

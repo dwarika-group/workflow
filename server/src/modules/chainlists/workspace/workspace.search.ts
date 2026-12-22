@@ -8,7 +8,7 @@ import {
     searchSerialSql,
     termInWords,
 } from 'util/searchSql';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 
 const fileUploadIs = (values: string[]) => Prisma.sql`EXISTS (
     SELECT 1 FROM "PipelineBlueprintStepSetting" upload

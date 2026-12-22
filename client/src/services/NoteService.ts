@@ -8,7 +8,7 @@ export const NoteService = {
             replaceQueued: true,
             optimisticIds: [employeeId],
         });
-        const saved = writeResult(res, 'Failed to save note');
+        const saved = writeResult(res, 'Failed to update note');
         return saved ? saved.content : saved;
     },
 };

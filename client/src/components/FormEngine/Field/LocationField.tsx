@@ -35,7 +35,7 @@ export function LocationField({
             if (parts.area || parts.city) {
                 names = await getPlaceNames({ lat, lng });
                 if ((parts.city && !names.city) || (parts.area && !names.area))
-                    throw new Error('Location details are not available.');
+                    throw new Error('Location details are not available');
             }
             onChange([
                 parts.coordinates ? `${lat.toFixed(6)}, ${lng.toFixed(6)}` : '',
@@ -44,7 +44,7 @@ export function LocationField({
             ]);
         } catch (failure) {
             setCaptureError(
-                failure instanceof Error && failure.name === 'Error' ? failure.message : 'Location is not available.',
+                failure instanceof Error && failure.name === 'Error' ? failure.message : 'Location is not available',
             );
         } finally {
             setLoading(false);

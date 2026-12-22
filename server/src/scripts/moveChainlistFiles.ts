@@ -3,6 +3,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { BlobError, type Bucket } from '@upstash/blob';
 import { Client } from 'pg';
+import { databaseUrl } from '../config/connection.config';
 
 export type ReferenceKind = 'form' | 'step' | 'link';
 export type FileFolder = 'photos' | 'documents';
@@ -349,15 +350,6 @@ export const moveChainlistFiles = async (
 const FLAGS = ['--dry-run', '--delete-legacy'];
 const UNDEFINED_TABLE = '42P01';
 
-const databaseUrl = (): string => {
-    const host = process.env.DB_DIRECT_HOST || process.env.DB_HOST;
-    const port = process.env.DB_DIRECT_PORT || process.env.DB_PORT;
-    return (
-        `postgresql://${process.env.DB_USER}:${encodeURIComponent(process.env.DB_PASSWORD ?? '')}` +
-        `@${host}:${port}/${process.env.DB_NAME}${process.env.DB_SSL === 'true' ? '?sslmode=require' : ''}`
-    );
-};
-
 const run = async (): Promise<void> => {
     const args = process.argv.slice(2);
     const unknown = args.filter((arg) => !FLAGS.includes(arg));
@@ -368,7 +360,7 @@ const run = async (): Promise<void> => {
 
     const { blob } = require('../config/storage.config') as typeof import('../config/storage.config');
     const store = blob ? blobStore(blob) : localStore(UPLOADS_DIR);
-    const client = new Client({ connectionString: databaseUrl(), connectionTimeoutMillis: 15_000 });
+    const client = new Client({ connectionString: databaseUrl('direct'), connectionTimeoutMillis: 15_000 });
     await client.connect();
     try {
         const options = { dryRun: args.includes('--dry-run'), deleteLegacy: args.includes('--delete-legacy') };

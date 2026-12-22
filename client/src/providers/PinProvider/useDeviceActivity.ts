@@ -3,11 +3,11 @@ import { LocalKey, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
 import type { useLocalStorage } from 'hooks/useLocalStorage';
 import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
-import { TOAST_DELAY_MS } from 'providers/ToastProvider/ToastStack.model';
 import { markForegroundIntent } from 'services/foregroundActivity';
 import { socket } from 'services/socketClient';
 import { autoLockDeadline } from './pinLock';
 import type { AutoLock } from './pinLock';
+import { TOAST_TTL } from 'config/env';
 
 const PULSE_INTERVAL_MS = 120_000;
 const STORAGE_INTERVAL_MS = 5_000;
@@ -67,7 +67,7 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
             if (unlockedAt === undefined) return true;
             const deadline = autoLockDeadline(preference, lastActivity.current);
             if (deadline === null) return true;
-            if (now >= deadline + TOAST_DELAY_MS) {
+            if (now >= deadline + TOAST_TTL) {
                 lockNow();
                 return false;
             }
@@ -95,8 +95,7 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
                         lastActivity.current = undoAt;
                         persist();
                         evaluate(undoAt);
-                        const reportFailure = () =>
-                            enqueue({ message: 'Could not record the lock Undo.', immediate: true });
+                        const reportFailure = () => enqueue({ message: 'Failed to record lock undo', immediate: true });
                         if (socket.connected) {
                             void socket
                                 .timeout(5_000)

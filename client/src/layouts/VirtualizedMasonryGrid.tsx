@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { Virtuoso } from 'react-virtuoso';
 import { useIsCompactScreen } from 'hooks/useResponsive';
-import { APP_SPACING } from 'config/theme';
+import { APP_SPACING, SPACING_UNIT_PX } from 'config/theme';
 import type { VirtualizedGridProps } from 'providers/LayoutProvider/LayoutProvider.types';
-import { computeFabVisible, fabScrollSignal, useListBottomClearance } from './PageLayout/PageLayout.viewmodel';
-import { SPACING_UNIT_PX, dealMasonryColumns, getMasonryColumnCount, isSameMasonryPlacement } from './grid.model';
+import { computeFabVisible, fabScrollSignal, useGridBottomInset } from './PageLayout/PageLayout.viewmodel';
+import { dealMasonryColumns, getMasonryColumnCount, isSameMasonryPlacement } from './grid.model';
 import type { MasonryKey } from './grid.model';
 
 interface Placement {
@@ -30,8 +30,7 @@ export function VirtualizedMasonryGrid<T>({
     const fetchingRef = useRef(false);
     const isMobile = useIsCompactScreen();
     const gapPx = (isMobile ? APP_SPACING.xs : gap) * SPACING_UNIT_PX;
-    const fabClearancePx = useListBottomClearance(!!hasFab);
-    const bottomInsetPx = hasFab ? fabClearancePx : (isMobile ? APP_SPACING.xs : px) * SPACING_UNIT_PX;
+    const bottomInsetPx = useGridBottomInset(!!hasFab, px);
 
     const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
     const rowRef = useRef<HTMLDivElement>(null);

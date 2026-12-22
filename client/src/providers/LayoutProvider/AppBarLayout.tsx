@@ -20,6 +20,7 @@ import {
 } from './LayoutProvider.model';
 import { useAppBarLayoutViewModel } from './AppBarLayout.viewmodel';
 import { SEARCH_MAX_CHARS } from './queryStore';
+import { ORG_NAME, ORG_TYPE } from 'config/env';
 
 const Search = styled('div')(({ theme }) => ({
     position: 'relative',
@@ -227,10 +228,10 @@ export default function AppBarLayout() {
                             <Avatar src="/favicon.svg" sx={{ ...avatarSx, bgcolor: 'transparent', flexShrink: 0 }} />
                             <Box sx={{ minWidth: 0, ml: 0.5 }}>
                                 <Typography variant="body1" noWrap>
-                                    {shortenAppBarTitle(import.meta.env.VITE_ORG_NAME)}
+                                    {shortenAppBarTitle(ORG_NAME)}
                                 </Typography>
                                 <Typography variant="caption" component="p" noWrap sx={{ m: 0 }}>
-                                    {shortenAppBarSubtitle(import.meta.env.VITE_ORG_TYPE)}
+                                    {shortenAppBarSubtitle(ORG_TYPE)}
                                 </Typography>
                             </Box>
                         </>

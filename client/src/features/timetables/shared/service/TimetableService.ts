@@ -110,7 +110,7 @@ export const TimetableService = {
             queueOnOffline: true,
             optimisticIds: [id],
         });
-        return writeResult(res, 'Failed to withdraw closure');
+        return writeResult(res, 'Failed to remove closure');
     },
 
     async createLeave(
@@ -141,7 +141,7 @@ export const TimetableService = {
             queueOnOffline: true,
             optimisticIds: [id],
         });
-        return writeResult(res, 'Failed to withdraw leave');
+        return writeResult(res, 'Failed to remove leave');
     },
 
     async updateWeek(
@@ -156,7 +156,7 @@ export const TimetableService = {
                 queueOnOffline: true,
             },
         );
-        return writeResult(res, 'Failed to update week');
+        return writeResult(res, 'Failed to update week day');
     },
 
     async updateHoliday(

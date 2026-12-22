@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge, Button, LinearProgress, Paper, Snackbar, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/CloseTwoTone';
 import { TooltipButton } from 'components';
@@ -6,20 +6,22 @@ import { fadeUp, fadeDown } from 'config/theme';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import {
     NAVIGATION_SAFE_AREA_INSET,
-    BOTTOM_NAV_HEIGHT,
-    BOTTOM_NAV_BORDER_WIDTH,
-    BOTTOM_NAV_PADDING_MOBILE,
-    DESKTOP_TOAST_HEIGHT,
-    EXTRA_MOBILE_NAVIGATION_INSET,
+    BOTTOM_NAV_OFFSET,
     FAB_GAP,
     FAB_GAP_MOBILE,
-    MOBILE_TOAST_HEIGHT,
 } from 'providers/LayoutProvider/LayoutProvider.model';
-import { getToastChannels, toastClearance, TOAST_DELAY_MS, TOAST_EXIT_MS } from './ToastStack.model';
+import {
+    DESKTOP_TOAST_WIDTH,
+    getToastChannels,
+    TOAST_EXIT_MS,
+    toastClearance,
+    toastMessageSx,
+} from './ToastStack.model';
 import type { QueueItem, ToastStackProps } from './ToastStack.types';
+import { TOAST_TTL } from 'config/env';
 
 function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
-    const calc = useCallback(() => Math.min(100, ((Date.now() - enqueuedAt) / TOAST_DELAY_MS) * 100), [enqueuedAt]);
+    const calc = useCallback(() => Math.min(100, ((Date.now() - enqueuedAt) / TOAST_TTL) * 100), [enqueuedAt]);
     const [value, setValue] = useState(calc);
 
     useEffect(() => {
@@ -36,9 +38,39 @@ function CountdownBar({ enqueuedAt }: { enqueuedAt: number }) {
     );
 }
 
-function ToastCard({ item, onStartExit }: { item: QueueItem; onStartExit: ToastStackProps['onStartExit'] }) {
+function ToastMessage({ message }: { message: string }) {
+    return (
+        <Typography variant="body2" sx={toastMessageSx}>
+            {message}
+        </Typography>
+    );
+}
+
+function ToastCard({
+    item,
+    onStartExit,
+    onHeightChange,
+}: {
+    item: QueueItem;
+    onStartExit: ToastStackProps['onStartExit'];
+    onHeightChange?: (height: number) => void;
+}) {
+    const measureRef = useCallback(
+        (node: HTMLDivElement | null) => {
+            if (!node || !onHeightChange) return;
+            const observer = new ResizeObserver(([entry]) => onHeightChange(entry?.borderBoxSize[0]?.blockSize ?? 0));
+            observer.observe(node);
+            return () => {
+                observer.disconnect();
+                onHeightChange(0);
+            };
+        },
+        [onHeightChange],
+    );
+
     return (
         <Paper
+            ref={measureRef}
             data-ignore-device-activity={item.ignoreDeviceActivity || undefined}
             elevation={4}
             sx={{
@@ -49,15 +81,13 @@ function ToastCard({ item, onStartExit }: { item: QueueItem; onStartExit: ToastS
                 gap: 1,
                 px: 2,
                 py: 1.25,
-                width: { xs: '100%', md: 'auto' },
-                minWidth: { xs: 'auto', md: 288 },
+                width: { xs: '100%', md: DESKTOP_TOAST_WIDTH },
+                minWidth: { xs: 'auto', md: DESKTOP_TOAST_WIDTH },
                 boxShadow: 6,
                 borderRadius: 1,
             }}
         >
-            <Typography variant="body2" sx={{ flex: 1 }}>
-                {item.message}
-            </Typography>
+            <ToastMessage message={item.message} />
             {item.undo && (
                 <Button size="small" color="secondary" onClick={() => onStartExit(item.key, 'undo')}>
                     {item.undoLabel ?? 'Undo'}
@@ -79,8 +109,12 @@ function ToastCard({ item, onStartExit }: { item: QueueItem; onStartExit: ToastS
     );
 }
 
-export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps) {
+export function ToastStack({ queue, exitingKeys, onStartExit, cardHeights, onCardHeight }: ToastStackProps) {
     const [undo, messages] = getToastChannels(queue);
+    const heightHandlers = useMemo(
+        () => [0, 1].map((channel) => (height: number) => onCardHeight(channel, height)),
+        [onCardHeight],
+    );
 
     return (
         <>
@@ -90,8 +124,8 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                 const pendingCount = channel.length - 1;
                 const isExiting = exitingKeys.has(item.key);
                 const animation = `${isExiting ? fadeDown : fadeUp} ${TOAST_EXIT_MS}ms ease${isExiting ? ' forwards' : ''}`;
-                const mobileOffset = index === 0 ? 0 : toastClearance(undo.length, MOBILE_TOAST_HEIGHT);
-                const desktopOffset = index === 0 ? 0 : toastClearance(undo.length, DESKTOP_TOAST_HEIGHT);
+                const mobileOffset = index === 0 ? 0 : toastClearance(undo.length, cardHeights[0], true);
+                const desktopOffset = index === 0 ? 0 : toastClearance(undo.length, cardHeights[0], false);
                 return (
                     <Snackbar
                         key={item.key}
@@ -106,7 +140,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                             left: { xs: FAB_GAP_MOBILE, md: FAB_GAP },
                             right: { xs: FAB_GAP_MOBILE, md: 'auto' },
                             bottom: {
-                                xs: `calc(${BOTTOM_NAV_HEIGHT + BOTTOM_NAV_BORDER_WIDTH + BOTTOM_NAV_PADDING_MOBILE + FAB_GAP_MOBILE + mobileOffset}px + ${EXTRA_MOBILE_NAVIGATION_INSET}) !important`,
+                                xs: `calc(${BOTTOM_NAV_OFFSET} + ${FAB_GAP_MOBILE + mobileOffset}px) !important`,
                                 md: `calc(${FAB_GAP + desktopOffset}px + ${NAVIGATION_SAFE_AREA_INSET}) !important`,
                             },
                         }}
@@ -129,7 +163,7 @@ export function ToastStack({ queue, exitingKeys, onStartExit }: ToastStackProps)
                                 },
                             }}
                         >
-                            <ToastCard item={item} onStartExit={onStartExit} />
+                            <ToastCard item={item} onStartExit={onStartExit} onHeightChange={heightHandlers[index]} />
                         </Badge>
                     </Snackbar>
                 );

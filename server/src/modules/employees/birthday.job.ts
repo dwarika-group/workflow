@@ -8,6 +8,7 @@ import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { BIRTHDAY_GREETINGS, formatBirthdayGreeting } from './birthday.greetings';
 import { BIRTHDAY_ASSIGNMENTS_KEY, BIRTHDAY_GREETINGS_KEY, BIRTHDAY_WISHED_KEY } from './employees.constants';
+import { orgName } from 'config/env.config';
 
 // Draw from a shared daily pool so overlapping API machines cannot assign the same greeting.
 const DRAW_GREETING = `
@@ -32,7 +33,7 @@ const run = async (): Promise<number> => {
     const dateKey = toZonedDateKey(now);
     const assignmentsKey = BIRTHDAY_ASSIGNMENTS_KEY(dateKey);
     const greetingsKey = BIRTHDAY_GREETINGS_KEY(dateKey);
-    const organizationName = process.env.ORG_NAME?.trim();
+    const organizationName = orgName();
 
     const employees = await prisma.employee.findMany({
         where: {

@@ -13,6 +13,9 @@ export default function GuidebooksLayout() {
         tab,
         setTab,
         GUIDES,
+        visibleGuides,
+        hasNextPage,
+        loadMore,
         menu,
         setMenu,
         menuItems,
@@ -41,7 +44,10 @@ export default function GuidebooksLayout() {
                 }}
             >
                 <VirtualizedGrid
-                    items={GUIDES}
+                    key={tab}
+                    items={visibleGuides}
+                    hasNextPage={hasNextPage}
+                    onLoadMore={loadMore}
                     minItemWidth={GRID_MIN}
                     getKey={(guide) => guide.key}
                     renderItem={(guide, index) => (

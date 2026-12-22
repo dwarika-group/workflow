@@ -93,7 +93,7 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
                     : (setting.date_limit ?? null),
         };
         enqueueUndoable(enqueue, {
-            message: 'Form will be updated',
+            message: 'Form settings will be updated',
             failure: 'Failed to update form settings',
             commit: () => PipelineService.updateProjectFormSetting(projectId, blueprintId, body),
             onSuccess: (project) => {

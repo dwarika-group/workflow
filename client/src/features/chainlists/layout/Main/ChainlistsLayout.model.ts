@@ -4,8 +4,7 @@ import WorkspacesTwoToneIcon from '@mui/icons-material/WorkspacesTwoTone';
 import type { SocketChainlistProject } from 'services/socketClient';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
 import { collectDescendantIds } from 'features/chainlists/workspace/series/WorkspaceView.model';
-
-export const MAX_TIMELINE_TABS = Number(import.meta.env.VITE_TIMELINE_TABS);
+import { TIMELINE_TABS } from 'config/env';
 
 export const WORKSPACE_TAB_ID = 'WORKSPACE';
 export const FORMS_TAB_ID = 'FORMS';
@@ -87,7 +86,7 @@ export const canSeeProject = (
 export const ALL_TAB_IDS = [
     { id: WORKSPACE_TAB_ID },
     { id: FORMS_TAB_ID },
-    ...Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({ id: timelineTabId(position) })),
+    ...Array.from({ length: TIMELINE_TABS }, (_, position) => ({ id: timelineTabId(position) })),
 ];
 
 export const WORKSPACE_TAB = {
@@ -115,7 +114,7 @@ export const TIMELINE_TAB = {
 };
 
 export function buildTabs(timelineTabCount: number, isDesktop: boolean) {
-    const timelineTabs = Array.from({ length: MAX_TIMELINE_TABS }, (_, position) => ({
+    const timelineTabs = Array.from({ length: TIMELINE_TABS }, (_, position) => ({
         ...TIMELINE_TAB,
         id: timelineTabId(position),
         label: timelineTabCount <= 1 ? TIMELINE_TAB.label : `Timeline ${position + 1}`,

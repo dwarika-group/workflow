@@ -1,12 +1,18 @@
-import { PERFORMANCE_TIME_ZONE } from '../performance.constants';
 import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
-import { fromZonedWallClock } from 'util/timezone.util';
+import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { LEADERBOARD_DAYS_MAX, TIMEZONE } from 'config/env.config';
+import { LEADERBOARD_SCORE_SCALE } from './leaderboard.constants';
 
 const PRIOR_DAYS = 10;
 const PRIOR_POINTS_PER_DAY = 5;
 const TOP_POINTS = 10;
-const SCORE_SCALE = 100;
+
+const leaderboardStart = (): Date => {
+    const day = toZonedUTCDay(new Date(), TIMEZONE);
+    day.setUTCDate(day.getUTCDate() - LEADERBOARD_DAYS_MAX);
+    return day;
+};
 
 interface RankedEmployee {
     employee_id: string;
@@ -22,6 +28,7 @@ export const findLeaderboard = (limit: number) =>
                 SUM(points * (${TOP_POINTS} + 1 - points)) AS points,
                 SUM(${TOP_POINTS} + 1 - points) AS days
             FROM "PerformanceLeaderboard"
+            WHERE date >= ${leaderboardStart()}
             GROUP BY employee_id
         ), scores AS (
             SELECT active.id AS employee_id,
@@ -32,7 +39,7 @@ export const findLeaderboard = (limit: number) =>
             WHERE active.deleted_at IS NULL
         )
         SELECT employee_id, numerator::int, denominator::int,
-            ROUND(${SCORE_SCALE} * numerator::numeric / denominator)::int AS "rankScore"
+            ROUND(${LEADERBOARD_SCORE_SCALE} * numerator::numeric / denominator)::int AS "rankScore"
         FROM scores
         ORDER BY numerator::numeric / denominator DESC, employee_id ASC
         LIMIT ${limit}
@@ -42,7 +49,7 @@ export const findEmployeesForDay = (date: Date) => {
     const nextDay = new Date(date);
     nextDay.setUTCDate(nextDay.getUTCDate() + 1);
     return prisma.employee.findMany({
-        where: { created_at: { lt: fromZonedWallClock(nextDay, PERFORMANCE_TIME_ZONE) }, deleted_at: null },
+        where: { created_at: { lt: fromZonedWallClock(nextDay, TIMEZONE) }, deleted_at: null },
         select: { id: true },
     });
 };

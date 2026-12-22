@@ -1,5 +1,6 @@
 import type { Dayjs } from 'dayjs';
-import dayjs, { TIMEZONE } from 'utils/dayjs';
+import dayjs from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import { computeEndDate } from 'features/performance/analyze/utility/ranges';
 import type { RangeValue } from 'features/performance/analyze/utility/ranges';
 import { mergeRecords, reconcileRecords } from 'services/indexedDb';

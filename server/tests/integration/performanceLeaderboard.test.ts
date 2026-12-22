@@ -1,7 +1,7 @@
 import { LEADERBOARD_LIST_KEY } from 'modules/performance/leaderboard/leaderboard.constants';
 import { afterEach, expect, it, vi } from 'vitest';
 import { prisma } from 'config/database.config';
-import { PAGE_SIZE, redis, scanKeys } from 'config/cache.config';
+import { redis, scanKeys } from 'config/cache.config';
 import { redisRecord } from 'config/redisRecord.config';
 import { emitToAll } from 'core/emitter';
 import { deactivateEmployee, restore } from 'modules/employees/employees.service';
@@ -19,6 +19,7 @@ import {
 } from 'modules/performance/leaderboard/leaderboard.service';
 import { iList } from 'modules/performance/leaderboard/leaderboard.validation';
 import { createEmployee, createScope } from '../fixtures';
+import { PAGINATION_MAX } from 'config/env.config';
 
 vi.mock('core/emitter', async (importOriginal) => ({
     ...(await importOriginal<typeof import('core/emitter')>()),
@@ -28,7 +29,7 @@ vi.mock('core/emitter', async (importOriginal) => ({
 const date = new Date('2098-01-02T00:00:00.000Z');
 const nextDate = new Date('2098-01-03T00:00:00.000Z');
 const previousYear = new Date('2097-12-31T00:00:00.000Z');
-const configuredLimit = Number(process.env.LEADERBOARD_MAX);
+const configuredLimit = Number(process.env.LEADERBOARD_RANKS_MAX);
 const leaderboardMax = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? configuredLimit : 10;
 const listKey = LEADERBOARD_LIST_KEY;
 let scope = createScope();
@@ -88,15 +89,15 @@ it('uses the same daily grade, updates retries, and invalidates Redis before ann
     expect(scores.map(({ points }) => points)).toEqual([1, 10]);
 });
 
-it('ranks all-time scores with grade weights, gives employees with no rows 500, and ranks before rounding', async () => {
+it('ranks scores with grade weights, gives employees with no rows 500000, and ranks before rounding', async () => {
     await invalidateLeaderboard();
     const cases = [
-        { points: [10, 10, 9], expected: 629 },
-        { points: [5, 6], expected: 524 },
-        { points: [2, 3, 1, 2], expected: 261 },
-        { points: [], expected: 500 },
-        { points: [6], expected: 533 },
-        { points: [6, 5], expected: 524 },
+        { points: [10, 10, 9], expected: 628571 },
+        { points: [5, 6], expected: 523810 },
+        { points: [2, 3, 1, 2], expected: 260870 },
+        { points: [], expected: 500000 },
+        { points: [6], expected: 533333 },
+        { points: [6, 5], expected: 523810 },
     ];
     const days = [previousYear, date, nextDate, new Date('2098-01-04T00:00:00.000Z')];
     const ids: string[] = [];
@@ -116,9 +117,34 @@ it('ranks all-time scores with grade weights, gives employees with no rows 500, 
         expect(entries[1]!.rank).toBe(entries[5]!.rank);
         expect(entries[4]!.rank).toBeLessThan(entries[5]!.rank);
         expect(entries[5]!.rank).toBeLessThan(entries[3]!.rank);
-        expect(await findLeaderboard(1)).toMatchObject([{ employee_id: ids[0], rankScore: 629 }]);
+        expect(await findLeaderboard(1)).toMatchObject([{ employee_id: ids[0], rankScore: 628571 }]);
     } finally {
         await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: { in: ids } } });
+    }
+});
+
+it('keeps points older than 100 days but ranks only the last 100 days', async () => {
+    const { id } = await createEmployee(scope, 'Leaderboard window');
+    const expired = new Date('2097-09-24T00:00:00.000Z');
+    const kept = new Date('2097-09-25T00:00:00.000Z');
+    await prisma.performanceLeaderboard.createMany({
+        data: [
+            { employee_id: id, date: expired, points: 1 },
+            { employee_id: id, date: kept, points: 10 },
+        ],
+    });
+    try {
+        vi.setSystemTime(new Date('2098-01-02T18:31:00Z'));
+        await run();
+        const rows = await prisma.performanceLeaderboard.findMany({
+            where: { employee_id: id },
+            orderBy: { date: 'asc' },
+        });
+        expect(rows.map(({ date: day }) => day)).toEqual([expired, kept, date]);
+        const [entry] = (await findLeaderboard(500)).filter(({ employee_id }) => employee_id === id);
+        expect(entry).toMatchObject({ numerator: 60 + rows[2]!.points * (11 - rows[2]!.points) });
+    } finally {
+        await prisma.performanceLeaderboard.deleteMany({ where: { employee_id: id } });
     }
 });
 
@@ -126,7 +152,7 @@ it('excludes inactive employees from the standings and from daily writes', async
     const { id } = await createEmployee(scope, 'Leaderboard deactivation');
     await prisma.performanceLeaderboard.create({ data: { employee_id: id, date, points: 10 } });
     await invalidateLeaderboard();
-    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
+    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545455 }));
 
     await deactivateEmployee(id);
     expect(await allStandings()).not.toContainEqual(expect.objectContaining({ employee_id: id }));
@@ -134,36 +160,36 @@ it('excludes inactive employees from the standings and from daily writes', async
     expect(await upsertDailyScores([{ employee_id: id, date: nextDate, points: 10 }])).toBe(0);
 
     await restore(id);
-    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545 }));
+    expect(await allStandings()).toContainEqual(expect.objectContaining({ employee_id: id, rankScore: 545455 }));
 });
 
 it('pages the capped standings by PAGINATION_MAX and keeps ranks from the ordered set', async () => {
-    const ranked = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => ({
+    const ranked = Array.from({ length: PAGINATION_MAX + 1 }, (_, index) => ({
         employee_id: `ranked-${index}`,
         rank: index + 1,
-        rankScore: 1000 - index,
+        rankScore: 1000000 - index,
     }));
     await redisRecord.set(listKey, ranked, 60);
     await expect(listLeaderboard()).resolves.toEqual({
-        entries: ranked.slice(0, PAGE_SIZE),
+        entries: ranked.slice(0, PAGINATION_MAX),
         pagination: { current_page: 1, total_pages: 2, has_next: true },
     });
     await expect(listLeaderboard(2)).resolves.toEqual({
-        entries: [ranked[PAGE_SIZE]],
+        entries: [ranked[PAGINATION_MAX]],
         pagination: { current_page: 2, total_pages: 2, has_next: false },
     });
 });
 
-it('stops paging once LEADERBOARD_MAX standings are listed', async () => {
+it('stops paging once LEADERBOARD_RANKS_MAX standings are listed', async () => {
     await Promise.all(
         Array.from({ length: leaderboardMax + 1 }, (_, index) => createEmployee(scope, `Leaderboard cap ${index}`)),
     );
     await invalidateLeaderboard();
     const standings = await allStandings();
     expect(standings).toHaveLength(leaderboardMax);
-    const lastPage = await listLeaderboard(Math.ceil(leaderboardMax / PAGE_SIZE));
+    const lastPage = await listLeaderboard(Math.ceil(leaderboardMax / PAGINATION_MAX));
     expect(lastPage.pagination.has_next).toBe(false);
-    expect(lastPage.entries).toHaveLength(leaderboardMax - (lastPage.pagination.current_page - 1) * PAGE_SIZE);
+    expect(lastPage.entries).toHaveLength(leaderboardMax - (lastPage.pagination.current_page - 1) * PAGINATION_MAX);
 });
 
 it('accepts only a page leaderboard query parameter', () => {
@@ -186,7 +212,7 @@ it('uses consecutive rank numbers after a tie', () => {
         employee_id: String(index),
         numerator: points + 50,
         denominator: 11,
-        rankScore: Math.round((100 * (points + 50)) / 11),
+        rankScore: Math.round((100000 * (points + 50)) / 11),
     }));
     expect(rankLeaderboard(rows).map(({ rank }) => rank)).toEqual([1, 2, 3, 3, 3, 4]);
 });

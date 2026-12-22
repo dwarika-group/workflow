@@ -4,10 +4,12 @@ import type { SearchFilters } from 'providers/LayoutProvider';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type { TaskItemData } from 'features/checklists/series/Main/ChecklistItem.types';
 import type { SearchResults } from './ChecklistLayout.types';
-import { TABS } from './ChecklistLayout.model';
+import { TABS, heldSearchTasks, withHeldSearchTasks } from './ChecklistLayout.model';
+import type { SearchHold } from './ChecklistLayout.model';
 import { failureMessage } from 'services/apiClient';
 
 type TabKind = (typeof TABS)[number]['kind'];
+type SearchState = { term: string; results: SearchResults } | null;
 
 export function useChecklistSearch({
     page,
@@ -28,8 +30,45 @@ export function useChecklistSearch({
     canWrite: boolean;
     reconnectTick: number;
 }) {
-    const [searchResults, setSearchResults] = useState<SearchResults | null>(null);
+    const [searchState, setSearchState] = useState<SearchState>(null);
+    const searchResults = searchState?.results ?? null;
     const [searchQuery, setSearchQuery] = useState('');
+    const latestState = useRef<SearchState>(null);
+    const holds = useRef<SearchHold[]>([]);
+
+    useEffect(() => {
+        latestState.current = searchState;
+        if (!searchState) return;
+        holds.current.forEach((hold) => {
+            if (hold.term === searchState.term) hold.tasks = heldSearchTasks(searchState.results, hold.match);
+        });
+    }, [searchState]);
+
+    const setSearchResults = useCallback(
+        (update: (prev: SearchResults | null) => SearchResults | null) =>
+            setSearchState((prev) => {
+                if (!prev) return prev;
+                const results = update(prev.results);
+                if (results === prev.results) return prev;
+                return results && { term: prev.term, results };
+            }),
+        [],
+    );
+
+    const holdSearchedTasks = useCallback((match: SearchHold['match']) => {
+        const state = latestState.current;
+        if (!state) return () => {};
+        const hold: SearchHold = { term: state.term, match, tasks: heldSearchTasks(state.results, match) };
+        holds.current = [...holds.current, hold];
+        return () => {
+            holds.current = holds.current.filter((entry) => entry !== hold);
+        };
+    }, []);
+
+    const isHeld = useCallback(
+        (term: string, task: TaskItemData) => holds.current.some((hold) => hold.term === term && hold.match(task)),
+        [],
+    );
 
     const activeSearch = useRef<{
         term: string;
@@ -48,26 +87,47 @@ export function useChecklistSearch({
         ])
             .then(([u, r, d]) => {
                 if (activeSearch.current !== request) return;
+                const pending = request.pending;
                 const includePending = (kind: TabKind, tasks: TaskItemData[]) => [
-                    ...new Map(
-                        [...tasks, ...(request.pending.get(kind) ?? [])].map((task) => [task.id, task]),
-                    ).values(),
+                    ...new Map([...tasks, ...(pending?.get(kind) ?? [])].map((task) => [task.id, task])).values(),
                 ];
-                const results: SearchResults = {
-                    unplanned: { tasks: includePending('unplanned', u.tasks), page: 1, hasNext: u.pagination.has_next },
-                    repeating: { tasks: includePending('repeating', r.tasks), page: 1, hasNext: r.pagination.has_next },
-                    delegated: {
-                        tasks: includePending('delegated', d?.tasks ?? []),
-                        page: 1,
-                        hasNext: d?.pagination.has_next ?? false,
-                    },
-                };
                 activeSearch.current.pending = null;
-                setSearchResults(results);
+                setSearchState((prev) => {
+                    const tasksOf = (kind: TabKind, tasks: TaskItemData[]) =>
+                        withHeldSearchTasks(
+                            includePending(kind, tasks),
+                            holds.current
+                                .filter((hold) => hold.term === term)
+                                .map((hold) => ({
+                                    match: hold.match,
+                                    tasks: prev?.term === term ? prev.results[kind].tasks : hold.tasks[kind],
+                                })),
+                        );
+                    return {
+                        term,
+                        results: {
+                            unplanned: {
+                                tasks: tasksOf('unplanned', u.tasks),
+                                page: 1,
+                                hasNext: u.pagination.has_next,
+                            },
+                            repeating: {
+                                tasks: tasksOf('repeating', r.tasks),
+                                page: 1,
+                                hasNext: r.pagination.has_next,
+                            },
+                            delegated: {
+                                tasks: tasksOf('delegated', d?.tasks ?? []),
+                                page: 1,
+                                hasNext: d?.pagination.has_next ?? false,
+                            },
+                        },
+                    };
+                });
             })
             .catch((error) => {
                 if (activeSearch.current === request)
-                    enqueue({ message: failureMessage(error, 'Search request failed') });
+                    enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
     };
 
@@ -75,7 +135,7 @@ export function useChecklistSearch({
         const trimmed = q.trim();
         if (!trimmed) {
             activeSearch.current = null;
-            setSearchResults(null);
+            setSearchState(null);
             setSearchQuery('');
             return;
         }
@@ -92,34 +152,43 @@ export function useChecklistSearch({
         if (!query.trim() || page !== 'CHECKLISTS') {
             activeSearch.current = null;
             startTransition(() => {
-                setSearchResults(null);
+                setSearchState(null);
                 setSearchQuery('');
             });
         }
     }, [query, page]);
 
-    const refreshAssignedTask = useCallback(async (typeKey: TabKind, id: string) => {
-        const request = activeSearch.current;
-        if (!request) return;
-        const { term, order } = request;
-        const result = await ChecklistService.search(term, typeKey, 1, order, id);
-        if (activeSearch.current !== request) return;
-        if (request.pending) {
-            request.pending.set(typeKey, [...(request.pending.get(typeKey) ?? []), ...result.tasks]);
-            return;
-        }
-        setSearchResults((prev) => {
-            if (!prev) return prev;
-            const current = prev[typeKey];
-            return {
-                ...prev,
-                [typeKey]: {
-                    ...current,
-                    tasks: [...current.tasks.filter((task) => task.id !== id), ...result.tasks],
-                },
-            };
-        });
-    }, []);
+    const refreshAssignedTask = useCallback(
+        async (typeKey: TabKind, id: string) => {
+            const request = activeSearch.current;
+            if (!request) return;
+            const { term, order } = request;
+            const result = await ChecklistService.search(term, typeKey, 1, order, id);
+            if (activeSearch.current !== request) return;
+            const tasks = result.tasks.filter((task) => !isHeld(term, task));
+            if (request.pending) {
+                request.pending.set(typeKey, [...(request.pending.get(typeKey) ?? []), ...tasks]);
+                return;
+            }
+            setSearchResults((prev) => {
+                if (!prev) return prev;
+                const current = prev[typeKey];
+                if (
+                    current.tasks.some((task) => task.id === id && isHeld(term, task)) ||
+                    tasks.length < result.tasks.length
+                )
+                    return prev;
+                return {
+                    ...prev,
+                    [typeKey]: {
+                        ...current,
+                        tasks: [...current.tasks.filter((task) => task.id !== id), ...tasks],
+                    },
+                };
+            });
+        },
+        [isHeld, setSearchResults],
+    );
 
     const handleSearchLoadMore = useCallback(async () => {
         if (!searchResults) return;
@@ -130,20 +199,19 @@ export function useChecklistSearch({
         const request = activeSearch.current;
         const result = await ChecklistService.search(searchQuery, typeKey, nextPage, filters.order);
         if (activeSearch.current !== request) return;
+        const tasks = result.tasks.filter((task) => !isHeld(searchQuery, task));
         setSearchResults((prev) => {
             if (!prev) return prev;
             return {
                 ...prev,
                 [typeKey]: {
-                    tasks: [
-                        ...new Map([...prev[typeKey].tasks, ...result.tasks].map((task) => [task.id, task])).values(),
-                    ],
+                    tasks: [...new Map([...prev[typeKey].tasks, ...tasks].map((task) => [task.id, task])).values()],
                     page: result.pagination.current_page,
                     hasNext: result.pagination.has_next,
                 },
             };
         });
-    }, [searchResults, searchQuery, activeTabKind, filters.order]);
+    }, [searchResults, searchQuery, activeTabKind, filters.order, isHeld, setSearchResults]);
 
     const refreshActiveSearch = () => {
         const request = activeSearch.current;
@@ -153,6 +221,7 @@ export function useChecklistSearch({
     return {
         searchResults,
         setSearchResults,
+        holdSearchedTasks,
         searchQuery,
         handleSearchLoadMore,
         refreshAssignedTask,

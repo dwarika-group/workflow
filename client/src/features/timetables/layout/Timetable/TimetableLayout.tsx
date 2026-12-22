@@ -54,6 +54,7 @@ export default function TimetableLayout() {
         handleRemoveLeave,
         handleModifyLeave,
         placeholder,
+        listResetKey,
     } = useTimetableLayoutViewModel();
 
     return (
@@ -157,6 +158,7 @@ export default function TimetableLayout() {
                 <LeaveItemRecord
                     items={filteredLeaves}
                     canWrite={canWrite}
+                    resetKey={listResetKey}
                     writeLocked={writeLocked}
                     onModify={handleModifyLeave}
                     onRemove={handleRemoveLeave}
@@ -167,6 +169,7 @@ export default function TimetableLayout() {
                 <OfficeItemRecord
                     items={filteredClosures}
                     canWrite={canWrite}
+                    resetKey={listResetKey}
                     onModify={handleModifyClosure}
                     onRemove={handleRemoveClosure}
                     pendingAddIds={pendingClosureAddIds}
@@ -176,6 +179,7 @@ export default function TimetableLayout() {
                 <PublicItemRecord
                     items={filteredHolidays}
                     canWrite={canWrite}
+                    resetKey={listResetKey}
                     onModify={handleModifyHoliday}
                     pendingIds={pendingHolidayIds}
                 />
@@ -186,6 +190,7 @@ export default function TimetableLayout() {
                     descending={weekDescending}
                     query={query}
                     canWrite={canWrite}
+                    resetKey={listResetKey}
                     onModify={handleModifyWeek}
                     pendingIds={pendingWeekIds}
                 />

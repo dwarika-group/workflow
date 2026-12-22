@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import dayjs, { TIMEZONE } from 'utils/dayjs';
+import dayjs from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import { ContentCard, FREQUENCY_LABEL } from 'components';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import type { BroadcastItemProps } from './BroadcastItem.types';

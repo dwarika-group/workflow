@@ -4,8 +4,8 @@ import { invalidateTimeline, invalidateWorkspace, invalidateWorkspaceTasks } fro
 import { searchKeywords } from 'util/searchMatch';
 import { findTimelineSearchRows } from './timeline.search';
 import { cacheAsideItems, paginateRows } from 'util/list.util';
+import { PAGINATION_MAX } from 'config/env.config';
 import {
-    PAGE_SIZE,
     TIMELINE_ITEM_KEY,
     TIMELINE_BLUEPRINT_ITEM_KEY,
     TIMELINE_OPTIONS_BLUEPRINTS_KEY,
@@ -290,7 +290,7 @@ const buildTimelineRows = async (
     );
     const blueprints = await Promise.all(
         blueprintIds.map(async (id) => {
-            const { rows, pagination } = await findTimelinePage(projectId, id, order, page, PAGE_SIZE);
+            const { rows, pagination } = await findTimelinePage(projectId, id, order, page, PAGINATION_MAX);
             await backfillMissingTasks(rows, stepsByBlueprint.get(id) ?? [], projectId, id);
             return { blueprint_id: id, rows: rows.map(shapeRow), pagination };
         }),

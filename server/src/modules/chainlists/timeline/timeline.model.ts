@@ -791,7 +791,7 @@ export const resolveTaskDoerChoice = (
         if (!task) throw err('Task no longer exists.', 404);
         if (task.completed_at || task.cancelled_at) throw taskResolved();
         if (task.planned_at?.getTime() !== expected.planned_at?.getTime() || task.doer_id !== expected.doer_id) {
-            throw err('Task has already been assigned. Please try again.', 409);
+            throw err('Task was already assigned.', 409);
         }
         await chooseTaskDoer(tx, { ...ctx, taskId: id, plannedAt: task.planned_at ?? undefined }, doerChoice, state);
         reconcileCascadeRows(state);

@@ -7,7 +7,7 @@ import { useWeeksItemRecordViewModel } from './WeeksItemRecord.viewmodel';
 import { useModuleMode } from 'providers/AuthProvider';
 
 export function WeeksItemRecord(props: WeeksItemRecordProps) {
-    const { schedule, canWrite, onModify, pendingIds } = props;
+    const { schedule, canWrite, resetKey, onModify, pendingIds } = props;
     const { writeLocked } = useModuleMode('TIMETABLES');
     const { menu, openMenu, setAnchor, runModify, menuItems, visibleDays } = useWeeksItemRecordViewModel(props);
 
@@ -27,6 +27,7 @@ export function WeeksItemRecord(props: WeeksItemRecordProps) {
             />
             <TimetableGrid
                 items={visibleDays}
+                resetKey={resetKey}
                 getKey={({ key }) => key}
                 renderItem={({ key, label, dayLabel }, index) => (
                     <TimetableItem

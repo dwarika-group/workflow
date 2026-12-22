@@ -1,6 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
-import { PAGE_SIZE } from 'config/cache.config';
 import { fetchUnplanned, searchUnplanned } from 'modules/checklists/unplanned/unplanned.service';
 import { fetchDelegated, searchDelegated } from 'modules/checklists/delegated/delegated.service';
 import {
@@ -10,6 +9,7 @@ import {
     updateRepeatingRemarks,
 } from 'modules/checklists/repeating/repeating.service';
 import { createEmployee, createScope } from '../fixtures';
+import { PAGINATION_MAX } from 'config/env.config';
 
 const scope = createScope();
 const day = new Date('2099-11-18T00:00:00.000Z');
@@ -90,7 +90,7 @@ it('paginates list and search for every tab using the configured page size and o
     const rule = await prisma.checklistTaskRepeating.create({
         data: { doer_id: assigner.id, name: 'pagination checks', starts_at: day, frequency: 'DAILY' },
     });
-    const dates = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => {
+    const dates = Array.from({ length: PAGINATION_MAX + 1 }, (_, index) => {
         const date = new Date(day);
         date.setUTCDate(date.getUTCDate() + index);
         return date;
@@ -113,8 +113,8 @@ it('paginates list and search for every tab using the configured page size and o
         (page: number) => searchDelegated(assigner.id, name, page, 'NEWEST'),
     ]) {
         const first = await queryPage(1);
-        expect(first.tasks).toHaveLength(PAGE_SIZE);
-        expect(new Date(first.tasks[0]!.planned_at).toISOString()).toBe(dates[PAGE_SIZE]!.toISOString());
+        expect(first.tasks).toHaveLength(PAGINATION_MAX);
+        expect(new Date(first.tasks[0]!.planned_at).toISOString()).toBe(dates[PAGINATION_MAX]!.toISOString());
         expect(first.pagination).toEqual({ current_page: 1, total_pages: 2, has_next: true });
         const next = await queryPage(2);
         expect(next.tasks).toHaveLength(1);

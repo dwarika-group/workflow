@@ -1,4 +1,3 @@
-import { PERFORMANCE_TIME_ZONE } from './performance.constants';
 import { findAttendanceSummaryRows } from 'modules/attendance/records/records.model';
 import { groupAttendanceDays, summarizeAttendanceDays } from 'modules/attendance/records/records.summary';
 import {
@@ -9,6 +8,7 @@ import {
 } from 'modules/performance/analyze/analyze.model';
 import type { ChainlistRangeRow, ChecklistRangeRow } from 'modules/performance/analyze/analyze.model';
 import { fromZonedWallClock, toZonedUTCDay } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import { err } from 'util/errors.util';
 import { isChainlistTaskLate, isChecklistTaskLate } from './performance.model';
 import { deviceScore, gradeForComponents, taskScore } from './performance.scoring';
@@ -25,13 +25,13 @@ function countCheckpoints(checklists: ChecklistRangeRow[], chainlists: Chainlist
 }
 
 export const score = async (employeeId: string, fromDate: Date, toDate: Date) => {
-    const firstDay = toZonedUTCDay(fromDate, PERFORMANCE_TIME_ZONE);
-    const lastDay = toZonedUTCDay(toDate, PERFORMANCE_TIME_ZONE);
+    const firstDay = toZonedUTCDay(fromDate, TIMEZONE);
+    const lastDay = toZonedUTCDay(toDate, TIMEZONE);
     const days = (lastDay.getTime() - firstDay.getTime()) / DAY_MS + 1;
     if (days < 1) throw err('End date is before start.', 422);
 
-    const start = fromZonedWallClock(firstDay, PERFORMANCE_TIME_ZONE);
-    const end = new Date(fromZonedWallClock(new Date(lastDay.getTime() + DAY_MS), PERFORMANCE_TIME_ZONE).getTime() - 1);
+    const start = fromZonedWallClock(firstDay, TIMEZONE);
+    const end = new Date(fromZonedWallClock(new Date(lastDay.getTime() + DAY_MS), TIMEZONE).getTime() - 1);
     const [employee, receivedChecklists, receivedChainlists, delegatedChecklists, attendance] = await Promise.all([
         findEmployeeBasic(employeeId),
         findTasksInRange(employeeId, firstDay, lastDay),
@@ -43,7 +43,7 @@ export const score = async (employeeId: string, fromDate: Date, toDate: Date) =>
 
     const received = countCheckpoints(receivedChecklists, receivedChainlists);
     const delegated = countCheckpoints(delegatedChecklists);
-    const devices = groupAttendanceDays(attendance, PERFORMANCE_TIME_ZONE).map(({ name, days: deviceDays }) => {
+    const devices = groupAttendanceDays(attendance, TIMEZONE).map(({ name, days: deviceDays }) => {
         const display = summarizeAttendanceDays(deviceDays);
         return {
             name,

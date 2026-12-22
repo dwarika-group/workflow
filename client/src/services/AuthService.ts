@@ -15,6 +15,7 @@ import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.t
 import { mapPermissions } from 'providers/AuthProvider/AuthProvider.model';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import { Restriction } from '@shared/restriction';
+import { APP_KEY } from 'config/env';
 
 export interface AuthSession {
     employee: AuthUser;
@@ -61,7 +62,7 @@ async function loadSessionEmployee(employeeId: string): Promise<AuthUser | null>
     const response = await fetch(apiUrl('/api/v1/employees/me/show'), {
         credentials: 'include',
         headers: {
-            certificate: import.meta.env.VITE_APP_KEY,
+            certificate: APP_KEY,
             'X-Client-Time': String(Date.now()),
             'X-CSRF-Token': getCsrfToken(),
             'X-Activity': 'passive',
@@ -93,7 +94,7 @@ async function refreshSession(): Promise<RefreshResult> {
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json',
-                certificate: import.meta.env.VITE_APP_KEY,
+                certificate: APP_KEY,
                 'X-Client-Time': String(Date.now()),
                 'X-CSRF-Token': getCsrfToken(),
             },

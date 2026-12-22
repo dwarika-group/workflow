@@ -8,7 +8,7 @@ export { FREQUENCY_LABEL } from './repeatDay';
 
 export const MAX_REPEAT_START_DAY = 28;
 
-export const REPEAT_START_DAY_MESSAGE = 'Repeating schedules cannot start on the 29th, 30th or 31st.';
+export const REPEAT_START_DAY_MESSAGE = 'Repeats cannot start on 29th–31st.';
 
 export const isAllowedRepeatStart = (startsAt: string | number | Date): boolean =>
     zonedDateParts(startsAt).day <= MAX_REPEAT_START_DAY;

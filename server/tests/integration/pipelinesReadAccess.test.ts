@@ -4,12 +4,14 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import cookie from 'cookie';
 import { prisma } from 'config/database.config';
-import { dropByPattern, PAGE_SIZE, redis } from 'config/cache.config';
+import { dropByPattern, redis } from 'config/cache.config';
 import { PIPELINE_ITEM_KEY, PIPELINE_LIST_KEY } from 'modules/pipelines/pipelines.constants';
 import { generateTokens } from 'util/token.util';
 import pipelines from 'modules/pipelines/pipelines.routes';
 import { errorHandler } from 'middleware/error.middleware';
 import { createScope, createEmployee, createBlueprint, createProject } from '../fixtures';
+import { REPEATING_MAX } from 'config/env.config';
+import { PAGINATION_MAX } from 'config/env.config';
 
 const emitToUsers = vi.hoisted(() => vi.fn());
 vi.mock('core/emitter', async (importOriginal) => ({
@@ -131,6 +133,15 @@ describe('Pipelines lists in read mode', () => {
 
         const checkPath = `/repeating/check/projects/${hidden.project.id}/frequencies`;
         expect((await reader.call('GET', `${checkPath}/WEEKLY`)).status).toBe(403);
+        await prisma.pipelineRepeating.createMany({
+            data: Array.from({ length: REPEATING_MAX - 1 }, (_, index) => ({
+                blueprint_id: hidden.blueprint.id,
+                project_id: hidden.project.id,
+                name: `Test weekly schedule ${index}`,
+                frequency: 'WEEKLY' as const,
+                starts_at: new Date(Date.now() + 86_400_000),
+            })),
+        });
         for (const [frequency, limitReached] of [
             ['WEEKLY', true],
             ['DAILY', false],
@@ -250,15 +261,15 @@ describe('Pipelines lists in read mode', () => {
         ] as const) {
             for (const path of [`/${collection}/list?`, `/${collection}/search?q=pipelinetag&`]) {
                 expect(ids(await listed(await reader.call('GET', `${path}order=OLDEST`), collection))).toEqual(
-                    oldest.slice(0, PAGE_SIZE),
+                    oldest.slice(0, PAGINATION_MAX),
                 );
                 expect(ids(await listed(await reader.call('GET', `${path}order=NEWEST`), collection))).toEqual(
-                    newest.slice(0, PAGE_SIZE),
+                    newest.slice(0, PAGINATION_MAX),
                 );
-                if (PAGE_SIZE < oldest.length) {
+                if (PAGINATION_MAX < oldest.length) {
                     expect(
                         ids(await listed(await reader.call('GET', `${path}order=OLDEST&page=2`), collection)),
-                    ).toEqual(oldest.slice(PAGE_SIZE, PAGE_SIZE * 2));
+                    ).toEqual(oldest.slice(PAGINATION_MAX, PAGINATION_MAX * 2));
                 }
             }
         }
@@ -405,21 +416,32 @@ describe('Pipelines mutation reconciliation', () => {
         ).toBe(404);
     });
 
-    it('returns 409 when a repeating schedule already exists for the project and frequency', async () => {
+    it('allows REPEATING_MAX schedules per project and frequency, then returns 409', async () => {
         const writer = await signin('pipeline duplicate repeating', 'WRITE');
-        const { project, repeating } = await scheduleFor('pipeline schedule conflict', writer.employee.id);
-        const response = await writer.call('POST', '/repeating/create', {
-            project_id: project.id,
-            name: 'Duplicate schedule',
-            frequency: 'WEEKLY',
-            starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+        const { blueprint, project } = await scheduleFor('pipeline schedule conflict', writer.employee.id);
+        const create = (name: string) =>
+            writer.call('POST', '/repeating/create', {
+                project_id: project.id,
+                name,
+                frequency: 'WEEKLY',
+                starts_at: new Date(Date.now() + 86_400_000).toISOString(),
+            });
+        expect((await create('Test second schedule')).status).toBe(201);
+        await prisma.pipelineRepeating.createMany({
+            data: Array.from({ length: REPEATING_MAX - 2 }, (_, index) => ({
+                blueprint_id: blueprint.id,
+                project_id: project.id,
+                name: `Test weekly schedule ${index}`,
+                frequency: 'WEEKLY' as const,
+                starts_at: new Date(Date.now() + 86_400_000),
+            })),
         });
+        const response = await create('Test over the limit');
         expect(response.status).toBe(409);
-        const rules = await prisma.pipelineRepeating.findMany({
-            where: { project_id: project.id },
-            select: { id: true },
-        });
-        expect(ids(rules)).toEqual([repeating.id]);
+        expect(await response.json()).toMatchObject({ message: 'Repeating chaintask limit reached.' });
+        expect(await prisma.pipelineRepeating.count({ where: { project_id: project.id, frequency: 'WEEKLY' } })).toBe(
+            REPEATING_MAX,
+        );
     });
 
     it('rejects stale reorders and leaves the first device’s order in place', async () => {

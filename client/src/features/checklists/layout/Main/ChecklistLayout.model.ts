@@ -122,3 +122,25 @@ export function completeSearchedTask(
         repeating: { ...results.repeating, tasks: results.repeating.tasks.map(complete) },
     };
 }
+
+export interface SearchHold {
+    term: string;
+    match: (task: TaskItemData) => boolean;
+    tasks: Record<keyof SearchResults, TaskItemData[]>;
+}
+
+export const heldSearchTasks = (results: SearchResults, match: SearchHold['match']): SearchHold['tasks'] => ({
+    unplanned: results.unplanned.tasks.filter(match),
+    repeating: results.repeating.tasks.filter(match),
+    delegated: results.delegated.tasks.filter(match),
+});
+
+export function withHeldSearchTasks(
+    incoming: TaskItemData[],
+    holds: { match: SearchHold['match']; tasks: TaskItemData[] }[],
+): TaskItemData[] {
+    if (holds.length === 0) return incoming;
+    const fresh = incoming.filter((task) => !holds.some((hold) => hold.match(task)));
+    const held = holds.flatMap((hold) => hold.tasks.filter(hold.match));
+    return [...new Map([...fresh, ...held].map((task) => [task.id, task])).values()];
+}

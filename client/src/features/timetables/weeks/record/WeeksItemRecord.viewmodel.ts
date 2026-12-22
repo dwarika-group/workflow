@@ -1,5 +1,5 @@
 import { useTimetableMenu, MODIFY_ACTIONS_MENU } from 'features/timetables/shared/series';
-import { getVisibleWeekDays } from './WeeksItemRecord.model';
+import { orderVisibleWeekDays } from './WeeksItemRecord.model';
 import type { WeeksItemRecordProps } from './WeeksItemRecord.types';
 
 export function useWeeksItemRecordViewModel({
@@ -17,8 +17,7 @@ export function useWeeksItemRecordViewModel({
           ? MODIFY_ACTIONS_MENU.map((m) => ({ ...m, disabled: true }))
           : MODIFY_ACTIONS_MENU;
 
-    const days = getVisibleWeekDays(schedule, query);
-    const visibleDays = descending ? days.reverse() : days;
+    const visibleDays = orderVisibleWeekDays(schedule, query, descending);
 
     return { menu, openMenu, setAnchor, runModify, menuItems, visibleDays };
 }

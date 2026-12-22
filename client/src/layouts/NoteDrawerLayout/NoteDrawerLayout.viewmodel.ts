@@ -9,11 +9,14 @@ import { AuthService } from 'services/AuthService';
 import { queueSignal } from 'services/apiClient';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { createNoteDraft } from './noteDraft';
+import type { LocalNoteDraft } from './noteDraft';
 
-function readLocalDraft(raw: string): string | null {
+function readLocalDraft(raw: string): LocalNoteDraft | null {
     try {
         const value: unknown = JSON.parse(raw);
-        return typeof value === 'string' ? value : null;
+        if (typeof value !== 'object' || value === null) return null;
+        const { content, base } = value as Record<string, unknown>;
+        return typeof content === 'string' && typeof base === 'string' ? { content, base } : null;
     } catch {
         return null;
     }
@@ -26,21 +29,24 @@ export function useNoteDraft() {
     const createSession = () => {
         const keys = ScopedKey.drawer.note;
         const alignment = scoped.get(keys.alignment, 'right');
+        const localDraft = readLocalDraft(scoped.get(keys.draft, 'null'));
+        if (!localDraft) scoped.remove(keys.draft);
         return {
             scoped,
             draft: createNoteDraft({
                 serverContent: user?.note ?? scoped.get(keys.text, ''),
-                localDraft: readLocalDraft(scoped.get(keys.draft, 'null')),
+                localDraft,
                 alignment: isNoteAlignment(alignment) ? alignment : 'right',
-                persist: (content, dirty) => {
-                    const stored = JSON.stringify(content);
+                persist: (content, dirty, base) => {
                     if (dirty) {
-                        scoped.set(keys.draft, stored);
+                        scoped.set(keys.draft, JSON.stringify({ content, base }));
                     } else {
                         scoped.set(keys.text, content);
-                        if (scoped.get(keys.draft, '') === stored) scoped.remove(keys.draft);
+                        if (readLocalDraft(scoped.get(keys.draft, 'null'))?.content === content)
+                            scoped.remove(keys.draft);
                     }
                 },
+                dropDraft: () => scoped.remove(keys.draft),
                 persistAlignment: (value) => scoped.set(keys.alignment, value),
                 save: (content) => (employeeId ? NoteService.saveNote(content, employeeId) : Promise.resolve()),
             }),
@@ -86,7 +92,7 @@ export function useNoteDrawerViewModel(draft: ReturnType<typeof createNoteDraft>
             draft.setConfirm(({ send, revert, reopen, leave }) =>
                 enqueueUndoable(enqueue, {
                     message: 'Note will be updated',
-                    failure: 'Failed to save note',
+                    failure: 'Failed to update note',
                     global: true,
                     replaceKey: 'note',
                     onLeave: leave,

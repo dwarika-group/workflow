@@ -1,7 +1,8 @@
 import { encodeRedisRecord, redisRecord } from 'config/redisRecord.config';
-import { redis, jitter, REDIS_TTL } from 'config/cache.config';
+import { redis, jitter } from 'config/cache.config';
 import { findLatestEmployeeActivities } from './activity.model';
 import { ACTIVITY_ITEM_KEY, INTERACTION_ITEM_KEY } from './activity.constants';
+import { REDIS_TTL } from 'config/env.config';
 
 const INTERACTION_INTERVAL_MS = 120_000;
 const PRESENCE_TTL = Math.max(REDIS_TTL, 15 * 60);

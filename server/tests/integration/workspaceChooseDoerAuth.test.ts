@@ -1,4 +1,3 @@
-import { PAGE_SIZE } from 'config/cache.config';
 import { queryTimelineRows } from 'modules/chainlists/timeline/timeline.service';
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
@@ -15,6 +14,7 @@ import {
     formRecords,
     replaceFormRecords,
 } from '../fixtures';
+import { PAGINATION_MAX } from 'config/env.config';
 
 let scope = createScope();
 afterEach(async () => {
@@ -150,13 +150,13 @@ it('loads all assigned blueprints and paginates shared phrase and date searches'
         return { project, blueprint };
     };
 
-    const first = await addEntries('Workspace first', employee.id, PAGE_SIZE + 1);
+    const first = await addEntries('Workspace first', employee.id, PAGINATION_MAX + 1);
     const second = await addEntries('Workspace second', employee.id, 1, new Date('2026-11-05T08:00:00Z'));
     await addEntries('Workspace excluded', unrelated.id, 1);
     const list = await fetchWorkspaceTasks(employee.id, 1, 'OLDEST');
     const more = await fetchWorkspaceTasks(employee.id, 2, 'OLDEST');
     expect(list.pagination.has_next).toBe(true);
-    expect(list.tasks).toHaveLength(PAGE_SIZE);
+    expect(list.tasks).toHaveLength(PAGINATION_MAX);
     expect(new Set([...list.tasks, ...more.tasks].map(({ blueprint_id }) => blueprint_id))).toEqual(
         new Set([first.blueprint.id, second.blueprint.id]),
     );

@@ -5,7 +5,7 @@ import type { Breakpoint } from '@mui/material/styles';
 export const DESKTOP_BREAKPOINT: Breakpoint = 'md';
 export const COMPACT_BREAKPOINT: Breakpoint = 'sm';
 
-export const TOUCH_DEVICE_MEDIA_QUERY = '@media (hover: none)';
+export { TOUCH_DEVICE_MEDIA_QUERY } from 'config/theme';
 
 export function useIsDesktop(): boolean {
     const theme = useTheme();

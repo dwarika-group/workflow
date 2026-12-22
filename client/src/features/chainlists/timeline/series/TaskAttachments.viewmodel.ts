@@ -83,7 +83,7 @@ export function useTaskAttachmentsViewModel({
     const handleFilesSelected = (files: File[]) => {
         if (files.length === 0) return;
         if (fileCount + files.length > MAX_STEP_FILES) {
-            enqueue({ message: 'File limit has been reached.' });
+            enqueue({ message: 'File limit has been reached' });
             return;
         }
         setUploading(true);

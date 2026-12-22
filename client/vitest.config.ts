@@ -24,6 +24,17 @@ export default defineConfig({
     test: {
         environment: 'node',
         include: ['tests/**/*.test.ts'],
-        env: { VITE_TIMEZONE: 'Asia/Kolkata', VITE_TIMELINE_TABS: '3' },
+        env: {
+            VITE_APP_NAME: 'Workflow',
+            VITE_APP_KEY: 'test-app-key',
+            VITE_ORG_NAME: 'Test Org',
+            VITE_ORG_TYPE: 'Test Type',
+            VITE_TIMEZONE: 'Asia/Kolkata',
+            VITE_COUNTRY_CODE: '+91',
+            VITE_TOAST_TTL: '15000',
+            VITE_TIMELINE_TABS: '3',
+            VITE_PAGINATION_MAX: '100',
+            VITE_LS_KEY: 'test',
+        },
     },
 });

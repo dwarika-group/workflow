@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './broadcasts.constants';
 import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
-import { TIMEZONE } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import type { CreateBody, ListQuery, SearchQuery } from './broadcasts.validation';
 
 export type BroadcastRow = Prisma.BroadcastMessageGetPayload<{ select: typeof LIST_SELECT }>;

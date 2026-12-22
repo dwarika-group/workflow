@@ -28,7 +28,8 @@ import { useToastStackClearance } from 'providers/ToastProvider';
 import { TOAST_EXIT_MS } from 'providers/ToastProvider/ToastStack.model';
 import {
     avatarSx,
-    DESKTOP_TOAST_HEIGHT,
+    DESKTOP_DRAWER_WIDTH,
+    drawerPaperSx,
     FAB_GAP,
     MIN_BUSY_MS,
     shortenAppBarTitle,
@@ -37,7 +38,6 @@ import {
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import { AUTO_LOCK_OPTIONS, DEFAULT_AUTO_LOCK, sameAutoLock } from 'providers/PinProvider/pinLock';
 import type { AutoLock } from 'providers/PinProvider/pinLock';
-import { DRAWER_WIDTH, paperSx } from './MainDrawerLayout.model';
 
 interface MainDrawerLayoutProps {
     onSignout: () => void;
@@ -73,7 +73,7 @@ export default memo(function MainDrawerLayout({
     const permissions = useMyPermissions();
     const { user } = useAuthContext();
     const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
-    const toastClearance = useToastStackClearance(DESKTOP_TOAST_HEIGHT);
+    const toastClearance = useToastStackClearance();
     const profileBottom = isDesktop && toastClearance > 0 ? `${FAB_GAP + toastClearance}px` : 1;
 
     const navItems = MODULES.filter((m) => hasModuleAccess(permissions, m.permission));
@@ -268,7 +268,7 @@ export default memo(function MainDrawerLayout({
                     flexShrink: 0,
                     overflow: 'hidden',
                     position: 'relative',
-                    width: open ? DRAWER_WIDTH : 0,
+                    width: open ? DESKTOP_DRAWER_WIDTH : 0,
                     transition: theme.transitions.create('width', {
                         easing: open ? theme.transitions.easing.easeOut : theme.transitions.easing.sharp,
                         duration: open
@@ -283,7 +283,7 @@ export default memo(function MainDrawerLayout({
                         right: 0,
                         top: 0,
                         bottom: 0,
-                        width: DRAWER_WIDTH,
+                        width: DESKTOP_DRAWER_WIDTH,
                         bgcolor: 'background.paper',
                         borderRight: `1px solid ${theme.palette.divider}`,
                         overflow: 'hidden',
@@ -304,7 +304,7 @@ export default memo(function MainDrawerLayout({
             sx={{
                 zIndex: (t) => t.zIndex.snackbar + 2,
                 '& .MuiDrawer-paper': {
-                    ...paperSx,
+                    ...drawerPaperSx,
                     borderRight: `1px solid ${theme.palette.divider}`,
                 },
             }}

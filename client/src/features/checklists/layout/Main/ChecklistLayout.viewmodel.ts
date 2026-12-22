@@ -3,7 +3,8 @@ import { processTime } from 'features/checklists/utility/functions';
 import { FREQUENCY_LABEL } from 'components/Picker/FrequencyPicker/FrequencyPicker.model';
 import { matchesSearchFields, searchKeywords } from 'utils/searchKeywords';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import dayjs, { TIMEZONE } from 'utils/dayjs';
+import dayjs from 'utils/dayjs';
+import { TIMEZONE } from 'config/env';
 import { useCalendarContext } from 'providers/CalendarProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -14,10 +15,18 @@ import { useAuthContext, useHasWriteAccess, useModuleMode } from 'providers/Auth
 import { useAppBar } from 'providers/LayoutProvider';
 import type { SearchFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
+import type { UndoableAction } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
 import { serverFieldErrorsOf, useDialog } from 'components';
 import { mergeById, restoreById } from 'utils/pagination';
-import { CHECKLIST_KINDS, CHECKLIST_STORE, updateChecklist, updateChecklistBlueprints } from './ChecklistLayout.cache';
+import {
+    CHECKLIST_BLUEPRINTS_STORE,
+    CHECKLIST_KINDS,
+    CHECKLIST_STORE,
+    pendingChecklistTasks,
+    updateChecklist,
+    updateChecklistBlueprints,
+} from './ChecklistLayout.cache';
 import type { ChecklistKind, ChecklistKindData } from './ChecklistLayout.cache';
 import type { MenuActionPayload } from 'features/checklists/record/Main';
 import type {
@@ -31,6 +40,7 @@ import type { ChecklistTaskDialogInstance } from './ChecklistLayout.types';
 import { ChecklistService } from 'features/checklists/service/ChecklistService';
 import type {
     BlueprintRecord,
+    BlueprintRule,
     ChecklistTaskRecord,
     CreateTaskPayload,
 } from 'features/checklists/service/ChecklistService';
@@ -83,6 +93,12 @@ const LIST_FETCHERS: Record<
     delegated: (page, filters) => ChecklistService.getDelegated(page, filters),
 };
 
+const pendingTempIds: Record<ChecklistKind, string[]> = { unplanned: [], repeating: [], delegated: [] };
+
+const taskWithId = (id: string) => (task: TaskItemData) => task.id === id;
+const taskOfRule = (repeatingId: string) => (task: TaskItemData) =>
+    task.kind === 'repeating' && task.repeating_id === repeatingId;
+
 export function useChecklistLayoutViewModel() {
     const { user } = useAuthContext();
     const { getEmployeeById } = useEmployeeContext();
@@ -122,6 +138,7 @@ export function useChecklistLayoutViewModel() {
     const {
         searchResults,
         setSearchResults,
+        holdSearchedTasks,
         handleSearchLoadMore,
         refreshAssignedTask,
         getSearchTerm,
@@ -136,6 +153,22 @@ export function useChecklistLayoutViewModel() {
         canWrite,
         reconnectTick,
     });
+    const enqueueHeld = useCallback(
+        <T>(match: (task: TaskItemData) => boolean, action: UndoableAction<T>) => {
+            const release = holdSearchedTasks(match);
+            return enqueueUndoable(enqueue, {
+                ...action,
+                settle: () => {
+                    try {
+                        action.settle?.();
+                    } finally {
+                        release();
+                    }
+                },
+            });
+        },
+        [enqueue, holdSearchedTasks],
+    );
     const searchResultsRef = useRef(searchResults);
     useEffect(() => {
         searchResultsRef.current = searchResults;
@@ -150,7 +183,7 @@ export function useChecklistLayoutViewModel() {
 
     const fetchedRef = useRef({ unplanned: false, delegated: false, repeating: false });
     const loadedListFiltersRef = useRef<Partial<Record<ChecklistKind, typeof listFilters>>>({});
-    const pendingTempRef = useRef<Record<ChecklistKind, string[]>>({ unplanned: [], repeating: [], delegated: [] });
+    const pendingTempRef = useRef(pendingTempIds);
     const userRef = useRef(user);
     useEffect(() => {
         userRef.current = user;
@@ -452,7 +485,7 @@ export function useChecklistLayoutViewModel() {
                 const kind = createdTaskKind(task);
                 if (kind) {
                     void refreshAssignedTask(kind, task.id).catch((error) =>
-                        enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
+                        enqueue({ message: failureMessage(error, 'Failed to refresh tasks') }),
                     );
                 }
                 placeCreatedTask(task);
@@ -564,7 +597,7 @@ export function useChecklistLayoutViewModel() {
                 });
                 if (task.doer_id !== userRef.current?.id) return;
                 void refreshAssignedTask('unplanned', task.id).catch((error) =>
-                    enqueue({ message: failureMessage(error, 'Failed to update checklist search') }),
+                    enqueue({ message: failureMessage(error, 'Failed to refresh tasks') }),
                 );
                 if (!fetchedRef.current.unplanned) return;
                 const unplannedTask: UnplannedTaskData = {
@@ -833,13 +866,14 @@ export function useChecklistLayoutViewModel() {
             if (tabKind === 'delegated') {
                 const willVerify = snapshot.delegated?.completed_at != null;
                 socket.emitLocal('checklists:verify', { id });
-                enqueueUndoable(enqueue, {
+                enqueueHeld(taskWithId(id), {
                     message: willVerify ? 'Task will be verified' : 'Task will be completed',
                     failure: 'Failed to verify task',
                     commit: () => ChecklistService.verify(id),
                     onSuccess: applyTaskResult(id),
                     revert,
                     settle,
+                    pending: pendingChecklistTasks(employeeIdRef.current, [id], ['unplanned', 'delegated']),
                 });
                 return;
             }
@@ -851,16 +885,17 @@ export function useChecklistLayoutViewModel() {
                     tabKind === 'repeating' ||
                     (unplannedTask?.kind === 'unplanned' && unplannedTask.assigner_id === user?.id),
             });
-            enqueueUndoable(enqueue, {
+            enqueueHeld(taskWithId(id), {
                 message: 'Task will be completed',
                 failure: 'Failed to complete task',
                 commit: () => ChecklistService.complete(id),
                 onSuccess: applyTaskResult(id),
                 revert,
                 settle,
+                pending: pendingChecklistTasks(employeeIdRef.current, [id]),
             });
         },
-        [disable, enable, activeTabConfig, user, enqueue, restoreTasks, snapshotTask, applyTaskResult],
+        [disable, enable, activeTabConfig, user, enqueueHeld, restoreTasks, snapshotTask, applyTaskResult],
     );
 
     const discontinueRepeating = useCallback(
@@ -871,30 +906,48 @@ export function useChecklistLayoutViewModel() {
                     .map((task) => task.id),
             );
             const snapshots = [...taskIds].map(snapshotTask);
+            const ownerId = employeeIdRef.current;
+            let removedRule: BlueprintRule | undefined;
+            let removedIndex = 0;
             discontinuingRules.add(id);
             socket.emitLocal('checklists:discontinue', { id, optimistic: true });
-            enqueueUndoable(enqueue, {
+            if (ownerId)
+                void updateChecklistBlueprints(ownerId, (rules) => {
+                    removedIndex = rules.findIndex((rule) => rule.id === id);
+                    removedRule = rules[removedIndex];
+                    return rules.filter((rule) => rule.id !== id);
+                });
+            enqueueHeld(taskOfRule(id), {
                 message: 'Task will be discontinued',
                 failure: 'Failed to discontinue task',
                 commit: () => ChecklistService.discontinue(id),
                 revert: () => {
                     restoreTasks(snapshots);
+                    if (ownerId && removedRule)
+                        void updateChecklistBlueprints(ownerId, (rules) =>
+                            restoreById(rules, removedRule, removedIndex),
+                        );
                     discontinuingRules.remove(id);
                 },
+                pending: [
+                    ...pendingChecklistTasks(ownerId, [...taskIds], ['repeating']),
+                    { employeeId: ownerId, store: CHECKLIST_BLUEPRINTS_STORE, ids: [id] },
+                ],
             });
         },
-        [enqueue, restoreTasks, snapshotTask, discontinuingRules],
+        [enqueueHeld, restoreTasks, snapshotTask, discontinuingRules],
     );
 
     const handleMenuAction = (payload: MenuActionPayload) => {
         const snapshot = snapshotTask(payload.id);
         if (payload.type === 'withdraw') {
             socket.emitLocal('checklists:withdraw', { id: payload.id });
-            enqueueUndoable(enqueue, {
+            enqueueHeld(taskWithId(payload.id), {
                 message: 'Task will be withdrawn',
                 failure: 'Failed to withdraw task',
                 commit: () => ChecklistService.withdraw(payload.id),
                 revert: () => restoreTasks([snapshot]),
+                pending: pendingChecklistTasks(employeeIdRef.current, [payload.id]),
             });
             return;
         }
@@ -953,21 +1006,26 @@ export function useChecklistLayoutViewModel() {
         disable(id);
         if (repeatingId) {
             disabledBlueprints.add(repeatingId);
+            const ruleTaskIds = repeatingRef.current
+                .filter((task) => task.repeating_id === repeatingId)
+                .map((task) => task.id);
             applyRepeatingRemarks(repeatingId, remarks);
-            enqueueUndoable(enqueue, {
+            enqueueHeld(taskOfRule(repeatingId), {
                 ...action,
                 commit: () => ChecklistService.updateRepeatingRemarks(repeatingId, remarks),
                 onSuccess: applyBlueprintResult(repeatingId),
                 revert: () => applyRepeatingRemarks(repeatingId, draft.task.remarks ?? null),
+                pending: pendingChecklistTasks(employeeIdRef.current, ruleTaskIds, ['repeating']),
             });
             return;
         }
         applyTaskChanges(id, changes, false);
-        enqueueUndoable(enqueue, {
+        enqueueHeld(taskWithId(id), {
             ...action,
             commit: send[type],
             onSuccess: applyTaskResult(id),
             revert: () => restoreTasks([snapshot]),
+            pending: pendingChecklistTasks(employeeIdRef.current, [id]),
         });
     };
 

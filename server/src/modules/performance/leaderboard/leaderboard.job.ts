@@ -1,7 +1,7 @@
-import { PERFORMANCE_TIME_ZONE } from '../performance.constants';
 import { emitToAll } from 'core/emitter';
 import { scheduleDailyAtMidnight } from 'job/manager.job';
 import { fromZonedWallClock, previousZonedDay } from 'util/timezone.util';
+import { TIMEZONE } from 'config/env.config';
 import logger from 'util/logger.util';
 import { run as generateAttendance } from 'modules/attendance/activity/activity.job';
 import { score } from '../performance.service';
@@ -11,8 +11,8 @@ import { invalidateLeaderboard } from './leaderboard.service';
 
 const EMPLOYEES_PER_BATCH = 4;
 
-export const run = async (date = previousZonedDay(PERFORMANCE_TIME_ZONE)): Promise<void> => {
-    const day = fromZonedWallClock(date, PERFORMANCE_TIME_ZONE);
+export const run = async (date = previousZonedDay(TIMEZONE)): Promise<void> => {
+    const day = fromZonedWallClock(date, TIMEZONE);
     const employees = await findEmployeesForDay(date);
     const scores = [];
     for (let offset = 0; offset < employees.length; offset += EMPLOYEES_PER_BATCH) {
@@ -24,17 +24,16 @@ export const run = async (date = previousZonedDay(PERFORMANCE_TIME_ZONE)): Promi
         );
         scores.push(...batch);
     }
-    if (scores.length && (await upsertDailyScores(scores))) {
-        await invalidateLeaderboard();
-        emitToAll('performance:leaderboard:update', { date: date.toISOString().slice(0, 10) });
-    }
+    if (scores.length) await upsertDailyScores(scores);
+    await invalidateLeaderboard();
+    emitToAll('performance:leaderboard:update', { date: date.toISOString().slice(0, 10) });
 };
 
 let pendingDate: Date | undefined;
 
 export const start = scheduleDailyAtMidnight(
     async () => {
-        pendingDate ??= previousZonedDay(PERFORMANCE_TIME_ZONE);
+        pendingDate ??= previousZonedDay(TIMEZONE);
         await generateAttendance();
         await run(pendingDate);
         pendingDate = undefined;
@@ -42,5 +41,5 @@ export const start = scheduleDailyAtMidnight(
     (error) => {
         logger.error(`[PerformanceLeaderboardJob] Run failed: ${(error as Error).message}`);
     },
-    PERFORMANCE_TIME_ZONE,
+    TIMEZONE,
 );

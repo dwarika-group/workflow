@@ -2,6 +2,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import Redis from 'ioredis';
 import { Client } from 'pg';
+import { databaseUrl, redisOptions } from '../config/connection.config';
 
 export const DELETION_QUEUE = 'storage:deletions:queue';
 export const DELETION_JOBS = 'storage:deletions:jobs';
@@ -106,28 +107,12 @@ export const convertFileDeletions = async (
     return summary;
 };
 
-const databaseUrl = (): string => {
-    const host = process.env.DB_DIRECT_HOST || process.env.DB_HOST;
-    const port = process.env.DB_DIRECT_PORT || process.env.DB_PORT;
-    return (
-        `postgresql://${process.env.DB_USER}:${encodeURIComponent(process.env.DB_PASSWORD ?? '')}` +
-        `@${host}:${port}/${process.env.DB_NAME}${process.env.DB_SSL === 'true' ? '?sslmode=require' : ''}`
-    );
-};
-
 const run = async (): Promise<void> => {
     if (process.env.NODE_ENV !== 'production') {
         dotenv.config({ path: path.join(__dirname, '../../.env'), quiet: true });
     }
-    const redis = new Redis({
-        host: process.env.REDIS_HOST,
-        port: parseInt(process.env.REDIS_PORT as string, 10),
-        password: process.env.REDIS_PASSWORD || undefined,
-        db: parseInt(process.env.REDIS_DB as string, 10),
-        ...(process.env.REDIS_TLS === 'true' ? { tls: {} } : {}),
-        maxRetriesPerRequest: 3,
-    });
-    const client = new Client({ connectionString: databaseUrl(), connectionTimeoutMillis: 15_000 });
+    const redis = new Redis({ ...redisOptions(), maxRetriesPerRequest: 3 });
+    const client = new Client({ connectionString: databaseUrl('direct'), connectionTimeoutMillis: 15_000 });
     await client.connect();
     try {
         const summary = await convertFileDeletions(

@@ -1,5 +1,4 @@
 import { Box, CircularProgress, Link, TextField, Tooltip, Typography } from '@mui/material';
-import WarningIcon from '@mui/icons-material/WarningAmberTwoTone';
 import { OptionPicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { DeviceDialogProps } from './DeviceDialog.types';
@@ -120,7 +119,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 )}
                             </Box>
                         )}
-                        <Box component="ol" sx={{ m: 0, pl: 2.5, flex: 1, color: 'text.secondary' }}>
+                        <Box component="ol" sx={{ m: 0, pl: 2.5, flex: 1, color: 'secondary.main' }}>
                             <Typography component="li" variant="caption">
                                 Download the{' '}
                                 <Tooltip describeChild title="Click to download">
@@ -134,7 +133,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                         Android app
                                     </Link>
                                 </Tooltip>{' '}
-                                on the phone.
+                                on the device.
                             </Typography>
                             {DEVICE_SETUP_STEPS.map((step) => (
                                 <Typography key={step} component="li" variant="caption">
@@ -142,19 +141,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 </Typography>
                             ))}
                         </Box>
-                        <Box
-                            role="note"
-                            sx={{
-                                display: 'flex',
-                                gap: 0.5,
-                                alignItems: 'flex-start',
-                                flex: '0 1 168px',
-                                color: 'warning.main',
-                            }}
-                        >
-                            <WarningIcon fontSize="small" sx={{ flexShrink: 0 }} />
-                            <Typography variant="caption">{DEVICE_REPAIR_WARNING}</Typography>
-                        </Box>
+                        <Typography role="note" variant="caption" sx={{ flex: '0 1 168px', color: 'warning.main' }}>
+                            {DEVICE_REPAIR_WARNING}
+                        </Typography>
                     </Box>
                 )}
             </Box>

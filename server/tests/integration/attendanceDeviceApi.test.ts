@@ -76,7 +76,7 @@ beforeAll(async () => {
     await prisma.employeePermission.create({
         data: { employee_id: admin.id, name: 'ATTENDANCE', status: 'WRITE' },
     });
-    const { access_token } = await generateTokens('device-api-test', admin);
+    const { access_token } = await generateTokens(admin);
     adminHeaders = {
         certificate: APP_KEY,
         cookie: `access=${access_token}; csrf=device-api-csrf`,
@@ -312,7 +312,7 @@ describe('device tokens', () => {
         await expect(verifyAccess(auth.access_token)).rejects.toMatchObject({ code: 401 });
         await expect(verifyRefresh(auth.refresh_token)).rejects.toMatchObject({ code: 401 });
 
-        const userTokens = await generateTokens('device-api-user', { id: scope.employeeIds[0]! });
+        const userTokens = await generateTokens({ id: scope.employeeIds[0]! });
         const asDevice = await employeesOf(device.id, userTokens.access_token);
         expect(asDevice.status).toBe(401);
         expect(asDevice.json!.message).toBe('This token is invalid.');

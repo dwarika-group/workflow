@@ -65,8 +65,9 @@ describe('auth cookie scope', () => {
             const refresh = jwt.verify(refresh_token, 'test-refresh') as jwt.JwtPayload;
             expect(access.exp! - access.iat!).toBe(900);
             expect(refresh.exp! - refresh.iat!).toBe(31536000);
+            expect(refresh.sid).toBe(access.sid);
             expect(set).toHaveBeenLastCalledWith(
-                'v1:authenticate:token:refresh:employee:device',
+                `v1:authenticate:token:refresh:employee:${refresh.sid}`,
                 refresh_token,
                 'EX',
                 31536000,

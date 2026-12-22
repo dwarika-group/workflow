@@ -23,7 +23,7 @@ const signedInUser = async (req: Request) => {
     if (tokens.length === 0 || !req.cookies?.csrf || req.cookies.csrf !== csrfToken) return null;
     try {
         const { decoded } = await verifyFirst(tokens, verifyAccess);
-        const user = await resolveUser(decoded.id);
+        const user = await resolveUser(decoded.sub);
         return user && !user.deleted_at ? user : null;
     } catch {
         return null;

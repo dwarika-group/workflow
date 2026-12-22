@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { redis } from 'config/cache.config';
 import { issueOtp, signinWithOtp } from 'modules/authenticate/otp/otp.service';
 import { LOGIN_OTP_SCOPE, verify } from 'modules/authenticate/otp/otp.store';
+import { revokeAllRefreshTokens } from 'util/token.util';
 import { createScope, createEmployee } from '../fixtures';
 
 const sent = vi.hoisted(() => [] as { phone: string; text: string; subject?: string }[]);
@@ -84,11 +85,10 @@ describe('OTP replacement and quotas', () => {
         vi.stubEnv('JWT_REFRESH_SECRET', 'otp-integration-refresh');
         const phone = await registeredPhone();
         const employeeId = scope.employeeIds.at(-1)!;
-        const device = 'otp-integration-device';
         try {
             await issueOtp(phone);
             expect(sent.find((message) => message.phone === phone)?.subject).toBe('Signin OTP — Example Org');
-            const result = await signinWithOtp(phone, (await codeOf(phone))!, device);
+            const result = await signinWithOtp(phone, (await codeOf(phone))!);
             expect(result.data.employee_id).toBe(employeeId);
             expect(result.data).not.toHaveProperty('employee');
             expect(result.auth.access_token).toBeTruthy();
@@ -96,8 +96,8 @@ describe('OTP replacement and quotas', () => {
             await expect(issueOtp(phone)).resolves.toHaveProperty('expiresAt');
             expect(sendsTo(phone)).toBe(2);
         } finally {
+            await revokeAllRefreshTokens(employeeId);
             await redis.del(
-                `v1:authenticate:token:refresh:${employeeId}:${device}`,
                 `v1:authenticate:user:item:${employeeId}`,
                 `v1:authenticate:permissions:item:${employeeId}`,
             );

@@ -124,7 +124,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                 component="ol"
                                 sx={{ m: 0, pl: 0, listStylePosition: 'inside', color: 'text.secondary' }}
                             >
-                                <Typography component="li" variant="caption">
+                                <Typography component="li" variant="caption" noWrap>
                                     Download the{' '}
                                     <Tooltip describeChild title="Click to download">
                                         <Link
@@ -140,12 +140,18 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                     on the device.
                                 </Typography>
                                 {DEVICE_SETUP_STEPS.map((step) => (
-                                    <Typography key={step} component="li" variant="caption">
+                                    <Typography key={step} component="li" variant="caption" noWrap>
                                         {step}
                                     </Typography>
                                 ))}
                             </Box>
-                            <Typography role="note" variant="caption" component="p" sx={{ m: 0, color: 'error.main' }}>
+                            <Typography
+                                role="note"
+                                variant="caption"
+                                component="p"
+                                noWrap
+                                sx={{ m: 0, color: 'error.main' }}
+                            >
                                 {DEVICE_REPAIR_WARNING}
                             </Typography>
                         </Box>

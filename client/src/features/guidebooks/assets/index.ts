@@ -136,7 +136,7 @@ const guides: GuideDefinition[] = [
             'Pair Android phones as attendance devices, submit project forms from Chainlists, and keep changes on screen with stacked Undo toasts.',
         date: '23-12-2026',
         file: 'release-7.md',
-        changes: 182,
+        changes: 186,
         type: 'changelog',
     },
     {

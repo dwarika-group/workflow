@@ -27,6 +27,8 @@
 - The setup steps include an **Android app** link that downloads the Attendance app.
 - Paired phones load the employee list with photos and send check-ins and check-outs, which appear in attendance records straight away.
 - The **Devices** tab sorts devices by name, A to Z or Z to A.
+- Each device can have up to 10 screensavers, MP4 clips its paired phone plays while nobody is checking in.
+- File previews play video clips, with one **Play** button in the middle that fades out while the clip plays.
 
 - A new **License** guidebook lists the software, services, fonts and icons the app uses, with their licences.
 
@@ -44,6 +46,7 @@
 - Search across modules matches any word or quoted phrase, so **online idle** finds either status in Employees.
 - Acting on something another person has already deleted says it **no longer exists**.
 - A save that gets no answer stops with **Request timed out.**
+- File uploads can run for up to five minutes before they time out.
 - Photos, documents and other stored files are removed in the background and retried if removal fails.
 - After an update, pages load the latest version of the app.
 
@@ -123,6 +126,7 @@
 - A device's **Preview** notes in red that pairing again disconnects the old device, and each setup line stays on one line.
 - The QR code renews itself, and can't be dragged or saved.
 - The downloaded Attendance app gets a new file name each time.
+- Clicking **Android app** shows **Device app will be downloaded**, and the link stays greyed out until the file is saved.
 
 - Every module guidebook has been reviewed against the app and updated.
 - Guidebooks lists Engineering before Tips.

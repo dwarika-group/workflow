@@ -4,4 +4,6 @@ enum class AppPermission {
     CAMERA,
     PRECISE_LOCATION,
     STORAGE,
+    AUTO_RESET,
+    HOME,
 }

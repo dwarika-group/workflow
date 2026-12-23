@@ -2,12 +2,12 @@
     <string name="app_name">Attendance</string>
     <string name="service_channel">Attendance kiosk</string>
     <string name="service_running">Sending attendance and receiving employee updates.</string>
-    <string name="action_grant">Grant</string>
-    <string name="action_settings">Settings</string>
     <string name="action_allow">Allow</string>
     <string name="permission_camera">Camera</string>
     <string name="permission_location">Location</string>
     <string name="permission_storage">Storage</string>
+    <string name="permission_auto_reset">Unused apps</string>
+    <string name="permission_home">Home app</string>
     <string name="message_permission_missing">%1$s permission needed.</string>
     <string name="message_camera_failed">Camera could not be opened.</string>
     <string name="message_scan_pairing_code">Scan the pairing QR code.</string>

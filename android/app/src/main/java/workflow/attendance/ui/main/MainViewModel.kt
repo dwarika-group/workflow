@@ -106,6 +106,8 @@ class MainViewModel @Inject constructor(
                 PermissionAction.GRANT -> MainEffect.RequestPermissions
                 PermissionAction.OPEN_SETTINGS -> MainEffect.OpenSettings
                 PermissionAction.ALLOW_STORAGE -> MainEffect.OpenStorageAccess
+                PermissionAction.TURN_OFF_AUTO_RESET -> MainEffect.OpenAutoResetSettings
+                PermissionAction.SET_HOME -> MainEffect.RequestHomeRole
             },
         )
     }
@@ -236,9 +238,17 @@ class MainViewModel @Inject constructor(
         val current = local.value
         when {
             missing.any { it in RUNTIME } -> if (requestRuntime) effects.trySend(MainEffect.RequestPermissions)
-            requestStorage && !current.storagePrompted -> {
+            AppPermission.STORAGE in missing -> if (requestStorage && !current.storagePrompted) {
                 local.update { it.copy(storagePrompted = true) }
                 effects.trySend(MainEffect.OpenStorageAccess)
+            }
+            AppPermission.AUTO_RESET in missing -> if (!current.autoResetPrompted) {
+                local.update { it.copy(autoResetPrompted = true) }
+                effects.trySend(MainEffect.OpenAutoResetSettings)
+            }
+            AppPermission.HOME in missing -> if (!current.homePrompted) {
+                local.update { it.copy(homePrompted = true) }
+                effects.trySend(MainEffect.RequestHomeRole)
             }
         }
     }
@@ -294,6 +304,8 @@ class MainViewModel @Inject constructor(
     }
 
     private fun permissionAction(local: LocalState, permission: AppPermission): PermissionAction = when {
+        permission == AppPermission.HOME -> PermissionAction.SET_HOME
+        permission == AppPermission.AUTO_RESET -> PermissionAction.TURN_OFF_AUTO_RESET
         permission !in RUNTIME -> PermissionAction.ALLOW_STORAGE
         local.permissionRequests >= MAX_PERMISSION_PROMPTS -> PermissionAction.OPEN_SETTINGS
         else -> PermissionAction.GRANT
@@ -310,6 +322,8 @@ class MainViewModel @Inject constructor(
         val processing: Boolean = false,
         val storagePrompted: Boolean = false,
         val faceInView: Boolean = false,
+        val autoResetPrompted: Boolean = false,
+        val homePrompted: Boolean = false,
     )
 
     private data class FailedQr(val raw: String, val retryAt: Instant?) {

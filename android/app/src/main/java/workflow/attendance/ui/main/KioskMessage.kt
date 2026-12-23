@@ -91,4 +91,6 @@ enum class PermissionAction {
     GRANT,
     OPEN_SETTINGS,
     ALLOW_STORAGE,
+    TURN_OFF_AUTO_RESET,
+    SET_HOME,
 }

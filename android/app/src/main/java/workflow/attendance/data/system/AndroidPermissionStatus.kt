@@ -19,6 +19,8 @@ class AndroidPermissionStatus @Inject constructor(
         if (!granted(Manifest.permission.CAMERA)) add(AppPermission.CAMERA)
         if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) add(AppPermission.PRECISE_LOCATION)
         if (!Environment.isExternalStorageManager()) add(AppPermission.STORAGE)
+        if (!context.packageManager.isAutoRevokeWhitelisted) add(AppPermission.AUTO_RESET)
+        if (!AndroidHomeRole.isHeld(context)) add(AppPermission.HOME)
     }
 
     private fun granted(permission: String) =

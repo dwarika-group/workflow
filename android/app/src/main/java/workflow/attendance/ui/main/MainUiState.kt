@@ -26,4 +26,6 @@ sealed interface MainEffect {
     data object RequestPermissions : MainEffect
     data object OpenSettings : MainEffect
     data object OpenStorageAccess : MainEffect
+    data object OpenAutoResetSettings : MainEffect
+    data object RequestHomeRole : MainEffect
 }

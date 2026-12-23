@@ -47,13 +47,7 @@ fun MessageSnackbar(
             {
                 TextButton(onClick = { onPermissionAction(it.action) }) {
                     Text(
-                        stringResource(
-                            when (it.action) {
-                                PermissionAction.GRANT -> R.string.action_grant
-                                PermissionAction.OPEN_SETTINGS -> R.string.action_settings
-                                PermissionAction.ALLOW_STORAGE -> R.string.action_allow
-                            },
-                        ),
+                        stringResource(R.string.action_allow),
                         color = item.tone.contentColor(),
                         maxLines = 1,
                         softWrap = false,
@@ -82,7 +76,7 @@ private fun ToneSnackbar(
             text = text,
             modifier = Modifier.fillMaxWidth(),
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
+            textAlign = if (action == null) TextAlign.Center else TextAlign.Start,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Clip,
@@ -135,6 +129,8 @@ private fun permissionName(permission: AppPermission): String = stringResource(
         AppPermission.CAMERA -> R.string.permission_camera
         AppPermission.PRECISE_LOCATION -> R.string.permission_location
         AppPermission.STORAGE -> R.string.permission_storage
+        AppPermission.AUTO_RESET -> R.string.permission_auto_reset
+        AppPermission.HOME -> R.string.permission_home
     },
 )
 

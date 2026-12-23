@@ -29,6 +29,7 @@ import workflow.attendance.data.face.FaceAnalyzerFactory
 import workflow.attendance.data.face.FaceFrameListener
 import workflow.attendance.data.scan.QrAnalyzerFactory
 import workflow.attendance.data.speech.MessageSpeaker
+import workflow.attendance.data.system.AndroidHomeRole
 import workflow.attendance.data.system.AndroidPermissionStatus
 import workflow.attendance.domain.face.FaceCrop
 import workflow.attendance.ui.theme.Black
@@ -50,13 +51,19 @@ fun MainScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { viewModel.onPermissionsResult() }
+    val homeRoleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 MainEffect.RequestPermissions -> permissionLauncher.launch(AndroidPermissionStatus.RUNTIME_PERMISSIONS)
+                MainEffect.RequestHomeRole -> AndroidHomeRole.requestIntent(context)?.let { homeRoleLauncher.launch(it) }
                 MainEffect.OpenSettings -> context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                MainEffect.OpenAutoResetSettings -> context.startActivity(
+                    Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", context.packageName, null))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
                 MainEffect.OpenStorageAccess -> context.startActivity(

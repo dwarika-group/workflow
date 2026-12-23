@@ -44,7 +44,7 @@ enum class ViewfinderIcon(@DrawableRes val drawable: Int) {
 
 object ViewfinderDefaults {
     const val SIZE_FRACTION = 0.5f
-    val BorderWidth = 6.dp
+    const val CLOCK_STROKE_FRACTION = 31f / 288f
     val CornerRadius = 28.dp
     const val ICON_FRACTION = 0.45f
     const val BACKDROP_ALPHA = 0.75f
@@ -67,12 +67,13 @@ fun Viewfinder(
     modifier: Modifier = Modifier,
 ) {
     val border = tone.color()
+    val borderWidth = side * ViewfinderDefaults.CLOCK_FRACTION * ViewfinderDefaults.CLOCK_STROKE_FRACTION
     val window = remember { SquircleShape(ViewfinderDefaults.CornerRadius) }
     Box(
         modifier = modifier
             .size(side)
             .drawBehind {
-                val width = ViewfinderDefaults.BorderWidth.toPx()
+                val width = borderWidth.toPx()
                 val edge = squirclePath(
                     Rect(width, width, size.width - width, size.height - width),
                     ViewfinderDefaults.CornerRadius.toPx(),
@@ -81,7 +82,7 @@ fun Viewfinder(
                     drawPath(edge, border, style = Stroke(width = width * 2))
                 }
             }
-            .padding(ViewfinderDefaults.BorderWidth)
+            .padding(borderWidth)
             .clip(window)
             .background(Black),
     ) {

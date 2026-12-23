@@ -24,6 +24,10 @@ class MatchFaceUseCaseTest {
 
     private fun face(vector: FloatArray) = CapturedFace(vector)
 
+    private val liveness = object : LivenessCheck {
+        override fun realScore(crop: FaceCrop) = 1f
+    }
+
     private fun gallery(entries: List<GalleryEntry>) = object : FaceGallery {
         override suspend fun entries() = entries
         override suspend fun addLearned(employeeId: String, face: CapturedFace, at: Instant) = Unit
@@ -90,7 +94,7 @@ class MatchFaceUseCaseTest {
         val encoder = object : FaceEncoder {
             override fun embed(crop: FaceCrop) = (crop as VectorCrop).vector.takeIf { it[0] > 0.5f }
         }
-        val scan = MatchFaceUseCase(gallery(entries), encoder, List(2) { Dispatchers.Default }).start(this)
+        val scan = MatchFaceUseCase(gallery(entries), encoder, liveness, List(2) { Dispatchers.Default }).start(this)
         scan.add(VectorCrop(floatArrayOf(-1f, 0f)))
         scan.add(VectorCrop(vector(0.0)))
         assertTrue(scan.result() is MatchResult.Match)
@@ -111,11 +115,11 @@ class MatchFaceUseCaseTest {
             }
         }
         val entries = listOf(GalleryEntry("a", "Asha", listOf(vector(0.0))))
-        val useCase = MatchFaceUseCase(gallery(entries), encoder, executors.map { it.asCoroutineDispatcher() })
+        val useCase = MatchFaceUseCase(gallery(entries), encoder, liveness, executors.map { it.asCoroutineDispatcher() })
         val scan = useCase.start(this)
         scan.add(VectorCrop(vector(0.0)))
         assertTrue(firstStarted.await(5, TimeUnit.SECONDS))
-        repeat(ScanPolicy.FRAMES - 1) { scan.add(VectorCrop(vector(0.0))) }
+        repeat(ScanPolicy.FRAMES - 1) { scan.add(VectorCrop(vector((it + 1) * 0.05))) }
         val result = scan.result()
         executors.forEach { it.shutdown() }
         assertTrue(result is MatchResult.Match)
@@ -129,7 +133,7 @@ class MatchFaceUseCaseTest {
         val encoder = object : FaceEncoder {
             override fun embed(crop: FaceCrop) = (crop as VectorCrop).vector
         }
-        val scan = MatchFaceUseCase(gallery(entries), encoder, List(ScanPolicy.WORKERS) { Dispatchers.Default }).start(this)
+        val scan = MatchFaceUseCase(gallery(entries), encoder, liveness, List(ScanPolicy.WORKERS) { Dispatchers.Default }).start(this)
         scan.add(VectorCrop(vector(0.0)))
         scan.cancel()
         assertTrue(runCatching { scan.result() }.isFailure)

@@ -29,4 +29,5 @@
     <string name="message_mens_day">Happy Men\'s Day %1$s!</string>
     <string name="message_already_recorded">%1$s already recorded.</string>
     <string name="message_not_recognised">Face could not be recognised.</string>
+    <string name="message_not_live">Only a real face can be scanned.</string>
 </resources>

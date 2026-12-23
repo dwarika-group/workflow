@@ -75,6 +75,10 @@ sealed interface KioskMessage {
     data object NotRecognised : KioskMessage {
         override val tone = Tone.ERROR
     }
+
+    data object NotLive : KioskMessage {
+        override val tone = Tone.ERROR
+    }
 }
 
 data class PermissionRequest(val permission: AppPermission, val action: PermissionAction)

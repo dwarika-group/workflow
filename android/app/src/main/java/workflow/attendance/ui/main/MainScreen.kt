@@ -147,7 +147,7 @@ fun MainScreen(
             icon = when (state.message) {
                 is KioskMessage.Paired, is KioskMessage.Recognised -> ViewfinderIcon.VERIFIED
                 is KioskMessage.AlreadyRecorded -> ViewfinderIcon.HAND
-                KioskMessage.NotRecognised -> ViewfinderIcon.FACE_OFF
+                KioskMessage.NotRecognised, KioskMessage.NotLive -> ViewfinderIcon.FACE_OFF
                 else -> null
             },
             clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && state.message != KioskMessage.CameraFailed && !state.faceInView },

@@ -8,9 +8,10 @@ import kotlin.math.sqrt
 class MatchFaceUseCase @Inject constructor(
     private val gallery: FaceGallery,
     private val encoder: FaceEncoder,
+    private val liveness: LivenessCheck,
     @FaceWorkers private val workers: List<@JvmSuppressWildcards CoroutineDispatcher>,
 ) {
-    fun start(scope: CoroutineScope): FaceScan = FaceScan(scope, gallery, encoder, workers)
+    fun start(scope: CoroutineScope): FaceScan = FaceScan(scope, gallery, encoder, liveness, workers)
 
     companion object {
         fun score(face: CapturedFace, entries: List<GalleryEntry>): FrameScore? {

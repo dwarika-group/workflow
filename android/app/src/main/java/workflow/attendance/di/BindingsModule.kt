@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import workflow.attendance.data.face.FaceAnalyzerFactory
 import workflow.attendance.data.face.FaceEmbedder
+import workflow.attendance.data.face.FaceLiveness
 import workflow.attendance.data.face.MlKitFaceAnalyzerFactory
 import workflow.attendance.data.local.secure.DeviceCredentials
 import workflow.attendance.data.local.secure.SecureStore
@@ -22,6 +23,7 @@ import workflow.attendance.domain.attendance.DeviceZone
 import workflow.attendance.domain.attendance.PunchLedger
 import workflow.attendance.domain.face.FaceEncoder
 import workflow.attendance.domain.face.FaceGallery
+import workflow.attendance.domain.face.LivenessCheck
 import workflow.attendance.domain.location.PositionMonitor
 import workflow.attendance.domain.pairing.DevicePairing
 import workflow.attendance.domain.screensaver.ScreensaverSource
@@ -43,5 +45,6 @@ abstract class BindingsModule {
     @Binds abstract fun faceAnalyzers(factory: MlKitFaceAnalyzerFactory): FaceAnalyzerFactory
     @Binds abstract fun gallery(repository: FaceRepository): FaceGallery
     @Binds abstract fun encoder(embedder: FaceEmbedder): FaceEncoder
+    @Binds abstract fun liveness(model: FaceLiveness): LivenessCheck
     @Binds abstract fun screensavers(repository: ScreensaverRepository): ScreensaverSource
 }

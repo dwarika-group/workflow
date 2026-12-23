@@ -47,7 +47,10 @@ class FaceScanAnalyzer(
             if (captured > 0 && now - lastFrameAt < FRAME_INTERVAL_MS) return
             val crop = FaceAligner.align(square, face)
             lastFrameAt = now
-            listener.onFaceFrame(captured, BitmapFaceCrop(crop))
+            listener.onFaceFrame(
+                captured,
+                BitmapFaceCrop(crop, LivenessCrop.near(square, face.boundingBox), LivenessCrop.far(square, face.boundingBox)),
+            )
             captured = (captured + 1) % FRAMES_PER_SCAN
         } catch (error: Exception) {
             lose()

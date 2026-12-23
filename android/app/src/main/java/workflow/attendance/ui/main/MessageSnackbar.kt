@@ -121,6 +121,7 @@ private fun messageText(message: KioskMessage): String = when (message) {
     )
     is KioskMessage.AlreadyRecorded -> stringResource(R.string.message_already_recorded, firstName(message.employeeName))
     KioskMessage.NotRecognised -> stringResource(R.string.message_not_recognised)
+    KioskMessage.NotLive -> stringResource(R.string.message_not_live)
 }
 
 @Composable

@@ -223,6 +223,7 @@ class MainViewModel @Inject constructor(
                     PunchDecision.AlreadyRecorded -> showFeedback(KioskMessage.AlreadyRecorded(result.employeeName))
                 }
                 is MatchResult.NoMatch -> showFeedback(KioskMessage.NotRecognised)
+                is MatchResult.NotLive -> showFeedback(KioskMessage.NotLive)
             }
         } finally {
             local.update { it.copy(processing = false) }

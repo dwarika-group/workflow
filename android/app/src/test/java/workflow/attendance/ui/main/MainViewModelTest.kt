@@ -32,6 +32,7 @@ import workflow.attendance.domain.face.FaceEncoder
 import workflow.attendance.domain.face.FaceGallery
 import workflow.attendance.domain.face.GalleryEntry
 import workflow.attendance.domain.face.LearnFaceUseCase
+import workflow.attendance.domain.face.LivenessCheck
 import workflow.attendance.domain.face.MatchFaceUseCase
 import workflow.attendance.domain.face.ScanPolicy
 import workflow.attendance.domain.location.PositionMonitor
@@ -73,14 +74,23 @@ class MainViewModelTest {
         }
     }
 
-    private class VectorCrop(val vector: FloatArray) : FaceCrop
+    private class VectorCrop(val vector: FloatArray, val real: Float = 1f) : FaceCrop
 
     private val encoder = object : FaceEncoder {
         override fun embed(crop: FaceCrop) = (crop as VectorCrop).vector
     }
 
-    private fun MainViewModel.scan(x: Float, y: Float) =
-        repeat(ScanPolicy.FRAMES) { onFaceFrame(it, VectorCrop(floatArrayOf(x, y))) }
+    private val liveness = object : LivenessCheck {
+        override fun realScore(crop: FaceCrop) = (crop as VectorCrop).real
+    }
+
+    private fun moving(x: Float, y: Float, frame: Int): FloatArray {
+        val shift = frame * FRAME_SHIFT
+        return floatArrayOf(x - y * shift, y + x * shift)
+    }
+
+    private fun MainViewModel.scan(x: Float, y: Float, real: Float = 1f) =
+        repeat(ScanPolicy.FRAMES) { onFaceFrame(it, VectorCrop(moving(x, y, it), real)) }
 
     private val pairing = object : DevicePairing {
         override suspend fun pair(payload: PairingPayload): PairingResult {
@@ -118,7 +128,7 @@ class MainViewModelTest {
     private fun viewModel() = MainViewModel(
         pairDevice = PairDeviceUseCase(pairing),
         recordPunch = RecordPunchUseCase(ledger, zone, clock),
-        matchFace = MatchFaceUseCase(gallery, encoder, List(ScanPolicy.WORKERS) { dispatcher }),
+        matchFace = MatchFaceUseCase(gallery, encoder, liveness, List(ScanPolicy.WORKERS) { dispatcher }),
         learnFace = LearnFaceUseCase(gallery, clock),
         sessions = object : SessionSource {
             override val session: StateFlow<SessionState> = this@MainViewModelTest.session
@@ -400,6 +410,30 @@ class MainViewModelTest {
     }
 
     @Test
+    fun photoOrScreenIsRejectedAndNothingIsRecordedOrLearned() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        vm.scan(1f, 0f, real = 0.1f)
+        advanceTimeBy(100)
+        assertEquals(KioskMessage.NotLive, vm.state.value.message)
+        assertEquals(Tone.ERROR, vm.state.value.tone)
+        advanceUntilIdle()
+        assertTrue(recorded.isEmpty())
+        assertTrue(learned.isEmpty())
+    }
+
+    @Test
+    fun frozenFramesAreRejected() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        repeat(ScanPolicy.FRAMES) { vm.onFaceFrame(it, VectorCrop(floatArrayOf(1f, 0f))) }
+        advanceTimeBy(100)
+        assertEquals(KioskMessage.NotLive, vm.state.value.message)
+        advanceUntilIdle()
+        assertTrue(recorded.isEmpty())
+    }
+
+    @Test
     fun losingTheFaceMidScanRecordsNothing() = test { vm ->
         session.value = SessionState.Paired("d", "Front Gate")
         advanceUntilIdle()
@@ -503,5 +537,9 @@ class MainViewModelTest {
             effects,
         )
         job.cancel()
+    }
+
+    private companion object {
+        const val FRAME_SHIFT = 0.05f
     }
 }

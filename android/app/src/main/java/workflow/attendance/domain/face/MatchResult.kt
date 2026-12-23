@@ -11,4 +11,6 @@ sealed interface MatchResult {
     ) : MatchResult
 
     data class NoMatch(val bestConfidence: Double?) : MatchResult
+
+    data class NotLive(val realScore: Double?, val stillness: Double?) : MatchResult
 }

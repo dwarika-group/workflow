@@ -29,12 +29,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import workflow.attendance.R
 import workflow.attendance.ui.camera.CameraPreview
 import workflow.attendance.ui.theme.Black
+import workflow.attendance.ui.theme.ClockFont
 
 enum class ViewfinderIcon(@DrawableRes val drawable: Int) {
     VERIFIED(R.drawable.ic_verified),
@@ -49,7 +49,7 @@ object ViewfinderDefaults {
     const val ICON_FRACTION = 0.45f
     const val BACKDROP_ALPHA = 0.75f
     const val FADE_MILLIS = 300
-    const val CLOCK_FRACTION = 0.3f
+    const val CLOCK_FRACTION = 0.4f
 }
 
 @Composable
@@ -128,7 +128,7 @@ fun Viewfinder(
                             text = shownClock.orEmpty(),
                             color = border,
                             fontSize = with(LocalDensity.current) { (side * ViewfinderDefaults.CLOCK_FRACTION).toSp() },
-                            fontWeight = FontWeight.Bold,
+                            fontFamily = ClockFont,
                             maxLines = 1,
                             softWrap = false,
                         )

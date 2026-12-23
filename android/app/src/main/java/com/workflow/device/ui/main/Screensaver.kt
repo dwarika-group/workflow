@@ -31,7 +31,6 @@ fun Screensaver(videos: List<String>, modifier: Modifier = Modifier) {
         modifier.fillMaxSize().clipToBounds().background(Black),
         contentAlignment = Alignment.Center,
     ) {
-        // Scale the video to cover the screen and let the overflow fall outside it, like a centre crop.
         val scale = maxOf(maxWidth.value / videoSize.width, maxHeight.value / videoSize.height)
         AndroidView(
             modifier = Modifier.requiredSize((videoSize.width * scale).dp, (videoSize.height * scale).dp),
@@ -72,5 +71,4 @@ fun Screensaver(videos: List<String>, modifier: Modifier = Modifier) {
     }
 }
 
-// Screensaver uploads are 1080x1920, so use that shape until the first video reports its own.
 private val DEFAULT_VIDEO_SIZE = IntSize(1080, 1920)

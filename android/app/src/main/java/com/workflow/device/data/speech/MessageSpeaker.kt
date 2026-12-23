@@ -89,7 +89,6 @@ class MessageSpeaker @Inject constructor(
                 !voice.isNetworkConnectionRequired &&
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in voice.features.orEmpty()
         }
-        // The clearest, most natural voice of the matching gender sounds the most formal.
         return candidates.filter { voice ->
             val label = (voice.name + " " + voice.features.orEmpty().joinToString(" ")).lowercase()
             markers.any { marker -> Regex("\\b$marker\\b").containsMatchIn(label) }
@@ -99,12 +98,10 @@ class MessageSpeaker @Inject constructor(
     private companion object {
         const val THREAD_NAME = "speech"
         const val UTTERANCE_PREFIX = "message-"
-        // A slower rate and a slightly lower pitch make the voices sound mature and formal.
         const val SPEECH_RATE = 0.85f
         const val NORMAL_PITCH = 1f
         const val FEMALE_PITCH = 0.95f
         const val MALE_PITCH = 0.9f
-        // Without a gendered voice, pitch alone tells the two apart, kept close to normal so neither sounds childish.
         const val FALLBACK_FEMALE_PITCH = 1.05f
         const val FALLBACK_MALE_PITCH = 0.8f
         val FEMALE_MARKERS = listOf("female", "woman")

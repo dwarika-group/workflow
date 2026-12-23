@@ -64,7 +64,6 @@ fun MainScreen(
         val effect = soundEffectFor(state.message)
         if (effect != null) {
             sounds.play(effect)
-            // Let the sound finish before the voice starts, so the two do not talk over each other.
             if (spoken.isNotEmpty()) delay(effect.millis)
         }
         speaker.speak(spoken)

@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.workflow.device.data.face.FaceAnalyzerFactory
 import com.workflow.device.data.face.FaceFrameListener
 import com.workflow.device.data.scan.QrAnalyzerFactory
+import com.workflow.device.data.sound.SoundEffects
 import com.workflow.device.data.speech.MessageSpeaker
 import com.workflow.device.data.system.AndroidHomeRole
 import com.workflow.device.data.system.AndroidPermissionStatus
@@ -45,6 +46,7 @@ import com.workflow.device.domain.face.FaceCrop
 import com.workflow.device.domain.system.AppPermission
 import com.workflow.device.ui.theme.Black
 import com.workflow.device.ui.theme.White
+import kotlinx.coroutines.delay
 
 @Composable
 fun MainScreen(
@@ -52,12 +54,21 @@ fun MainScreen(
     qrAnalyzers: QrAnalyzerFactory,
     faceAnalyzers: FaceAnalyzerFactory,
     speaker: MessageSpeaker,
+    sounds: SoundEffects,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val time by viewModel.time.collectAsStateWithLifecycle()
     val snackbars = state.message?.let { snackbarItems(it) }.orEmpty()
     val spoken = spokenReply(state.message)
-    LaunchedEffect(state.message) { speaker.speak(spoken) }
+    LaunchedEffect(state.message) {
+        val effect = soundEffectFor(state.message)
+        if (effect != null) {
+            sounds.play(effect)
+            // Let the sound finish before the voice starts, so the two do not talk over each other.
+            if (spoken.isNotEmpty()) delay(effect.millis)
+        }
+        speaker.speak(spoken)
+    }
     val context = LocalContext.current
     var requested by remember { mutableStateOf<AppPermission?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(

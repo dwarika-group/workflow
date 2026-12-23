@@ -110,7 +110,7 @@ private fun messageText(message: KioskMessage): String = when (message) {
     is KioskMessage.Paired -> stringResource(R.string.message_paired, message.deviceName)
     KioskMessage.InvalidQr -> stringResource(R.string.message_invalid_qr)
     KioskMessage.OtherDeviceQr -> stringResource(R.string.message_other_device_qr)
-    is KioskMessage.PairingRefused -> message.reason
+    is KioskMessage.PairingRefused -> message.reason.trimEnd().removeSuffix(".")
     KioskMessage.ServerUnreachable -> stringResource(R.string.message_server_unreachable)
     KioskMessage.WaitingForGps -> stringResource(R.string.message_waiting_for_gps)
     is KioskMessage.OutsideLockedArea -> stringResource(R.string.message_outside_locked_area, message.distanceMeters)

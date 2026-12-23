@@ -93,6 +93,7 @@ it('keeps WRITE lists available and removes the device time endpoint', async () 
     for (const path of [
         '/attendance/devices/list',
         '/attendance/devices/list?order=DSC',
+        '/attendance/devices/list?page=2&order=DSC',
         '/attendance/devices/search?q=gate',
         '/attendance/devices/search?q=gate&order=DSC',
         '/checklists/delegated/list',
@@ -102,6 +103,7 @@ it('keeps WRITE lists available and removes the device time endpoint', async () 
     }
     expect((await request('/attendance/devices/search?q=')).status).toBe(422);
     expect((await request('/attendance/devices/list?order=NAME')).status).toBe(422);
+    expect((await request('/attendance/devices/list?page=0')).status).toBe(422);
     const search = await request('/attendance/devices/search?q=system');
     expect(await search.json()).toMatchObject({
         data: { devices: [], pagination: { current_page: 1, total_pages: 1, has_next: false } },

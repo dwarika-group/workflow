@@ -6,7 +6,7 @@ import { invalidateAllAttendanceCaches } from 'modules/attendance/records/record
 import { SYSTEM_DEVICE_ID } from './devices.constants';
 import type { ShapedDevice, DeviceFormBody, DeviceListResult, DeviceOrder } from './devices.types';
 import { countUserDevices, createDeviceRow, deleteDeviceRow, updateDeviceRow } from './devices.model';
-import { dropDevice, fetchCachedDevice, loadDeviceSearch, loadDevices, storeDevice } from './devices.cache';
+import { dropDevice, fetchCachedDevice, loadDevicePage, loadDevices, storeDevice } from './devices.cache';
 import { consumePairingCode, issuePairingCode, type PairingCode } from './devices.pairing';
 import { generateDeviceTokens, revokeDeviceTokens, type DeviceTokens } from './devices.token';
 import { disconnectDeviceSockets } from './devices.socket';
@@ -14,11 +14,12 @@ import { disconnectDeviceSockets } from './devices.socket';
 export const fetchDeviceOptions = async () =>
     (await loadDevices('ASC')).map(({ id, name, timezone }) => ({ id, name, timezone }));
 
-export const fetchDevices = (order: DeviceOrder = 'ASC'): Promise<ShapedDevice[]> => loadDevices(order);
+export const fetchDevices = (page = 1, order: DeviceOrder = 'ASC'): Promise<DeviceListResult> =>
+    loadDevicePage(page, order);
 
 export const fetchDeviceSearch = async (q: string, page = 1, order: DeviceOrder = 'ASC'): Promise<DeviceListResult> => {
     const terms = searchKeywords(q);
-    return terms.length ? loadDeviceSearch(terms, page, order) : { devices: [], pagination: EMPTY_PAGE };
+    return terms.length ? loadDevicePage(page, order, terms) : { devices: [], pagination: EMPTY_PAGE };
 };
 
 export const registerDevice = async (data: DeviceFormBody): Promise<ShapedDevice> =>

@@ -5,8 +5,10 @@ import { sendSuccess } from 'util/response.util';
 import { sendStoredFile } from 'util/file.util';
 import type { DeviceParam } from 'modules/attendance/attendance.validation';
 import { resolveEmployeeFile } from 'modules/employees/employees.storage';
+import { listEmployees } from 'modules/employees/employees.service';
 import type {
     DeviceEmployeeParam,
+    DeviceEmployeesQuery,
     DeviceFormBody,
     ListQuery,
     PairingCodeBody,
@@ -24,14 +26,14 @@ import {
     shapePairedDevice,
 } from './devices.service';
 import { emitDeviceEvent } from './devices.socket';
-import { findDeviceEmployeePhoto, findDeviceEmployees, shapeDeviceEmployee } from './devices.employees';
+import { findDeviceEmployeePhoto } from './devices.employees';
 import { recordDevicePunches } from './devices.punches';
 import { DEVICE_APP, DEVICE_APP_PATH } from './devices.constants';
 import { rotateDeviceAccessToken } from './devices.token';
 
 export const listDevices = async (req: Request, res: Response) => {
-    const { order } = req.query as unknown as ListQuery;
-    const result = await fetchDevices(order);
+    const { page, order } = req.query as unknown as ListQuery;
+    const result = await fetchDevices(page, order);
     return sendSuccess(res).data(result).send();
 };
 
@@ -87,10 +89,9 @@ export const refreshDeviceToken = (req: Request, res: Response) => {
 };
 
 export const listDeviceEmployees = async (req: Request, res: Response) => {
-    const { id } = req.device!.device;
-    const rows = await findDeviceEmployees();
+    const { page } = req.query as unknown as DeviceEmployeesQuery;
     return sendSuccess(res)
-        .data(rows.map((row) => shapeDeviceEmployee(id, row)))
+        .data(await listEmployees(page))
         .send();
 };
 
@@ -103,9 +104,9 @@ export const showDeviceEmployeePhoto = async (req: Request, res: Response) => {
 };
 
 export const createDevicePunches = async (req: Request, res: Response) => {
-    const { accepted, rejected, records } = await recordDevicePunches(req.device!.device, req.body as PunchEntry[]);
+    const records = await recordDevicePunches(req.device!.device, req.body as PunchEntry[]);
     records.forEach((record) => emitToAll('attendance:records:create', { record }));
-    return sendSuccess(res).message('Punches recorded.').data({ accepted, rejected }).send();
+    return sendSuccess(res).message('Punches recorded.').send();
 };
 
 export const downloadDeviceApp = async (req: Request, res: Response) => {

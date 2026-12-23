@@ -8,6 +8,9 @@ import type { Request, Response } from 'express';
 import app from 'core/app';
 import { redis } from 'config/cache.config';
 import { prisma } from 'config/database.config';
+import { listEmployees } from 'modules/employees/employees.service';
+import { EMPLOYEES_LIST_PATTERN } from 'modules/employees/employees.constants';
+import { dropCachedPattern } from 'util/cacheBuild.util';
 import { APP_KEY, DEVICE_MAX } from 'config/env.config';
 import { putStoredFile } from 'util/file.util';
 import { generateTokens, verifyAccess, verifyRefresh } from 'util/token.util';
@@ -396,7 +399,7 @@ const addPhoto = async (employeeId: string, name = PHOTO_NAME) => {
 };
 
 describe('device employees', () => {
-    it('lists active employees with slim fields only and serves their photos', async () => {
+    it('returns the employee list shape page by page and serves their photos', async () => {
         const device = await newDevice();
         const auth = await pair(device.id);
         const withPhoto = await createEmployee(scope, 'device photo');
@@ -405,15 +408,24 @@ describe('device employees', () => {
         await prisma.employee.update({ where: { id: inactive.id }, data: { deleted_at: new Date() } });
         await addPhoto(withPhoto.id);
 
-        const res = await employeesOf(device.id, auth.access_token);
-        expect(res.status).toBe(200);
-        const rows = res.json!.data as Record<string, unknown>[];
-        rows.forEach((row) => expect(Object.keys(row).sort()).toEqual(['id', 'name', 'photo', 'updated_at']));
+        await dropCachedPattern(EMPLOYEES_LIST_PATTERN);
+        const rows: Record<string, unknown>[] = [];
+        for (let page = 1; ; page++) {
+            const res = await call('GET', `/attendance/devices/${device.id}/employees?page=${page}`, {
+                bearer: auth.access_token,
+            });
+            expect(res.status).toBe(200);
+            const data = res.json!.data as { employees: Record<string, unknown>[]; pagination: { has_next: boolean } };
+            expect(data).toEqual(JSON.parse(JSON.stringify(await listEmployees(page))));
+            rows.push(...data.employees);
+            if (!data.pagination.has_next) break;
+        }
         const byId = new Map(rows.map((row) => [row.id, row]));
-        expect(byId.has(inactive.id)).toBe(false);
-        expect(byId.get(withoutPhoto.id)).toMatchObject({ name: withoutPhoto.name, photo: null });
+        expect(byId.get(inactive.id)).toMatchObject({ is_deleted: true });
+        expect(byId.get(withoutPhoto.id)).toMatchObject({ name: withoutPhoto.name, is_deleted: false });
+        expect(byId.get(withoutPhoto.id)).not.toHaveProperty('photo');
+        expect(byId.get(withPhoto.id)).toMatchObject({ name: withPhoto.name, photo: PHOTO_NAME });
         const photoPath = `/attendance/devices/${device.id}/employees/${withPhoto.id}/photo?v=${PHOTO_NAME}`;
-        expect(byId.get(withPhoto.id)).toMatchObject({ name: withPhoto.name, photo: photoPath });
 
         const photo = await call('GET', photoPath, { bearer: auth.access_token });
         expect(photo.status).toBe(200);
@@ -430,6 +442,10 @@ describe('device employees', () => {
         });
         expect(gone.status).toBe(404);
         expect(gone.json!.message).toBe('Employee no longer exists.');
+        const outOfRange = await call('GET', `/attendance/devices/${device.id}/employees?page=0`, {
+            bearer: auth.access_token,
+        });
+        expect(outOfRange.status).toBe(422);
         const anonymous = await call('GET', photoPath);
         expect(anonymous.status).toBe(401);
     });
@@ -496,7 +512,7 @@ const punch = (employeeId: string, checkedAt: string, status: 'IN' | 'OUT' = 'IN
 const ROW_SELECT = { status: true, checked_at: true } as const;
 
 describe('device punches', () => {
-    it('stores the sent status in UTC and reports rejected entries by index without failing the rest', async () => {
+    it('stores the sent status in UTC, skips unknown or deactivated employees and returns no data', async () => {
         const device = await newDevice('Asia/Kolkata');
         const auth = await pair(device.id);
         const employee = await createEmployee(scope, 'device punches');
@@ -514,17 +530,7 @@ describe('device punches', () => {
             body: [evening, missing, morning, deactivated],
         });
         expect(first.status).toBe(200);
-        expect(first.json).toEqual({
-            success: true,
-            message: 'Punches recorded.',
-            data: {
-                accepted: [0, 2],
-                rejected: [
-                    { index: 1, message: 'Employee no longer exists.' },
-                    { index: 3, message: 'Employee account is deactivated.' },
-                ],
-            },
-        });
+        expect(first.json).toEqual({ success: true, message: 'Punches recorded.' });
         const rowsOf = () =>
             prisma.attendance.findMany({
                 where: { employee_id: employee.id, device_id: device.id },
@@ -546,7 +552,7 @@ describe('device punches', () => {
             bearer: auth.access_token,
             body: [evening, missing, morning, deactivated],
         });
-        expect(resent.json!.data).toEqual(first.json!.data);
+        expect(resent.json).toEqual(first.json);
         expect(emitToAll).not.toHaveBeenCalled();
         expect(await rowsOf()).toHaveLength(2);
 
@@ -556,7 +562,7 @@ describe('device punches', () => {
             bearer: auth.access_token,
             body: [morning, later, later, laterIn],
         });
-        expect(repeat.json!.data).toEqual({ accepted: [0, 1, 2, 3], rejected: [] });
+        expect(repeat.json).toEqual({ success: true, message: 'Punches recorded.' });
         expect(emitToAll).toHaveBeenCalledTimes(2);
         expect(await rowsOf()).toEqual([
             { status: 'IN', checked_at: new Date('2031-03-01T03:30:00.000Z') },
@@ -586,7 +592,7 @@ describe('device punches', () => {
         );
         results.forEach((res) => {
             expect(res.status).toBe(200);
-            expect(res.json!.data).toEqual({ accepted: [0, 1, 2, 3], rejected: [] });
+            expect(res.json).toEqual({ success: true, message: 'Punches recorded.' });
         });
         expect(await prisma.attendance.count({ where: { employee_id: employee.id, device_id: device.id } })).toBe(4);
         expect(emitToAll).toHaveBeenCalledTimes(4);

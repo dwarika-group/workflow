@@ -43,13 +43,6 @@ export const shapeDeviceEmployee = (deviceId: string, row: DeviceEmployeeRow): D
     };
 };
 
-export const findDeviceEmployees = (): Promise<DeviceEmployeeRow[]> =>
-    prisma.employee.findMany({
-        where: { deleted_at: null },
-        select: DEVICE_EMPLOYEE_SELECT,
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    });
-
 const findDeviceEmployee = (id: string): Promise<DeviceEmployeeRow | null> =>
     prisma.employee.findFirst({ where: { id, deleted_at: null }, select: DEVICE_EMPLOYEE_SELECT });
 

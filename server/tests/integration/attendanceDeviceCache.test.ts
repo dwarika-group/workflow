@@ -41,7 +41,7 @@ const response = () => {
 };
 
 it('keeps the v1 list and item keys in step with every device change', async () => {
-    await Promise.all(DEVICE_ORDERS.map((order) => fetchDevices(order)));
+    await Promise.all(DEVICE_ORDERS.map((order) => fetchDevices(1, order)));
     for (const order of DEVICE_ORDERS) expect(await redis.get(DEVICES_LIST_KEY(order))).not.toBeNull();
 
     const created = response();
@@ -53,7 +53,7 @@ it('keeps the v1 list and item keys in step with every device change', async () 
     const params = { device_id: device.id };
 
     for (const order of DEVICE_ORDERS) expect(await redis.get(DEVICES_LIST_KEY(order))).toBeNull();
-    expect(await fetchDevices()).toContainEqual(JSON.parse(JSON.stringify(device)));
+    expect((await fetchDevices()).devices).toContainEqual(JSON.parse(JSON.stringify(device)));
     expect(JSON.parse((await redis.get(DEVICES_LIST_KEY('ASC')))!).data).toContain(device.id);
     expect(await fetchCachedDevice(device.id)).toMatchObject(input);
 
@@ -63,13 +63,13 @@ it('keeps the v1 list and item keys in step with every device change', async () 
     await updateDevice({ body: changed, params } as unknown as Request, response() as unknown as Response);
     expect(await redis.get(analyzeKey)).toBeNull();
     expect(await fetchCachedDevice(device.id)).toMatchObject(changed);
-    expect(await fetchDevices()).toContainEqual(expect.objectContaining({ id: device.id, ...changed }));
+    expect((await fetchDevices()).devices).toContainEqual(expect.objectContaining({ id: device.id, ...changed }));
 
     const removed = response();
     await removeDevice({ params } as unknown as Request, removed as unknown as Response);
     expect(removed.status).toHaveBeenCalledWith(204);
     await expect(fetchCachedDevice(device.id)).resolves.toBeNull();
-    expect((await fetchDevices()).some(({ id }) => id === device.id)).toBe(false);
+    expect((await fetchDevices()).devices.some(({ id }) => id === device.id)).toBe(false);
 
     const repeated = response();
     await removeDevice({ params } as unknown as Request, repeated as unknown as Response);

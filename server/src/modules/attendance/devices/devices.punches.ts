@@ -7,17 +7,6 @@ import type { ShapedAttendance } from 'modules/attendance/records/records.types'
 import type { PunchEntry } from './devices.validation';
 import type { ShapedDevice } from './devices.types';
 
-export interface RejectedPunch {
-    index: number;
-    message: string;
-}
-
-export interface PunchResult {
-    accepted: number[];
-    rejected: RejectedPunch[];
-    records: ShapedAttendance[];
-}
-
 export interface TimedPunch {
     employee_id: string;
     status: PunchEntry['status'];
@@ -33,15 +22,10 @@ export const firstPunchIndexes = (punches: readonly TimedPunch[]): number[] => {
     });
 };
 
-export const punchRejection = (employee: { deleted_at: Date | null } | undefined): string | null => {
-    if (!employee) return 'Employee no longer exists.';
-    return employee.deleted_at ? 'Employee account is deactivated.' : null;
-};
-
 export const recordDevicePunches = async (
     device: Pick<ShapedDevice, 'id' | 'timezone'>,
     entries: readonly PunchEntry[],
-): Promise<PunchResult> => {
+): Promise<ShapedAttendance[]> => {
     const punches: TimedPunch[] = entries.map(({ employee_id, status, checked_at }) => ({
         employee_id,
         status,
@@ -52,20 +36,8 @@ export const recordDevicePunches = async (
         where: { id: { in: [...new Set(punches.map(({ employee_id }) => employee_id))] } },
         select: { id: true, deleted_at: true },
     });
-    const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-
-    const accepted: number[] = [];
-    const rejected: RejectedPunch[] = [];
-    const fresh: TimedPunch[] = [];
-    punches.forEach((punch, index) => {
-        const message = punchRejection(employeeById.get(punch.employee_id));
-        if (message) {
-            rejected.push({ index, message });
-            return;
-        }
-        accepted.push(index);
-        if (firstIndexes[index] === index) fresh.push(punch);
-    });
+    const activeIds = new Set(employees.filter(({ deleted_at }) => !deleted_at).map(({ id }) => id));
+    const fresh = punches.filter((punch, index) => activeIds.has(punch.employee_id) && firstIndexes[index] === index);
 
     const rows = fresh.length
         ? await prisma.attendance.createManyAndReturn({
@@ -79,5 +51,5 @@ export const recordDevicePunches = async (
 
     if (rows.length) await invalidateEmployeesAttendance([...new Set(rows.map(({ employee_id }) => employee_id))]);
 
-    return { accepted, rejected, records: rows.map(shapeAttendance) };
+    return rows.map(shapeAttendance);
 };

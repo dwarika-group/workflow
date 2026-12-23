@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sortDevicesByName } from 'util/deviceOrder';
-import { firstPunchIndexes, punchRejection } from 'modules/attendance/devices/devices.punches';
+import { firstPunchIndexes } from 'modules/attendance/devices/devices.punches';
 import { readBearerToken } from 'modules/attendance/devices/devices.token';
 import { iPunchBatch } from 'modules/attendance/devices/devices.validation';
 
@@ -40,12 +40,6 @@ describe('device punches', () => {
                 at('2031-03-01T03:30:00Z', 'OUT'),
             ]),
         ).toEqual([0, 1, 0, 3, 1]);
-    });
-
-    it('names why a punch is rejected', () => {
-        expect(punchRejection(undefined)).toBe('Employee no longer exists.');
-        expect(punchRejection({ deleted_at: new Date() })).toBe('Employee account is deactivated.');
-        expect(punchRejection({ deleted_at: null })).toBeNull();
     });
 
     it('accepts 1 to 100 naive punches with an IN or OUT status', () => {

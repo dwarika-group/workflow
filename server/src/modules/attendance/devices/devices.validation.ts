@@ -15,6 +15,7 @@ export const iDeviceForm: ValidationSchema = { schema: deviceFormSchema, type: '
 
 const listSchema = z
     .object({
+        page: z.coerce.number().int().min(1).default(1),
         order: z.enum(['ASC', 'DSC']).default('ASC'),
     })
     .strict();
@@ -28,6 +29,9 @@ const searchSchema = z
     })
     .strict();
 export const iSearch: ValidationSchema = { schema: searchSchema, type: 'query' };
+
+const deviceEmployeesSchema = z.object({ page: z.coerce.number().int().min(1).default(1) }).strict();
+export const iDeviceEmployees: ValidationSchema = { schema: deviceEmployeesSchema, type: 'query' };
 
 const pairingCodeSchema = z.object({ code: z.string().min(1).max(128) });
 export const iPairingCode: ValidationSchema = { schema: pairingCodeSchema, type: 'body' };
@@ -44,6 +48,7 @@ const punchBatchSchema = z.array(punchSchema).min(1).max(DEVICE_PUNCH_BATCH_MAX)
 export const iPunchBatch: ValidationSchema = { schema: punchBatchSchema, type: 'body' };
 
 export type PairingCodeBody = z.infer<typeof pairingCodeSchema>;
+export type DeviceEmployeesQuery = z.infer<typeof deviceEmployeesSchema>;
 export type DeviceEmployeeParam = z.infer<typeof deviceEmployeeParamSchema>;
 export type PunchEntry = z.infer<typeof punchSchema>;
 export type DeviceFormBody = z.infer<typeof deviceFormSchema>;

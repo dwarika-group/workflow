@@ -98,9 +98,15 @@ function groupByDate(records: RawRecord[]): AttendanceDayRow[] {
 
 export const AttendanceService = {
     async listDevices(order: DeviceNameOrder = 'ASC'): Promise<AttendanceDevice[]> {
-        const res = await apiCall<AttendanceDevice[]>(ApiEndpoint.attendance.listDevices, { query: { order } });
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
-        return res.data;
+        const all: AttendanceDevice[] = [];
+        for (let page = 1; ; page++) {
+            const res = await apiCall<AttendanceDevicePage>(ApiEndpoint.attendance.listDevices, {
+                query: { page: String(page), order },
+            });
+            if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
+            all.push(...res.data.devices);
+            if (!res.data.pagination.has_next) return all;
+        }
     },
 
     async searchDevices(q: string, page = 1, order: DeviceNameOrder = 'ASC'): Promise<AttendanceDevicePage> {

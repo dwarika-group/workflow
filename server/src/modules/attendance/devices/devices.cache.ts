@@ -21,16 +21,17 @@ export const loadDevices = (order: DeviceOrder): Promise<ShapedDevice[]> =>
         shape: shapeDevice,
     });
 
-export const loadDeviceSearch = async (
-    terms: readonly string[],
+export const loadDevicePage = async (
     page: number,
     order: DeviceOrder,
+    terms?: readonly string[],
 ): Promise<DeviceListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: DEVICES_SEARCH_KEY(order, terms),
+        idsKey: terms ? DEVICES_SEARCH_KEY(order, terms) : DEVICES_LIST_KEY(order),
         itemKey: DEVICE_ITEM_KEY,
         page,
-        rebuild: async () => ({ ids: await findOrderedDeviceIds(order, terms), rows: [] }),
+        rebuild: async () =>
+            terms ? { ids: await findOrderedDeviceIds(order, terms), rows: [] } : findDevicesForList(order),
         fetchMissing: findDevicesByIds,
         shape: shapeDevice,
     });

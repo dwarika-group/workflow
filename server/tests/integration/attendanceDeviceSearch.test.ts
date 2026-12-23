@@ -130,9 +130,10 @@ it('orders the list and search A to Z for ASC and Z to A for DSC under separate 
     const descending = [...ascending].reverse();
     const pick = (rows: { id: string }[]) => rows.map(({ id }) => id).filter((id) => ours.includes(id));
 
-    expect(pick(await fetchDevices('ASC'))).toEqual(ascending);
-    expect(pick(await fetchDevices('DSC'))).toEqual(descending);
-    expect(pick(await fetchDevices())).toEqual(ascending);
+    expect(pick((await fetchDevices(1, 'ASC')).devices)).toEqual(ascending);
+    expect(pick((await fetchDevices(1, 'DSC')).devices)).toEqual(descending);
+    expect(pick((await fetchDevices()).devices)).toEqual(ascending);
+    expect((await fetchDevices(1, 'ASC')).pagination).toEqual({ current_page: 1, total_pages: 1, has_next: false });
     expect(pick(await fetchDeviceOptions())).toEqual(ascending);
     const cachedIds = async (key: string) =>
         (JSON.parse((await redis.get(key))!).data as string[]).filter((id) => ours.includes(id));
@@ -154,11 +155,12 @@ it('orders the list and search A to Z for ASC and Z to A for DSC under separate 
         expect(await redis.get(key)).toBeNull();
     }
     expect(pick((await fetchDeviceSearch(query, 1, 'DSC')).devices)).toEqual([alpha.id, ...descending.slice(0, 2)]);
-    expect(pick(await fetchDevices('ASC'))).toEqual([...ascending.slice(1), alpha.id]);
+    expect(pick((await fetchDevices(1, 'ASC')).devices)).toEqual([...ascending.slice(1), alpha.id]);
 
-    expect(iList.schema.parse({})).toEqual({ order: 'ASC' });
+    expect(iList.schema.parse({})).toEqual({ page: 1, order: 'ASC' });
+    expect(iList.schema.parse({ page: '2', order: 'DSC' })).toEqual({ page: 2, order: 'DSC' });
     expect(iList.schema.safeParse({ order: 'NAME' }).success).toBe(false);
-    expect(iList.schema.safeParse({ page: '1' }).success).toBe(false);
+    expect(iList.schema.safeParse({ page: '0' }).success).toBe(false);
     expect(iSearch.schema.parse({ q: 'gate', order: 'DSC' })).toEqual({ q: 'gate', page: 1, order: 'DSC' });
 });
 
@@ -170,8 +172,8 @@ it('sorts mixed-case names with localeCompare on both the list and the search', 
     const ascending = [apple.id, beta.id, zebra.id];
     const pick = (rows: { id: string }[]) => rows.map(({ id }) => id).filter((id) => ours.includes(id));
 
-    expect(pick(await fetchDevices('ASC'))).toEqual(ascending);
-    expect(pick(await fetchDevices('DSC'))).toEqual([...ascending].reverse());
+    expect(pick((await fetchDevices(1, 'ASC')).devices)).toEqual(ascending);
+    expect(pick((await fetchDevices(1, 'DSC')).devices)).toEqual([...ascending].reverse());
     expect(pick((await fetchDeviceSearch('"zz mixed"', 1, 'ASC')).devices)).toEqual(ascending);
     expect(pick((await fetchDeviceSearch('"zz mixed"', 1, 'DSC')).devices)).toEqual([...ascending].reverse());
 });

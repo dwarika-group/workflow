@@ -25,6 +25,7 @@ import {
     iSearch,
     iPairingCode,
     iDeviceEmployeeParam,
+    iDeviceEmployees,
     iPunchBatch,
 } from './devices.validation';
 import { deviceAccess, deviceRefresh } from './devices.auth.middleware';
@@ -33,7 +34,11 @@ const router = safeRouter();
 
 router.post('/:device_id/code/verify', issueDeviceTokens, [validate(iDeviceParam), validate(iPairingCode)]);
 router.post('/:device_id/token/refresh', refreshDeviceToken, [validate(iDeviceParam), deviceRefresh]);
-router.get('/:device_id/employees', listDeviceEmployees, [validate(iDeviceParam), deviceAccess]);
+router.get('/:device_id/employees', listDeviceEmployees, [
+    validate(iDeviceParam),
+    deviceAccess,
+    validate(iDeviceEmployees),
+]);
 router.get('/:device_id/employees/:employee_id/photo', showDeviceEmployeePhoto, [
     validate(iDeviceEmployeeParam),
     deviceAccess,

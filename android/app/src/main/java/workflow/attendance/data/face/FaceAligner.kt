@@ -38,10 +38,4 @@ object FaceAligner {
         }
         return output
     }
-
-    fun upright(source: Bitmap, rotationDegrees: Int): Bitmap {
-        if (rotationDegrees % 360 == 0) return source
-        val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
-        return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-    }
 }

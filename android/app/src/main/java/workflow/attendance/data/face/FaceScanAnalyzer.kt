@@ -1,19 +1,17 @@
 package workflow.attendance.data.face
 
 import android.os.SystemClock
-import androidx.annotation.OptIn
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetector
+import workflow.attendance.data.camera.SquareFrame
 import workflow.attendance.data.log.AppLog
 import workflow.attendance.data.scan.ClosableAnalyzer
 import workflow.attendance.domain.face.ScanPolicy
 import javax.inject.Inject
 import kotlin.math.abs
-import kotlin.math.min
 
 class MlKitFaceAnalyzerFactory @Inject constructor(
     private val detectors: FaceDetectors,
@@ -31,28 +29,23 @@ class FaceScanAnalyzer(
     private var lastFrameAt = 0L
     private var present = false
 
-    @OptIn(ExperimentalGetImage::class)
     override fun analyze(image: ImageProxy) {
         try {
-            val media = image.image ?: return
-            val rotation = image.imageInfo.rotationDegrees
-            val upright = rotation % 180 == 0
-            val width = if (upright) image.width else image.height
-            val height = if (upright) image.height else image.width
-            val faces = Tasks.await(detector.process(InputImage.fromMediaImage(media, rotation)))
+            val square = SquareFrame.from(image)
+            val faces = Tasks.await(detector.process(InputImage.fromBitmap(square, 0)))
             report(faces.isNotEmpty())
             if (!enabled()) {
                 captured = 0
                 return
             }
-            val face = faces.singleOrNull()?.takeIf { isClearlyInside(it, width, height) }
+            val face = faces.singleOrNull()?.takeIf { isClearlyInside(it) }
             if (face == null) {
                 lose()
                 return
             }
             val now = SystemClock.elapsedRealtime()
             if (captured > 0 && now - lastFrameAt < FRAME_INTERVAL_MS) return
-            val crop = FaceAligner.align(FaceAligner.upright(image.toBitmap(), rotation), face)
+            val crop = FaceAligner.align(square, face)
             lastFrameAt = now
             listener.onFaceFrame(captured, BitmapFaceCrop(crop))
             captured = (captured + 1) % FRAMES_PER_SCAN
@@ -80,12 +73,10 @@ class FaceScanAnalyzer(
         detector.close()
     }
 
-    private fun isClearlyInside(face: Face, width: Int, height: Int): Boolean {
-        val side = min(width, height)
-        val left = (width - side) / 2
-        val top = (height - side) / 2
+    private fun isClearlyInside(face: Face): Boolean {
+        val side = SquareFrame.SIZE
         val box = face.boundingBox
-        if (box.left < left || box.top < top || box.right > left + side || box.bottom > top + side) return false
+        if (box.left < 0 || box.top < 0 || box.right > side || box.bottom > side) return false
         if (box.width() < side * MIN_FACE_FRACTION) return false
         return abs(face.headEulerAngleY) <= MAX_HEAD_ANGLE && abs(face.headEulerAngleZ) <= MAX_HEAD_ANGLE
     }

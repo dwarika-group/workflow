@@ -1,11 +1,13 @@
 package workflow.attendance.ui.camera
 
+import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
@@ -67,6 +69,9 @@ fun CameraPreview(
                 }
                 val resolution = ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(
+                        ResolutionStrategy(FRAME_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER),
+                    )
                     .build()
                 val preview = Preview.Builder().setResolutionSelector(resolution).build()
                 preview.surfaceProvider = previewView.surfaceProvider
@@ -98,3 +103,5 @@ fun CameraPreview(
         AndroidView(factory = { previewView }, modifier = modifier)
     }
 }
+
+private val FRAME_SIZE = Size(1080, 1080)

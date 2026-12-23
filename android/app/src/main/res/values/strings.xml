@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Attendance</string>
+    <string name="app_name">Device</string>
     <string name="service_channel">Attendance kiosk</string>
     <string name="service_running">Sending attendance and receiving employee updates.</string>
     <string name="action_allow">Allow</string>

@@ -7,13 +7,13 @@ plugins {
 }
 
 android {
-    namespace = "workflow.attendance"
+    namespace = "com.workflow.device"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "workflow.attendance"
+        applicationId = "com.workflow.device"
         minSdk = 31
         targetSdk = 37
         // CI passes a number that only grows, so each build installs as an update over the last one.

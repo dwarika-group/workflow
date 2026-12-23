@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Attendance"
+rootProject.name = "Device"
 include(":app")

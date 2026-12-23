@@ -18,6 +18,13 @@ interface DeviceApi {
     @POST("attendance/devices/{deviceId}/records/create")
     suspend fun createRecords(@Path("deviceId") deviceId: String, @Body punches: List<PunchDto>): Response<ResponseBody>
 
+    @GET("attendance/devices/{deviceId}/screensavers")
+    suspend fun screensavers(@Path("deviceId") deviceId: String): Response<ResponseBody>
+
+    @Streaming
+    @GET("attendance/devices/{deviceId}/screensavers/{filename}/show")
+    suspend fun screensaver(@Path("deviceId") deviceId: String, @Path("filename") filename: String): Response<ResponseBody>
+
     @Streaming
     @GET
     suspend fun photo(@Url url: String): Response<ResponseBody>

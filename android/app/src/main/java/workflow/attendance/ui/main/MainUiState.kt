@@ -10,6 +10,9 @@ data class MainUiState(
     val faceScanEnabled: Boolean = false,
     val faceInView: Boolean = false,
     val message: KioskMessage? = null,
+    val idleAllowed: Boolean = false,
+    val screensavers: List<String> = emptyList(),
+    val screensaverOn: Boolean = false,
 ) {
     val tone: Tone get() = message?.tone ?: Tone.INFO
 }

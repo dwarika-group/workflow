@@ -8,14 +8,16 @@ import androidx.room.RoomDatabase
         EmployeeEntity::class,
         FaceEntity::class,
         PunchQueueEntity::class,
+        ScreensaverEntity::class,
     ],
-    version = 11,
+    version = 13,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun employeeDao(): EmployeeDao
     abstract fun faceDao(): FaceDao
     abstract fun punchQueueDao(): PunchQueueDao
+    abstract fun screensaverDao(): ScreensaverDao
 
     companion object {
         const val NAME = "attendance.db"

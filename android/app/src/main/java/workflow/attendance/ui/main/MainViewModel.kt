@@ -11,8 +11,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -32,6 +35,7 @@ import workflow.attendance.domain.location.PositionMonitor
 import workflow.attendance.domain.location.PositionState
 import workflow.attendance.domain.pairing.PairDeviceUseCase
 import workflow.attendance.domain.pairing.PairingResult
+import workflow.attendance.domain.screensaver.ScreensaverSource
 import workflow.attendance.domain.session.SessionSource
 import workflow.attendance.domain.session.SessionState
 import workflow.attendance.domain.system.AppPermission
@@ -55,6 +59,7 @@ class MainViewModel @Inject constructor(
     private val permissions: PermissionStatus,
     private val clock: Clock,
     private val zone: DeviceZone,
+    private val screensavers: ScreensaverSource,
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
     private val effects = Channel<MainEffect>(Channel.BUFFERED)
@@ -77,7 +82,7 @@ class MainViewModel @Inject constructor(
 
     val state: StateFlow<MainUiState> = MutableStateFlow(MainUiState()).also { target ->
         viewModelScope.launch {
-            combine(local, sessions.session, position.state, ::resolve).collect { target.value = it }
+            combine(local, sessions.session, position.state, screensavers.videos, ::resolve).collect { target.value = it }
         }
     }.asStateFlow()
 
@@ -86,6 +91,14 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             sessions.session.collect { session ->
                 if (session is SessionState.Paired) local.update { it.copy(sessionEndedSeen = false, pairingIssue = null) }
+            }
+        }
+        viewModelScope.launch {
+            state.map { it.idleAllowed }.distinctUntilChanged().collectLatest { allowed ->
+                local.update { it.copy(idle = false) }
+                if (!allowed) return@collectLatest
+                delay(SCREENSAVER_AFTER.toMillis())
+                local.update { it.copy(idle = true) }
             }
         }
     }
@@ -245,6 +258,7 @@ class MainViewModel @Inject constructor(
         local: LocalState,
         session: SessionState,
         place: PositionState,
+        videos: List<String>,
     ): MainUiState {
         val mode = when (session) {
             SessionState.Loading -> KioskMode.LOADING
@@ -265,6 +279,7 @@ class MainViewModel @Inject constructor(
             mode == KioskMode.PAIRING -> pairingMessage(local, session as SessionState.Unpaired)
             else -> attendanceMessage(place, (session as SessionState.Paired).deviceName)
         }
+        val idleAllowed = permitted && mode == KioskMode.ATTENDANCE && located && !local.cameraFailed && !local.faceInView
         return MainUiState(
             mode = mode,
             cameraOn = permitted && mode != KioskMode.LOADING,
@@ -274,6 +289,9 @@ class MainViewModel @Inject constructor(
                 local.feedback == null && !local.cameraFailed && !local.processing,
             faceInView = permitted && mode == KioskMode.ATTENDANCE && !local.cameraFailed && local.faceInView,
             message = message,
+            idleAllowed = idleAllowed,
+            screensavers = videos,
+            screensaverOn = idleAllowed && local.idle && videos.isNotEmpty(),
         )
     }
 
@@ -312,6 +330,7 @@ class MainViewModel @Inject constructor(
         val cameraAttempt: Int = 0,
         val processing: Boolean = false,
         val faceInView: Boolean = false,
+        val idle: Boolean = false,
     ) {
         fun requestsFor(permission: AppPermission): Int = permissionRequests[permission] ?: 0
     }
@@ -326,6 +345,7 @@ class MainViewModel @Inject constructor(
         val RETRY_SAME_QR: Duration = Duration.ofSeconds(5)
         val FACE_RELEASE: Duration = Duration.ofSeconds(1)
         val CAMERA_RETRY: Duration = Duration.ofSeconds(3)
+        val SCREENSAVER_AFTER: Duration = Duration.ofMinutes(5)
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private const val MINUTE_MILLIS = 60_000L
         const val MAX_PERMISSION_PROMPTS = 2

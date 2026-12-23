@@ -14,6 +14,7 @@ import workflow.attendance.data.log.AppLog
 import workflow.attendance.data.remote.ApiFactory
 import workflow.attendance.data.repository.DeviceRepository
 import workflow.attendance.data.repository.EmployeeRepository
+import workflow.attendance.data.repository.ScreensaverRepository
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Named
@@ -23,12 +24,14 @@ import javax.inject.Singleton
 class DeviceSocket @Inject constructor(
     private val devices: DeviceRepository,
     private val employees: EmployeeRepository,
+    private val screensavers: ScreensaverRepository,
     @Named(ApiFactory.PLAIN_CLIENT) private val client: OkHttpClient,
 ) {
     private var socket: Socket? = null
     private var scope: CoroutineScope? = null
     private var recovery: Job? = null
     private val syncRequests = Channel<Unit>(Channel.CONFLATED)
+    private val screensaverRequests = Channel<Unit>(Channel.CONFLATED)
 
     @Synchronized
     fun start(scope: CoroutineScope) {
@@ -37,7 +40,11 @@ class DeviceSocket @Inject constructor(
         scope.launch(Dispatchers.IO) {
             for (request in syncRequests) employees.syncUntilDone()
         }
+        scope.launch(Dispatchers.IO) {
+            for (request in screensaverRequests) screensavers.syncUntilDone()
+        }
         syncRequests.trySend(Unit)
+        screensaverRequests.trySend(Unit)
         connect()
     }
 
@@ -68,6 +75,7 @@ class DeviceSocket @Inject constructor(
         next.on(Socket.EVENT_CONNECT) {
             AppLog.info("Socket connected")
             syncRequests.trySend(Unit)
+            screensaverRequests.trySend(Unit)
         }
         next.on(Socket.EVENT_DISCONNECT) { args ->
             val reason = args.firstOrNull()?.toString()
@@ -85,6 +93,12 @@ class DeviceSocket @Inject constructor(
         }
         next.on(EVENT_DEACTIVATE) { args ->
             launch { employees.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
+        }
+        listOf(EVENT_SCREENSAVER_CREATE, EVENT_SCREENSAVER_MODIFY).forEach { event ->
+            next.on(event) { args -> launch { screensavers.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
+        }
+        next.on(EVENT_SCREENSAVER_REMOVE) { args ->
+            launch { screensavers.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
         socket = next
         next.connect()
@@ -121,6 +135,9 @@ class DeviceSocket @Inject constructor(
         const val EVENT_MODIFY = "employees:modify"
         const val EVENT_REACTIVATE = "employees:reactivate"
         const val EVENT_DEACTIVATE = "employees:deactivate"
+        const val EVENT_SCREENSAVER_CREATE = "screensavers:create"
+        const val EVENT_SCREENSAVER_MODIFY = "screensavers:modify"
+        const val EVENT_SCREENSAVER_REMOVE = "screensavers:remove"
         const val RECOVERY_START_MS = 5_000L
         const val RECOVERY_MAX_MS = 60_000L
     }

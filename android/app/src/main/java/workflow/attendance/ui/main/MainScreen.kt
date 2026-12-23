@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -166,6 +169,13 @@ fun MainScreen(
                     MessageSnackbar(item = item, onPermissionAction = viewModel::onPermissionAction)
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = state.screensaverOn,
+            enter = fadeIn(tween(ViewfinderDefaults.FADE_MILLIS)),
+            exit = fadeOut(tween(ViewfinderDefaults.FADE_MILLIS)),
+        ) {
+            Screensaver(videos = state.screensavers)
         }
     }
 }

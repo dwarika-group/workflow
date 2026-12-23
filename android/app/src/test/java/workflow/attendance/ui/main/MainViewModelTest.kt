@@ -40,6 +40,7 @@ import workflow.attendance.domain.pairing.DevicePairing
 import workflow.attendance.domain.pairing.PairDeviceUseCase
 import workflow.attendance.domain.pairing.PairingPayload
 import workflow.attendance.domain.pairing.PairingResult
+import workflow.attendance.domain.screensaver.ScreensaverSource
 import workflow.attendance.domain.session.SessionSource
 import workflow.attendance.domain.session.SessionState
 import workflow.attendance.domain.system.AppPermission
@@ -56,6 +57,7 @@ class MainViewModelTest {
 
     private val session = MutableStateFlow<SessionState>(SessionState.Unpaired(null))
     private val place = MutableStateFlow<PositionState>(PositionState.Locked(0.0))
+    private val videos = MutableStateFlow(listOf("/sv1.mp4", "/sv2.mp4"))
     private var missing = emptyList<AppPermission>()
     private var pairingResult: PairingResult = PairingResult.Paired("Front Gate")
     private val pairingCalls = mutableListOf<PairingPayload>()
@@ -130,6 +132,9 @@ class MainViewModelTest {
         },
         clock = clock,
         zone = zone,
+        screensavers = object : ScreensaverSource {
+            override val videos: StateFlow<List<String>> = this@MainViewModelTest.videos
+        },
     )
 
     @Before
@@ -156,6 +161,48 @@ class MainViewModelTest {
         assertTrue(state.cameraOn)
         assertEquals(KioskMessage.ScanPairingCode, state.message)
         assertEquals(Tone.INFO, state.tone)
+    }
+
+    @Test
+    fun screensaverStartsAfterFiveMinutesWithoutAFace() = test { vm ->
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        runCurrent()
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() - 1)
+        assertFalse(vm.state.value.screensaverOn)
+        advanceTimeBy(2)
+        assertTrue(vm.state.value.screensaverOn)
+        assertEquals(listOf("/sv1.mp4", "/sv2.mp4"), vm.state.value.screensavers)
+    }
+
+    @Test
+    fun faceStopsScreensaverAndRestartsTheWait() = test { vm ->
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        runCurrent()
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() + 1)
+        assertTrue(vm.state.value.screensaverOn)
+        vm.onFacePresence(true)
+        runCurrent()
+        assertFalse(vm.state.value.screensaverOn)
+        vm.onFacePresence(false)
+        advanceTimeBy(MainViewModel.FACE_RELEASE.toMillis() + 1)
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() - 1)
+        assertFalse(vm.state.value.screensaverOn)
+        advanceTimeBy(2)
+        assertTrue(vm.state.value.screensaverOn)
+    }
+
+    @Test
+    fun screensaverStaysOffWithoutVideosOrWhilePairing() = test { vm ->
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() * 2)
+        assertFalse(vm.state.value.screensaverOn)
+        videos.value = emptyList()
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        runCurrent()
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() * 2)
+        assertFalse(vm.state.value.screensaverOn)
+        videos.value = listOf("/sv1.mp4")
+        runCurrent()
+        assertTrue(vm.state.value.screensaverOn)
     }
 
     @Test

@@ -14,6 +14,7 @@ import workflow.attendance.data.remote.auth.TokenProvider
 import workflow.attendance.data.repository.DeviceRepository
 import workflow.attendance.data.repository.FaceRepository
 import workflow.attendance.data.repository.PunchRepository
+import workflow.attendance.data.repository.ScreensaverRepository
 import workflow.attendance.data.scan.MlKitQrAnalyzerFactory
 import workflow.attendance.data.scan.QrAnalyzerFactory
 import workflow.attendance.data.system.AndroidPermissionStatus
@@ -23,6 +24,7 @@ import workflow.attendance.domain.face.FaceEncoder
 import workflow.attendance.domain.face.FaceGallery
 import workflow.attendance.domain.location.PositionMonitor
 import workflow.attendance.domain.pairing.DevicePairing
+import workflow.attendance.domain.screensaver.ScreensaverSource
 import workflow.attendance.domain.session.SessionSource
 import workflow.attendance.domain.system.PermissionStatus
 
@@ -41,4 +43,5 @@ abstract class BindingsModule {
     @Binds abstract fun faceAnalyzers(factory: MlKitFaceAnalyzerFactory): FaceAnalyzerFactory
     @Binds abstract fun gallery(repository: FaceRepository): FaceGallery
     @Binds abstract fun encoder(embedder: FaceEmbedder): FaceEncoder
+    @Binds abstract fun screensavers(repository: ScreensaverRepository): ScreensaverSource
 }

@@ -35,7 +35,7 @@ fun snackbarItems(message: KioskMessage): List<SnackbarItem> = when (message) {
 @Composable
 fun MessageSnackbar(
     item: SnackbarItem,
-    onPermissionAction: (PermissionAction) -> Unit,
+    onPermissionAction: (PermissionRequest) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val request = item.request
@@ -45,7 +45,7 @@ fun MessageSnackbar(
         modifier = modifier,
         action = request?.let {
             {
-                TextButton(onClick = { onPermissionAction(it.action) }) {
+                TextButton(onClick = { onPermissionAction(it) }) {
                     Text(
                         stringResource(R.string.action_allow),
                         color = item.tone.contentColor(),

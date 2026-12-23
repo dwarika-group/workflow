@@ -239,11 +239,11 @@ class MainViewModelTest {
             ),
             message.requests,
         )
-        vm.onPermissionsResult()
-        vm.onPermissionsResult()
+        vm.onPermissionsResult(AppPermission.CAMERA)
+        vm.onPermissionsResult(AppPermission.CAMERA)
         advanceUntilIdle()
         assertEquals(
-            listOf(PermissionAction.OPEN_SETTINGS, PermissionAction.OPEN_SETTINGS),
+            listOf(PermissionAction.OPEN_SETTINGS, PermissionAction.GRANT),
             (vm.state.value.message as KioskMessage.PermissionsMissing).requests.map { it.action },
         )
         missing = emptyList()
@@ -400,80 +400,48 @@ class MainViewModelTest {
     }
 
     @Test
-    fun onlyStorageMissingAsksForAllFilesAccess() = runTest(dispatcher) {
-        missing = listOf(AppPermission.STORAGE)
-        val vm = viewModel()
-        val effects = mutableListOf<MainEffect>()
-        val job = launch { vm.effect.collect { effects += it } }
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenStorageAccess), effects)
-        assertEquals(
-            listOf(PermissionRequest(AppPermission.STORAGE, PermissionAction.ALLOW_STORAGE)),
-            (vm.state.value.message as KioskMessage.PermissionsMissing).requests,
-        )
-        assertFalse(vm.state.value.cameraOn)
-        job.cancel()
-    }
-
-    @Test
-    fun missingHomeAppIsAskedOnceAfterOtherPermissions() = runTest(dispatcher) {
-        missing = listOf(AppPermission.HOME)
+    fun noSystemPromptOpensUntilAllowIsTapped() = runTest(dispatcher) {
+        missing = AppPermission.entries.toList()
         val vm = viewModel()
         val effects = mutableListOf<MainEffect>()
         val job = launch { vm.effect.collect { effects += it } }
         advanceUntilIdle()
         vm.onResume()
         advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.RequestHomeRole), effects)
-        assertEquals(
-            listOf(PermissionRequest(AppPermission.HOME, PermissionAction.SET_HOME)),
-            (vm.state.value.message as KioskMessage.PermissionsMissing).requests,
-        )
-        assertFalse(vm.state.value.cameraOn)
-        vm.onPermissionAction(PermissionAction.SET_HOME)
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.RequestHomeRole, MainEffect.RequestHomeRole), effects)
-        job.cancel()
-    }
-
-    @Test
-    fun storageIsAskedBeforeHomeApp() = runTest(dispatcher) {
-        missing = listOf(AppPermission.STORAGE, AppPermission.HOME)
-        val vm = viewModel()
-        val effects = mutableListOf<MainEffect>()
-        val job = launch { vm.effect.collect { effects += it } }
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenStorageAccess), effects)
-        missing = listOf(AppPermission.HOME)
-        vm.onResume()
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenStorageAccess, MainEffect.RequestHomeRole), effects)
-        job.cancel()
-    }
-
-    @Test
-    fun autoResetIsAskedOnceBetweenStorageAndHome() = runTest(dispatcher) {
-        missing = listOf(AppPermission.AUTO_RESET, AppPermission.HOME)
-        val vm = viewModel()
-        val effects = mutableListOf<MainEffect>()
-        val job = launch { vm.effect.collect { effects += it } }
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenAutoResetSettings), effects)
+        assertTrue(effects.isEmpty())
         assertEquals(
             listOf(
+                PermissionRequest(AppPermission.CAMERA, PermissionAction.GRANT),
+                PermissionRequest(AppPermission.PRECISE_LOCATION, PermissionAction.GRANT),
+                PermissionRequest(AppPermission.STORAGE, PermissionAction.ALLOW_STORAGE),
                 PermissionRequest(AppPermission.AUTO_RESET, PermissionAction.TURN_OFF_AUTO_RESET),
                 PermissionRequest(AppPermission.HOME, PermissionAction.SET_HOME),
             ),
             (vm.state.value.message as KioskMessage.PermissionsMissing).requests,
         )
-        vm.onResume()
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenAutoResetSettings), effects)
-        missing = listOf(AppPermission.HOME)
-        vm.onResume()
-        advanceUntilIdle()
-        assertEquals(listOf<MainEffect>(MainEffect.OpenAutoResetSettings, MainEffect.RequestHomeRole), effects)
         assertFalse(vm.state.value.cameraOn)
+        job.cancel()
+    }
+
+    @Test
+    fun eachAllowOpensOnlyItsOwnSystemScreen() = runTest(dispatcher) {
+        missing = AppPermission.entries.toList()
+        val vm = viewModel()
+        val effects = mutableListOf<MainEffect>()
+        val job = launch { vm.effect.collect { effects += it } }
+        advanceUntilIdle()
+        (vm.state.value.message as KioskMessage.PermissionsMissing).requests.forEach { vm.onPermissionAction(it) }
+        advanceUntilIdle()
+        assertEquals(
+            listOf(
+                MainEffect.RequestPermission(AppPermission.CAMERA),
+                MainEffect.RequestPermission(AppPermission.PRECISE_LOCATION),
+                MainEffect.OpenStorageAccess,
+                MainEffect.OpenAutoResetSettings,
+                MainEffect.RequestHomeRole,
+            ),
+            effects,
+        )
         job.cancel()
     }
 }

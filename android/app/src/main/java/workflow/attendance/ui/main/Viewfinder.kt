@@ -8,12 +8,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,14 +65,22 @@ fun Viewfinder(
     modifier: Modifier = Modifier,
 ) {
     val border by animateColorAsState(tone.color(), label = "viewfinder-border")
-    val outer = RoundedCornerShape(ViewfinderDefaults.CornerRadius)
-    val inner = RoundedCornerShape(ViewfinderDefaults.CornerRadius - ViewfinderDefaults.BorderWidth)
+    val window = remember { SquircleShape(ViewfinderDefaults.CornerRadius) }
     Box(
         modifier = modifier
             .size(side)
-            .border(ViewfinderDefaults.BorderWidth, border, outer)
+            .drawBehind {
+                val width = ViewfinderDefaults.BorderWidth.toPx()
+                val edge = squirclePath(
+                    Rect(width, width, size.width - width, size.height - width),
+                    ViewfinderDefaults.CornerRadius.toPx(),
+                )
+                clipPath(edge, ClipOp.Difference) {
+                    drawPath(edge, border, style = Stroke(width = width * 2))
+                }
+            }
             .padding(ViewfinderDefaults.BorderWidth)
-            .clip(inner)
+            .clip(window)
             .background(Black),
     ) {
         if (cameraOn) {

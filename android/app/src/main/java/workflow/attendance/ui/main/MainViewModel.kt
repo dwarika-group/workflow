@@ -83,7 +83,7 @@ class MainViewModel @Inject constructor(
     }.asStateFlow()
 
     init {
-        checkPermissions(requestRuntime = true, requestStorage = true)
+        checkPermissions()
         viewModelScope.launch {
             sessions.session.collect { session ->
                 if (session is SessionState.Paired) local.update { it.copy(sessionEndedSeen = false, pairingIssue = null) }
@@ -92,18 +92,18 @@ class MainViewModel @Inject constructor(
     }
 
     fun onResume() {
-        checkPermissions(requestRuntime = false, requestStorage = false)
+        checkPermissions()
     }
 
-    fun onPermissionsResult() {
-        local.update { it.copy(permissionRequests = it.permissionRequests + 1) }
-        checkPermissions(requestRuntime = false, requestStorage = true)
+    fun onPermissionsResult(permission: AppPermission) {
+        local.update { it.copy(permissionRequests = it.permissionRequests + (permission to it.requestsFor(permission) + 1)) }
+        checkPermissions()
     }
 
-    fun onPermissionAction(action: PermissionAction) {
+    fun onPermissionAction(request: PermissionRequest) {
         effects.trySend(
-            when (action) {
-                PermissionAction.GRANT -> MainEffect.RequestPermissions
+            when (request.action) {
+                PermissionAction.GRANT -> MainEffect.RequestPermission(request.permission)
                 PermissionAction.OPEN_SETTINGS -> MainEffect.OpenSettings
                 PermissionAction.ALLOW_STORAGE -> MainEffect.OpenStorageAccess
                 PermissionAction.TURN_OFF_AUTO_RESET -> MainEffect.OpenAutoResetSettings
@@ -230,27 +230,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun checkPermissions(requestRuntime: Boolean, requestStorage: Boolean) {
+    private fun checkPermissions() {
         val missing = permissions.missing()
         local.update { it.copy(missing = missing) }
         if (AppPermission.PRECISE_LOCATION !in missing) position.start()
-        if (missing.isEmpty()) return
-        val current = local.value
-        when {
-            missing.any { it in RUNTIME } -> if (requestRuntime) effects.trySend(MainEffect.RequestPermissions)
-            AppPermission.STORAGE in missing -> if (requestStorage && !current.storagePrompted) {
-                local.update { it.copy(storagePrompted = true) }
-                effects.trySend(MainEffect.OpenStorageAccess)
-            }
-            AppPermission.AUTO_RESET in missing -> if (!current.autoResetPrompted) {
-                local.update { it.copy(autoResetPrompted = true) }
-                effects.trySend(MainEffect.OpenAutoResetSettings)
-            }
-            AppPermission.HOME in missing -> if (!current.homePrompted) {
-                local.update { it.copy(homePrompted = true) }
-                effects.trySend(MainEffect.RequestHomeRole)
-            }
-        }
     }
 
     private fun resolve(
@@ -307,24 +290,23 @@ class MainViewModel @Inject constructor(
         permission == AppPermission.HOME -> PermissionAction.SET_HOME
         permission == AppPermission.AUTO_RESET -> PermissionAction.TURN_OFF_AUTO_RESET
         permission !in RUNTIME -> PermissionAction.ALLOW_STORAGE
-        local.permissionRequests >= MAX_PERMISSION_PROMPTS -> PermissionAction.OPEN_SETTINGS
+        local.requestsFor(permission) >= MAX_PERMISSION_PROMPTS -> PermissionAction.OPEN_SETTINGS
         else -> PermissionAction.GRANT
     }
 
     private data class LocalState(
         val missing: List<AppPermission> = emptyList(),
-        val permissionRequests: Int = 0,
+        val permissionRequests: Map<AppPermission, Int> = emptyMap(),
         val pairing: Boolean = false,
         val pairingIssue: KioskMessage? = null,
         val sessionEndedSeen: Boolean = false,
         val feedback: KioskMessage? = null,
         val cameraFailed: Boolean = false,
         val processing: Boolean = false,
-        val storagePrompted: Boolean = false,
         val faceInView: Boolean = false,
-        val autoResetPrompted: Boolean = false,
-        val homePrompted: Boolean = false,
-    )
+    ) {
+        fun requestsFor(permission: AppPermission): Int = permissionRequests[permission] ?: 0
+    }
 
     private data class FailedQr(val raw: String, val retryAt: Instant?) {
         fun blocks(candidate: String, now: Instant): Boolean =

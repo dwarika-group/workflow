@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +35,7 @@ import workflow.attendance.data.speech.MessageSpeaker
 import workflow.attendance.data.system.AndroidHomeRole
 import workflow.attendance.data.system.AndroidPermissionStatus
 import workflow.attendance.domain.face.FaceCrop
+import workflow.attendance.domain.system.AppPermission
 import workflow.attendance.ui.theme.Black
 import workflow.attendance.ui.theme.White
 
@@ -48,15 +52,19 @@ fun MainScreen(
     val spoken = spokenReply(state.message)
     LaunchedEffect(state.message) { speaker.speak(spoken) }
     val context = LocalContext.current
+    var requested by remember { mutableStateOf<AppPermission?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { viewModel.onPermissionsResult() }
+    ) { requested?.let(viewModel::onPermissionsResult) }
     val homeRoleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                MainEffect.RequestPermissions -> permissionLauncher.launch(AndroidPermissionStatus.RUNTIME_PERMISSIONS)
+                is MainEffect.RequestPermission -> {
+                    requested = effect.permission
+                    permissionLauncher.launch(AndroidPermissionStatus.runtimeFor(effect.permission))
+                }
                 MainEffect.RequestHomeRole -> AndroidHomeRole.requestIntent(context)?.let { homeRoleLauncher.launch(it) }
                 MainEffect.OpenSettings -> context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -128,7 +136,9 @@ fun MainScreen(
             clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && !state.faceInView },
             onCameraStarted = viewModel::onCameraStarted,
             onCameraFailed = viewModel::onCameraFailed,
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = maxHeight / 2 - maxHeight / 2 / 3 - side / 2),
         )
         if (snackbars.isNotEmpty()) {
             Column(

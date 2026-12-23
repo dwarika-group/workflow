@@ -1,5 +1,7 @@
 package workflow.attendance.ui.main
 
+import workflow.attendance.domain.system.AppPermission
+
 data class MainUiState(
     val mode: KioskMode = KioskMode.LOADING,
     val cameraOn: Boolean = false,
@@ -23,7 +25,7 @@ enum class CameraLens {
 }
 
 sealed interface MainEffect {
-    data object RequestPermissions : MainEffect
+    data class RequestPermission(val permission: AppPermission) : MainEffect
     data object OpenSettings : MainEffect
     data object OpenStorageAccess : MainEffect
     data object OpenAutoResetSettings : MainEffect

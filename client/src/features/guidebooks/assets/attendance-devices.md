@@ -64,6 +64,7 @@ Good to know:
 - The QR code renews itself every 5 minutes. Only the newest one works, and each code can be used once.
 - While the QR code is loading, a spinner shows in its place. If it cannot be created, an error message shows instead and the app tries again on its own.
 - A device can be paired with one phone at a time. The dialog warns: _Note: Pairing again disconnects the old device._ Scanning the QR code with another phone disconnects the phone that was paired before.
+- Clicking **Android app** shows _Device app will be downloaded_. The link stays greyed out until the file is saved.
 - If the app file cannot be downloaded, you see _Failed to download the device app_.
 
 ## 4.3 Modifying a Device
@@ -81,7 +82,7 @@ If saving fails, the old values come back and the form reopens with your changes
 2. Confirm.
 3. The card goes away, and a **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 
-When the window ends, the device is removed and any phone paired with it is disconnected.
+When the window ends, the device is removed together with its screensavers, and any phone paired with it is disconnected.
 
 A device that already has attendance records cannot be removed. The card comes back and you see _Device has attendance records._
 
@@ -103,10 +104,14 @@ Screensavers are MP4 clips the paired phone plays while nobody is checking in. E
 Good to know:
 
 - A wrong file is refused at once with a message, for example _Screensaver must be 1080x1920_.
-- A row with a file shows an eye icon. Tap it to play the screensaver.
+- While the rows load, the list reads _Loading screensavers..._ and **Save** waits until they are in.
+- A row with a file shows an eye icon. Tap it to open the screensaver.
+- The screensaver opens paused, with one **Play** button in the middle. Tap the button or the clip to play or pause. The button fades out while the clip plays.
+- The options menu in that view lists **Download**, and **Remove** when the form can be changed. **Remove** takes the row out of the form until you tap **Save**.
 - A file cannot be replaced. To change it, remove the row and add a new one.
 - Every row needs both a name and a file. A row missing either shows a red star and blocks **Save**.
 - Only one empty first row is allowed. It is left out when you save.
 - Tap the red bin to remove a row. It is removed when you tap **Save**, with the usual undo window.
 - The paired phone gets every change on its own: new rows, renames and removed rows.
 - If a file fails to upload, the form reopens with that file waiting, so you can try again.
+- A device created while offline is saved without its screensavers. Add them once you are back online.

@@ -106,7 +106,16 @@ export default function PreviewInstance({
         return itemBinding.subscribe(dismissMissingItem);
     }, [close, itemBinding]);
 
-    useEffect(() => () => releasePreviewFiles(filesRef.current, []), []);
+    const mountedRef = useRef(false);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            setTimeout(() => {
+                if (!mountedRef.current) releasePreviewFiles(filesRef.current, []);
+            }, 0);
+        };
+    }, []);
 
     const confirmRemove = () => {
         const target = confirmTarget;

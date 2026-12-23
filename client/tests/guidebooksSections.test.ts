@@ -77,7 +77,7 @@ describe('guidebooks submodules', () => {
 
     it('lists Checklists and Employees under Others and tracks their update dates', () => {
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            expect(guide.date).toBe('26-12-2026');
+            expect(guide.date).toBe('23-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

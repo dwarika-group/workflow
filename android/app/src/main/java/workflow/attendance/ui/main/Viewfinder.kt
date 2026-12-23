@@ -5,8 +5,8 @@ import androidx.camera.core.ImageAnalysis
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,8 +47,9 @@ object ViewfinderDefaults {
     val BorderWidth = 6.dp
     val CornerRadius = 28.dp
     const val ICON_FRACTION = 0.45f
-    const val BACKDROP_ALPHA = 0.6f
-    const val CLOCK_FRACTION = 0.22f
+    const val BACKDROP_ALPHA = 0.75f
+    const val FADE_MILLIS = 300
+    const val CLOCK_FRACTION = 0.3f
 }
 
 @Composable
@@ -65,7 +66,7 @@ fun Viewfinder(
     onCameraFailed: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val border by animateColorAsState(tone.color(), label = "viewfinder-border")
+    val border = tone.color()
     val window = remember { SquircleShape(ViewfinderDefaults.CornerRadius) }
     Box(
         modifier = modifier
@@ -94,47 +95,46 @@ fun Viewfinder(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        val shows = icon != null || clock != null
+        var shownIcon by remember { mutableStateOf(icon) }
+        var shownClock by remember { mutableStateOf(clock) }
+        if (shows) {
+            shownIcon = icon
+            shownClock = clock
+        }
+        val fade = tween<Float>(ViewfinderDefaults.FADE_MILLIS)
         AnimatedVisibility(
-            visible = icon != null || clock != null,
+            visible = shows,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(fade),
+            exit = fadeOut(fade),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Black.copy(alpha = ViewfinderDefaults.BACKDROP_ALPHA)),
-            )
-        }
-        var shown by remember { mutableStateOf(icon) }
-        if (icon != null) shown = icon
-        AnimatedVisibility(
-            visible = icon != null,
-            modifier = Modifier.align(Alignment.Center),
-            enter = fadeIn() + scaleIn(initialScale = 0.6f),
-            exit = fadeOut(),
-        ) {
-            Icon(
-                painter = painterResource((shown ?: ViewfinderIcon.VERIFIED).drawable),
-                contentDescription = null,
-                tint = border,
-                modifier = Modifier.size(side * ViewfinderDefaults.ICON_FRACTION),
-            )
-        }
-        AnimatedVisibility(
-            visible = icon == null && clock != null,
-            modifier = Modifier.align(Alignment.Center),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Text(
-                text = clock.orEmpty(),
-                color = border,
-                fontSize = with(LocalDensity.current) { (side * ViewfinderDefaults.CLOCK_FRACTION).toSp() },
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Crossfade(targetState = shownIcon, animationSpec = fade, label = "viewfinder-widget") { mark ->
+                    if (mark != null) {
+                        Icon(
+                            painter = painterResource(mark.drawable),
+                            contentDescription = null,
+                            tint = border,
+                            modifier = Modifier.size(side * ViewfinderDefaults.ICON_FRACTION),
+                        )
+                    } else {
+                        Text(
+                            text = shownClock.orEmpty(),
+                            color = border,
+                            fontSize = with(LocalDensity.current) { (side * ViewfinderDefaults.CLOCK_FRACTION).toSp() },
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
         }
     }
 }

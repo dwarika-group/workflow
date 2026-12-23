@@ -6,7 +6,6 @@ import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -22,8 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -108,17 +112,27 @@ fun MainScreen(
     }
 
     val window = LocalActivity.current?.window
-    LaunchedEffect(window, state.faceInView) {
+    val brightness by animateFloatAsState(
+        targetValue = if (state.faceInView) FULL_BRIGHTNESS else DIM_BRIGHTNESS,
+        animationSpec = tween(ViewfinderDefaults.FADE_MILLIS),
+        label = "screen-brightness",
+    )
+    val background by animateColorAsState(
+        targetValue = if (state.faceInView) White else Black,
+        animationSpec = tween(ViewfinderDefaults.FADE_MILLIS),
+        label = "screen-background",
+    )
+    LaunchedEffect(window) {
         window ?: return@LaunchedEffect
-        window.attributes = window.attributes.apply {
-            screenBrightness = if (state.faceInView) FULL_BRIGHTNESS else DIM_BRIGHTNESS
+        snapshotFlow { brightness }.collect { level ->
+            window.attributes = window.attributes.apply { screenBrightness = level }
         }
     }
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (state.faceInView) White else Black),
+            .drawBehind { drawRect(background) },
     ) {
         val side = minOf(maxWidth, maxHeight) * ViewfinderDefaults.SIZE_FRACTION
         Viewfinder(

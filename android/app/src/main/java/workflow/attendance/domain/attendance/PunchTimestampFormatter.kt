@@ -15,7 +15,7 @@ object PunchTimestampFormatter {
     fun format(instant: Instant, zone: ZoneId): String =
         TIMESTAMP.format(instant.truncatedTo(ChronoUnit.SECONDS).atZone(zone))
 
-    fun localDate(instant: Instant, zone: ZoneId): LocalDate = LocalDate.ofInstant(instant, zone)
+    fun localDate(instant: Instant, zone: ZoneId): LocalDate = instant.atZone(zone).toLocalDate()
 
     fun dateKey(date: LocalDate): String = DATE.format(date)
 }

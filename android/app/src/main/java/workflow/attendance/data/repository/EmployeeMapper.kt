@@ -10,7 +10,7 @@ object EmployeeMapper {
     fun photoUrl(api: String, deviceId: String, employeeId: String, photo: String?): String =
         if (photo.isNullOrEmpty()) "" else
             "${api.trimEnd('/')}/attendance/devices/$deviceId/employees/$employeeId/photo?v=" +
-                URLEncoder.encode(photo, StandardCharsets.UTF_8).replace("+", "%20")
+                URLEncoder.encode(photo, StandardCharsets.UTF_8.name()).replace("+", "%20")
 
     fun socketPhotoUrl(api: String, path: String?): String =
         if (path.isNullOrEmpty()) "" else api.trimEnd('/') + path

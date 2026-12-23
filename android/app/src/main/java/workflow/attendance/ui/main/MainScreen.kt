@@ -128,7 +128,7 @@ fun MainScreen(
             lens = state.lens,
             analyzer = analyzer,
             icon = when (state.message) {
-                is KioskMessage.Recognised -> ViewfinderIcon.VERIFIED
+                is KioskMessage.Paired, is KioskMessage.Recognised -> ViewfinderIcon.VERIFIED
                 is KioskMessage.AlreadyRecorded -> ViewfinderIcon.HAND
                 KioskMessage.NotRecognised -> ViewfinderIcon.FACE_OFF
                 else -> null

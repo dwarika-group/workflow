@@ -17,11 +17,6 @@ class FacePhotoProcessor @Inject constructor(
         val faces = Tasks.await(detectors.still.process(InputImage.fromBitmap(bitmap, 0)))
         val face = faces.maxByOrNull { it.boundingBox.width() * it.boundingBox.height() } ?: return null
         val crop = FaceAligner.align(bitmap, face)
-        return CapturedFace(embedder.embed(crop), BitmapFaceCrop(crop))
-    }
-
-    fun fromCrop(bytes: ByteArray): FloatArray? {
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        return embedder.embed(bitmap)
+        return CapturedFace(embedder.embed(crop))
     }
 }

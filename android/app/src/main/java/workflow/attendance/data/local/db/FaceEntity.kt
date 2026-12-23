@@ -9,7 +9,6 @@ import androidx.room.PrimaryKey
 data class FaceEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
     @ColumnInfo(name = "employee_id") val employeeId: String,
-    @ColumnInfo(name = "data") val data: String,
     @ColumnInfo(name = "embedding", typeAffinity = ColumnInfo.BLOB) val embedding: ByteArray,
     @ColumnInfo(name = "type") val type: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,

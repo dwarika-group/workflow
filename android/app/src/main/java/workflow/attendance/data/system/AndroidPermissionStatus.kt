@@ -3,8 +3,9 @@ package workflow.attendance.data.system
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Environment
+import android.location.LocationManager
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import workflow.attendance.domain.system.AppPermission
 import workflow.attendance.domain.system.PermissionStatus
@@ -18,7 +19,9 @@ class AndroidPermissionStatus @Inject constructor(
     override fun missing(): List<AppPermission> = buildList {
         if (!granted(Manifest.permission.CAMERA)) add(AppPermission.CAMERA)
         if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) add(AppPermission.PRECISE_LOCATION)
-        if (!Environment.isExternalStorageManager()) add(AppPermission.STORAGE)
+        if (!LocationManagerCompat.isLocationEnabled(context.getSystemService(LocationManager::class.java))) {
+            add(AppPermission.LOCATION_SERVICE)
+        }
         if (!context.packageManager.isAutoRevokeWhitelisted) add(AppPermission.AUTO_RESET)
         if (!AndroidHomeRole.isHeld(context)) add(AppPermission.HOME)
     }

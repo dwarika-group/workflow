@@ -16,15 +16,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class MatchFaceUseCaseTest {
-    private class VectorCrop(val vector: FloatArray) : FaceCrop {
-        override fun encode() = ByteArray(0)
-    }
+    private class VectorCrop(val vector: FloatArray) : FaceCrop
 
     private fun vector(angle: Double) = floatArrayOf(cos(angle).toFloat(), sin(angle).toFloat())
 
     private fun similarity(target: Double) = Math.acos(target)
 
-    private fun face(vector: FloatArray) = CapturedFace(vector, VectorCrop(vector))
+    private fun face(vector: FloatArray) = CapturedFace(vector)
 
     private fun gallery(entries: List<GalleryEntry>) = object : FaceGallery {
         override suspend fun entries() = entries

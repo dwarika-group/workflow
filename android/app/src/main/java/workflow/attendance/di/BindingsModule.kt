@@ -16,7 +16,6 @@ import workflow.attendance.data.repository.FaceRepository
 import workflow.attendance.data.repository.PunchRepository
 import workflow.attendance.data.scan.MlKitQrAnalyzerFactory
 import workflow.attendance.data.scan.QrAnalyzerFactory
-import workflow.attendance.data.system.AndroidNetworkStatus
 import workflow.attendance.data.system.AndroidPermissionStatus
 import workflow.attendance.domain.attendance.DeviceZone
 import workflow.attendance.domain.attendance.PunchLedger
@@ -25,7 +24,6 @@ import workflow.attendance.domain.face.FaceGallery
 import workflow.attendance.domain.location.PositionMonitor
 import workflow.attendance.domain.pairing.DevicePairing
 import workflow.attendance.domain.session.SessionSource
-import workflow.attendance.domain.system.NetworkStatus
 import workflow.attendance.domain.system.PermissionStatus
 
 @Module
@@ -39,7 +37,6 @@ abstract class BindingsModule {
     @Binds abstract fun ledger(repository: PunchRepository): PunchLedger
     @Binds abstract fun position(monitor: DevicePositionMonitor): PositionMonitor
     @Binds abstract fun permissions(status: AndroidPermissionStatus): PermissionStatus
-    @Binds abstract fun network(status: AndroidNetworkStatus): NetworkStatus
     @Binds abstract fun qrAnalyzers(factory: MlKitQrAnalyzerFactory): QrAnalyzerFactory
     @Binds abstract fun faceAnalyzers(factory: MlKitFaceAnalyzerFactory): FaceAnalyzerFactory
     @Binds abstract fun gallery(repository: FaceRepository): FaceGallery

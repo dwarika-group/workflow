@@ -18,9 +18,6 @@ interface FaceDao {
     @Query("SELECT * FROM faces WHERE employee_id = :employeeId AND type = 'LOCAL'")
     suspend fun learned(employeeId: String): List<FaceEntity>
 
-    @Query("SELECT data FROM faces WHERE employee_id = :employeeId")
-    suspend fun paths(employeeId: String): List<String>
-
     @Query("SELECT COUNT(*) FROM faces WHERE employee_id = :employeeId AND type = 'SERVER'")
     suspend fun serverCount(employeeId: String): Int
 

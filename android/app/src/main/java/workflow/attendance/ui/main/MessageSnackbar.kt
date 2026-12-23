@@ -110,10 +110,8 @@ private fun messageText(message: KioskMessage): String = when (message) {
     KioskMessage.OtherDeviceQr -> stringResource(R.string.message_other_device_qr)
     is KioskMessage.PairingRefused -> message.reason
     KioskMessage.ServerUnreachable -> stringResource(R.string.message_server_unreachable)
-    KioskMessage.LocationDisabled -> stringResource(R.string.message_location_disabled)
     KioskMessage.WaitingForGps -> stringResource(R.string.message_waiting_for_gps)
     is KioskMessage.OutsideLockedArea -> stringResource(R.string.message_outside_locked_area, message.distanceMeters)
-    KioskMessage.Offline -> stringResource(R.string.message_offline)
     is KioskMessage.Ready -> stringResource(R.string.message_ready)
     is KioskMessage.Recognised -> stringResource(
         if (message.status == PunchStatus.IN) R.string.message_checked_in else R.string.message_checked_out,
@@ -128,8 +126,8 @@ private fun permissionName(permission: AppPermission): String = stringResource(
     when (permission) {
         AppPermission.CAMERA -> R.string.permission_camera
         AppPermission.PRECISE_LOCATION -> R.string.permission_location
-        AppPermission.STORAGE -> R.string.permission_storage
         AppPermission.AUTO_RESET -> R.string.permission_auto_reset
+        AppPermission.LOCATION_SERVICE -> R.string.permission_location_service
         AppPermission.HOME -> R.string.permission_home
     },
 )

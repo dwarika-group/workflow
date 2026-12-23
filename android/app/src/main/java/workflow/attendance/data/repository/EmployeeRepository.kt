@@ -31,7 +31,6 @@ class EmployeeRepository @Inject constructor(
     private val clock: Clock,
 ) {
     private val processedPhotos = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val restored = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val directoryRevision = AtomicLong()
     private val syncLock = Mutex()
 
@@ -129,7 +128,6 @@ class EmployeeRepository @Inject constructor(
                 }
                 if (row.id in photoChanged) processedPhotos.remove(row.id)
                 if (row.id in photoChanged || !faces.hasServerPhoto(row.id)) refreshPhoto(row)
-                if (restored.add(row.id)) faces.restoreCaptures(row.id)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

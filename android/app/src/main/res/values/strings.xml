@@ -5,7 +5,7 @@
     <string name="action_allow">Allow</string>
     <string name="permission_camera">Camera</string>
     <string name="permission_location">Location</string>
-    <string name="permission_storage">Storage</string>
+    <string name="permission_location_service">GPS</string>
     <string name="permission_auto_reset">Unused apps</string>
     <string name="permission_home">Home app</string>
     <string name="message_permission_missing">%1$s permission needed.</string>
@@ -17,10 +17,8 @@
     <string name="message_invalid_qr">Not a valid pairing QR code.</string>
     <string name="message_other_device_qr">QR code of another device.</string>
     <string name="message_server_unreachable">Server could not be reached.</string>
-    <string name="message_location_disabled">Turn on the device location.</string>
     <string name="message_waiting_for_gps">Waiting for the GPS signal.</string>
     <string name="message_outside_locked_area">Device moved %1$d m away.</string>
-    <string name="message_offline">Attendance syncs once online.</string>
     <string name="message_ready">Look at the camera to scan.</string>
     <string name="message_checked_in">%1$s checked IN.</string>
     <string name="message_checked_out">%1$s checked OUT.</string>

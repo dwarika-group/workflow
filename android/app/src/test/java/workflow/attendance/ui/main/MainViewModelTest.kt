@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -42,7 +43,6 @@ import workflow.attendance.domain.pairing.PairingResult
 import workflow.attendance.domain.session.SessionSource
 import workflow.attendance.domain.session.SessionState
 import workflow.attendance.domain.system.AppPermission
-import workflow.attendance.domain.system.NetworkStatus
 import workflow.attendance.domain.system.PermissionStatus
 import java.time.Clock
 import java.time.Instant
@@ -56,7 +56,6 @@ class MainViewModelTest {
 
     private val session = MutableStateFlow<SessionState>(SessionState.Unpaired(null))
     private val place = MutableStateFlow<PositionState>(PositionState.Locked(0.0))
-    private val online = MutableStateFlow(true)
     private var missing = emptyList<AppPermission>()
     private var pairingResult: PairingResult = PairingResult.Paired("Front Gate")
     private val pairingCalls = mutableListOf<PairingPayload>()
@@ -72,9 +71,7 @@ class MainViewModelTest {
         }
     }
 
-    private class VectorCrop(val vector: FloatArray) : FaceCrop {
-        override fun encode() = ByteArray(0)
-    }
+    private class VectorCrop(val vector: FloatArray) : FaceCrop
 
     private val encoder = object : FaceEncoder {
         override fun embed(crop: FaceCrop) = (crop as VectorCrop).vector
@@ -130,9 +127,6 @@ class MainViewModelTest {
         },
         permissions = object : PermissionStatus {
             override fun missing() = this@MainViewModelTest.missing
-        },
-        network = object : NetworkStatus {
-            override val online: StateFlow<Boolean> = this@MainViewModelTest.online
         },
         clock = clock,
         zone = zone,
@@ -297,19 +291,18 @@ class MainViewModelTest {
         assertEquals(KioskMessage.OutsideLockedArea(120, 50), vm.state.value.message)
         place.value = PositionState.Disabled
         advanceUntilIdle()
-        assertEquals(KioskMessage.LocationDisabled, vm.state.value.message)
+        assertEquals(
+            KioskMessage.PermissionsMissing(
+                listOf(PermissionRequest(AppPermission.LOCATION_SERVICE, PermissionAction.TURN_ON_LOCATION)),
+            ),
+            vm.state.value.message,
+        )
+        assertEquals(Tone.ERROR, vm.state.value.tone)
+        assertFalse(vm.state.value.cameraOn)
+        vm.onPermissionAction(PermissionRequest(AppPermission.LOCATION_SERVICE, PermissionAction.TURN_ON_LOCATION))
+        assertEquals(MainEffect.OpenLocationSettings, vm.effect.first())
         place.value = PositionState.Locked(3.0)
         advanceUntilIdle()
-        assertTrue(vm.state.value.faceScanEnabled)
-    }
-
-    @Test
-    fun offlineIsAWarningButScanningContinues() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
-        online.value = false
-        advanceUntilIdle()
-        assertEquals(KioskMessage.Offline, vm.state.value.message)
-        assertEquals(Tone.WARNING, vm.state.value.tone)
         assertTrue(vm.state.value.faceScanEnabled)
     }
 
@@ -433,7 +426,7 @@ class MainViewModelTest {
             listOf(
                 PermissionRequest(AppPermission.CAMERA, PermissionAction.GRANT),
                 PermissionRequest(AppPermission.PRECISE_LOCATION, PermissionAction.GRANT),
-                PermissionRequest(AppPermission.STORAGE, PermissionAction.ALLOW_STORAGE),
+                PermissionRequest(AppPermission.LOCATION_SERVICE, PermissionAction.TURN_ON_LOCATION),
                 PermissionRequest(AppPermission.AUTO_RESET, PermissionAction.TURN_OFF_AUTO_RESET),
                 PermissionRequest(AppPermission.HOME, PermissionAction.SET_HOME),
             ),
@@ -456,7 +449,7 @@ class MainViewModelTest {
             listOf(
                 MainEffect.RequestPermission(AppPermission.CAMERA),
                 MainEffect.RequestPermission(AppPermission.PRECISE_LOCATION),
-                MainEffect.OpenStorageAccess,
+                MainEffect.OpenLocationSettings,
                 MainEffect.OpenAutoResetSettings,
                 MainEffect.RequestHomeRole,
             ),

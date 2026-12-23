@@ -35,7 +35,6 @@ import workflow.attendance.domain.pairing.PairingResult
 import workflow.attendance.domain.session.SessionSource
 import workflow.attendance.domain.session.SessionState
 import workflow.attendance.domain.system.AppPermission
-import workflow.attendance.domain.system.NetworkStatus
 import workflow.attendance.domain.system.PermissionStatus
 import java.time.Clock
 import java.time.Duration
@@ -54,7 +53,6 @@ class MainViewModel @Inject constructor(
     private val sessions: SessionSource,
     private val position: PositionMonitor,
     private val permissions: PermissionStatus,
-    private val network: NetworkStatus,
     private val clock: Clock,
     private val zone: DeviceZone,
 ) : ViewModel() {
@@ -79,7 +77,7 @@ class MainViewModel @Inject constructor(
 
     val state: StateFlow<MainUiState> = MutableStateFlow(MainUiState()).also { target ->
         viewModelScope.launch {
-            combine(local, sessions.session, position.state, network.online, ::resolve).collect { target.value = it }
+            combine(local, sessions.session, position.state, ::resolve).collect { target.value = it }
         }
     }.asStateFlow()
 
@@ -106,8 +104,8 @@ class MainViewModel @Inject constructor(
             when (request.action) {
                 PermissionAction.GRANT -> MainEffect.RequestPermission(request.permission)
                 PermissionAction.OPEN_SETTINGS -> MainEffect.OpenSettings
-                PermissionAction.ALLOW_STORAGE -> MainEffect.OpenStorageAccess
                 PermissionAction.TURN_OFF_AUTO_RESET -> MainEffect.OpenAutoResetSettings
+                PermissionAction.TURN_ON_LOCATION -> MainEffect.OpenLocationSettings
                 PermissionAction.SET_HOME -> MainEffect.RequestHomeRole
             },
         )
@@ -247,7 +245,6 @@ class MainViewModel @Inject constructor(
         local: LocalState,
         session: SessionState,
         place: PositionState,
-        online: Boolean,
     ): MainUiState {
         val mode = when (session) {
             SessionState.Loading -> KioskMode.LOADING
@@ -255,15 +252,18 @@ class MainViewModel @Inject constructor(
             is SessionState.Unpaired -> KioskMode.PAIRING
         }
         val lens = if (mode == KioskMode.ATTENDANCE) CameraLens.FRONT else CameraLens.BACK
-        val permitted = local.missing.isEmpty()
+        val missing = (local.missing + listOfNotNull(AppPermission.LOCATION_SERVICE.takeIf { place == PositionState.Disabled }))
+            .distinct()
+            .sorted()
+        val permitted = missing.isEmpty()
         val located = place is PositionState.Locked
         val message = when {
-            !permitted -> KioskMessage.PermissionsMissing(local.missing.map { PermissionRequest(it, permissionAction(local, it)) })
+            !permitted -> KioskMessage.PermissionsMissing(missing.map { PermissionRequest(it, permissionAction(local, it)) })
             local.feedback != null -> local.feedback
             local.cameraFailed -> KioskMessage.CameraFailed
             mode == KioskMode.LOADING -> null
             mode == KioskMode.PAIRING -> pairingMessage(local, session as SessionState.Unpaired)
-            else -> attendanceMessage(place, online, (session as SessionState.Paired).deviceName)
+            else -> attendanceMessage(place, (session as SessionState.Paired).deviceName)
         }
         return MainUiState(
             mode = mode,
@@ -284,20 +284,19 @@ class MainViewModel @Inject constructor(
         else -> KioskMessage.ScanPairingCode
     }
 
-    private fun attendanceMessage(place: PositionState, online: Boolean, deviceName: String): KioskMessage = when (place) {
-        PositionState.Unavailable, PositionState.Searching -> KioskMessage.WaitingForGps
-        PositionState.Disabled -> KioskMessage.LocationDisabled
+    private fun attendanceMessage(place: PositionState, deviceName: String): KioskMessage = when (place) {
+        PositionState.Unavailable, PositionState.Searching, PositionState.Disabled -> KioskMessage.WaitingForGps
         is PositionState.Outside -> KioskMessage.OutsideLockedArea(
             place.distanceMeters.roundToInt(),
             PositionLock.LOCK_RADIUS_METERS.roundToInt(),
         )
-        is PositionState.Locked -> if (online) KioskMessage.Ready(deviceName) else KioskMessage.Offline
+        is PositionState.Locked -> KioskMessage.Ready(deviceName)
     }
 
     private fun permissionAction(local: LocalState, permission: AppPermission): PermissionAction = when {
         permission == AppPermission.HOME -> PermissionAction.SET_HOME
         permission == AppPermission.AUTO_RESET -> PermissionAction.TURN_OFF_AUTO_RESET
-        permission !in RUNTIME -> PermissionAction.ALLOW_STORAGE
+        permission == AppPermission.LOCATION_SERVICE -> PermissionAction.TURN_ON_LOCATION
         local.requestsFor(permission) >= MAX_PERMISSION_PROMPTS -> PermissionAction.OPEN_SETTINGS
         else -> PermissionAction.GRANT
     }
@@ -330,6 +329,5 @@ class MainViewModel @Inject constructor(
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private const val MINUTE_MILLIS = 60_000L
         const val MAX_PERMISSION_PROMPTS = 2
-        private val RUNTIME = setOf(AppPermission.CAMERA, AppPermission.PRECISE_LOCATION)
     }
 }

@@ -47,20 +47,12 @@ sealed interface KioskMessage {
         override val tone = Tone.ERROR
     }
 
-    data object LocationDisabled : KioskMessage {
-        override val tone = Tone.WARNING
-    }
-
     data object WaitingForGps : KioskMessage {
         override val tone = Tone.WARNING
     }
 
     data class OutsideLockedArea(val distanceMeters: Int, val radiusMeters: Int) : KioskMessage {
         override val tone = Tone.ERROR
-    }
-
-    data object Offline : KioskMessage {
-        override val tone = Tone.WARNING
     }
 
     data class Ready(val deviceName: String) : KioskMessage {
@@ -90,7 +82,7 @@ data class PermissionRequest(val permission: AppPermission, val action: Permissi
 enum class PermissionAction {
     GRANT,
     OPEN_SETTINGS,
-    ALLOW_STORAGE,
     TURN_OFF_AUTO_RESET,
+    TURN_ON_LOCATION,
     SET_HOME,
 }

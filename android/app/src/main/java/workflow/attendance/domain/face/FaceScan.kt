@@ -25,7 +25,7 @@ class FaceScan internal constructor(
         val worker = workers[frames.size]
         frames += jobScope.async(worker) {
             val embedding = encoder.embed(crop) ?: return@async null
-            MatchFaceUseCase.score(CapturedFace(embedding, crop), entries.await())
+            MatchFaceUseCase.score(CapturedFace(embedding), entries.await())
         }
         frames.size
     }

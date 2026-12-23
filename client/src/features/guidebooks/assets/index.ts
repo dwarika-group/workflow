@@ -49,12 +49,12 @@ const guides: GuideDefinition[] = [
         type: 'basics',
     },
     {
-        key: 'licenses',
-        title: 'Licenses',
+        key: 'license',
+        title: 'License',
         description:
             'See the open-source software, hosted services, fonts and icons the app uses, and the licence or terms each one comes under.',
         date: '26-12-2026',
-        file: 'licenses.md',
+        file: 'license.md',
         type: 'basics',
     },
     {

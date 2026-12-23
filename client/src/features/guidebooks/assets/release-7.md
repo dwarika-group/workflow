@@ -28,7 +28,7 @@
 - Paired phones load the employee list with photos and send check-ins and check-outs, which appear in attendance records straight away.
 - The **Devices** tab sorts devices by name, A to Z or Z to A.
 
-- A new **Licenses** guidebook lists the software, services, fonts and icons the app uses, with their licences.
+- A new **License** guidebook lists the software, services, fonts and icons the app uses, with their licences.
 
 ### Changed
 

@@ -46,7 +46,7 @@ describe('guidebooks submodules', () => {
                 'note',
                 'engineering',
                 'tips',
-                'licenses',
+                'license',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
             expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(7);
@@ -79,7 +79,7 @@ describe('guidebooks submodules', () => {
         const audited = new Set([
             'account',
             'note',
-            'licenses',
+            'license',
             'CHECKLISTS',
             'CHAINLISTS',
             'PIPELINES',

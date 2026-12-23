@@ -1,0 +1,24 @@
+package workflow.attendance.data.remote.api
+
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.http.Streaming
+import retrofit2.http.Url
+import workflow.attendance.data.remote.dto.PunchDto
+
+interface DeviceApi {
+    @GET("attendance/devices/{deviceId}/employees")
+    suspend fun employees(@Path("deviceId") deviceId: String, @Query("page") page: Int): Response<ResponseBody>
+
+    @POST("attendance/devices/{deviceId}/records/create")
+    suspend fun createRecords(@Path("deviceId") deviceId: String, @Body punches: List<PunchDto>): Response<ResponseBody>
+
+    @Streaming
+    @GET
+    suspend fun photo(@Url url: String): Response<ResponseBody>
+}

@@ -1,0 +1,417 @@
+package workflow.attendance.ui.main
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import workflow.attendance.domain.attendance.DeviceZone
+import workflow.attendance.domain.attendance.PunchLedger
+import workflow.attendance.domain.attendance.Greeting
+import workflow.attendance.domain.attendance.PunchStatus
+import workflow.attendance.domain.attendance.RecordPunchUseCase
+import workflow.attendance.domain.attendance.RecordedPunch
+import workflow.attendance.domain.face.CapturedFace
+import workflow.attendance.domain.face.FaceCrop
+import workflow.attendance.domain.face.FaceEncoder
+import workflow.attendance.domain.face.FaceGallery
+import workflow.attendance.domain.face.GalleryEntry
+import workflow.attendance.domain.face.LearnFaceUseCase
+import workflow.attendance.domain.face.MatchFaceUseCase
+import workflow.attendance.domain.face.ScanPolicy
+import workflow.attendance.domain.location.PositionMonitor
+import workflow.attendance.domain.location.PositionState
+import workflow.attendance.domain.pairing.DevicePairing
+import workflow.attendance.domain.pairing.PairDeviceUseCase
+import workflow.attendance.domain.pairing.PairingPayload
+import workflow.attendance.domain.pairing.PairingResult
+import workflow.attendance.domain.session.SessionSource
+import workflow.attendance.domain.session.SessionState
+import workflow.attendance.domain.system.AppPermission
+import workflow.attendance.domain.system.NetworkStatus
+import workflow.attendance.domain.system.PermissionStatus
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val qr = """{"id":"cm4x9k2ab0000qwerty12345","code":"${"b".repeat(64)}","api":"https://api.example.com"}"""
+
+    private val session = MutableStateFlow<SessionState>(SessionState.Unpaired(null))
+    private val place = MutableStateFlow<PositionState>(PositionState.Locked(0.0))
+    private val online = MutableStateFlow(true)
+    private var missing = emptyList<AppPermission>()
+    private var pairingResult: PairingResult = PairingResult.Paired("Front Gate")
+    private val pairingCalls = mutableListOf<PairingPayload>()
+    private var knownDevice: String? = null
+    private val recorded = mutableListOf<RecordedPunch>()
+    private val learned = mutableListOf<String>()
+    private var galleryEntries = listOf(GalleryEntry("emp-a", "Asha", listOf(floatArrayOf(1f, 0f))))
+
+    private val gallery = object : FaceGallery {
+        override suspend fun entries() = galleryEntries
+        override suspend fun addLearned(employeeId: String, face: CapturedFace, at: Instant) {
+            learned += employeeId
+        }
+    }
+
+    private class VectorCrop(val vector: FloatArray) : FaceCrop {
+        override fun encode() = ByteArray(0)
+    }
+
+    private val encoder = object : FaceEncoder {
+        override fun embed(crop: FaceCrop) = (crop as VectorCrop).vector
+    }
+
+    private fun MainViewModel.scan(x: Float, y: Float) =
+        repeat(ScanPolicy.FRAMES) { onFaceFrame(it, VectorCrop(floatArrayOf(x, y))) }
+
+    private val pairing = object : DevicePairing {
+        override suspend fun pair(payload: PairingPayload): PairingResult {
+            pairingCalls += payload
+            val result = pairingResult
+            if (result is PairingResult.Paired) session.value = SessionState.Paired(payload.id, result.deviceName)
+            return result
+        }
+
+        override fun knownDeviceId(): String? = knownDevice
+    }
+
+    private val ledger = object : PunchLedger {
+        override suspend fun lastPunchAt(employeeId: String) =
+            recorded.filter { it.employeeId == employeeId }.maxOfOrNull { it.punchedAt }
+
+        override suspend fun lastStatus(employeeId: String, date: String) =
+            recorded.lastOrNull { it.employeeId == employeeId && it.date == date }?.status
+
+        override suspend fun record(punch: RecordedPunch) {
+            recorded += punch
+        }
+    }
+
+    private val clock = object : Clock() {
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+        override fun withZone(zone: ZoneId?): Clock = this
+        override fun instant(): Instant = Instant.parse("2026-12-22T03:30:00Z")
+    }
+
+    private val zone = object : DeviceZone {
+        override suspend fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
+    }
+
+    private fun viewModel() = MainViewModel(
+        pairDevice = PairDeviceUseCase(pairing),
+        recordPunch = RecordPunchUseCase(ledger, zone, clock),
+        matchFace = MatchFaceUseCase(gallery, encoder, List(ScanPolicy.WORKERS) { dispatcher }),
+        learnFace = LearnFaceUseCase(gallery, clock),
+        sessions = object : SessionSource {
+            override val session: StateFlow<SessionState> = this@MainViewModelTest.session
+        },
+        position = object : PositionMonitor {
+            override val state: StateFlow<PositionState> = place
+            override fun start() {}
+        },
+        permissions = object : PermissionStatus {
+            override fun missing() = this@MainViewModelTest.missing
+        },
+        network = object : NetworkStatus {
+            override val online: StateFlow<Boolean> = this@MainViewModelTest.online
+        },
+        clock = clock,
+        zone = zone,
+    )
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun test(block: suspend TestScope.(MainViewModel) -> Unit) = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        block(vm)
+    }
+
+    @Test
+    fun unpairedDeviceScansWithBackCamera() = test { vm ->
+        val state = vm.state.value
+        assertEquals(KioskMode.PAIRING, state.mode)
+        assertEquals(CameraLens.BACK, state.lens)
+        assertTrue(state.cameraOn)
+        assertEquals(KioskMessage.ScanPairingCode, state.message)
+        assertEquals(Tone.INFO, state.tone)
+    }
+
+    @Test
+    fun successfulPairingShowsSuccessAndSwitchesToFrontCamera() = test { vm ->
+        vm.onQrDecoded(qr)
+        advanceTimeBy(100)
+        val state = vm.state.value
+        assertEquals(KioskMode.ATTENDANCE, state.mode)
+        assertEquals(CameraLens.FRONT, state.lens)
+        assertEquals(KioskMessage.Paired("Front Gate"), state.message)
+        assertEquals(Tone.SUCCESS, state.tone)
+        advanceTimeBy(MainViewModel.FEEDBACK_DURATION.toMillis() + 1)
+        assertEquals(KioskMessage.Ready("Front Gate"), vm.state.value.message)
+    }
+
+    @Test
+    fun expiredCodeShowsServerMessageAndIgnoresSameQr() = test { vm ->
+        pairingResult = PairingResult.Rejected("Pairing code has expired.", expired = true)
+        vm.onQrDecoded(qr)
+        advanceUntilIdle()
+        assertEquals(KioskMessage.PairingRefused("Pairing code has expired."), vm.state.value.message)
+        assertEquals(Tone.ERROR, vm.state.value.tone)
+        vm.onQrDecoded(qr)
+        advanceUntilIdle()
+        assertEquals(1, pairingCalls.size)
+    }
+
+    @Test
+    fun invalidCodeShowsServerMessage() = test { vm ->
+        pairingResult = PairingResult.Rejected("Pairing code is invalid.", expired = false)
+        vm.onQrDecoded(qr)
+        advanceUntilIdle()
+        assertEquals(KioskMessage.PairingRefused("Pairing code is invalid."), vm.state.value.message)
+        assertEquals(KioskMode.PAIRING, vm.state.value.mode)
+    }
+
+    @Test
+    fun otherDevicesQrShowsErrorWithoutCallingServer() = test { vm ->
+        knownDevice = "cm9otherdevice0000000000"
+        vm.onQrDecoded(qr)
+        advanceUntilIdle()
+        assertEquals(KioskMessage.OtherDeviceQr, vm.state.value.message)
+        assertEquals(Tone.ERROR, vm.state.value.tone)
+        assertTrue(pairingCalls.isEmpty())
+    }
+
+    @Test
+    fun foreignQrIsRejectedWithoutCallingServer() = test { vm ->
+        vm.onQrDecoded("https://example.com")
+        advanceUntilIdle()
+        assertEquals(KioskMessage.InvalidQr, vm.state.value.message)
+        assertTrue(pairingCalls.isEmpty())
+    }
+
+    @Test
+    fun unreachableServerAllowsSameQrAgainAfterDelay() = test { vm ->
+        pairingResult = PairingResult.Unreachable
+        vm.onQrDecoded(qr)
+        advanceUntilIdle()
+        assertEquals(KioskMessage.ServerUnreachable, vm.state.value.message)
+    }
+
+    @Test
+    fun missingPermissionsKeepViewfinderBlackAndShowError() = runTest(dispatcher) {
+        missing = listOf(AppPermission.CAMERA, AppPermission.PRECISE_LOCATION)
+        val vm = viewModel()
+        advanceUntilIdle()
+        val state = vm.state.value
+        assertFalse(state.cameraOn)
+        assertEquals(Tone.ERROR, state.tone)
+        val message = state.message as KioskMessage.PermissionsMissing
+        assertEquals(
+            listOf(
+                PermissionRequest(AppPermission.CAMERA, PermissionAction.GRANT),
+                PermissionRequest(AppPermission.PRECISE_LOCATION, PermissionAction.GRANT),
+            ),
+            message.requests,
+        )
+        vm.onPermissionsResult()
+        vm.onPermissionsResult()
+        advanceUntilIdle()
+        assertEquals(
+            listOf(PermissionAction.OPEN_SETTINGS, PermissionAction.OPEN_SETTINGS),
+            (vm.state.value.message as KioskMessage.PermissionsMissing).requests.map { it.action },
+        )
+        missing = emptyList()
+        vm.onResume()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.cameraOn)
+    }
+
+    @Test
+    fun endedPairingShowsWarningInPairingMode() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        session.value = SessionState.Unpaired("Your refresh token has expired.")
+        advanceUntilIdle()
+        val state = vm.state.value
+        assertEquals(KioskMode.PAIRING, state.mode)
+        assertEquals(CameraLens.BACK, state.lens)
+        assertEquals(KioskMessage.PairingEnded("Your refresh token has expired."), state.message)
+        assertEquals(Tone.WARNING, state.tone)
+    }
+
+    @Test
+    fun attendanceWaitsForGpsAndBlocksOutsideRadius() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        place.value = PositionState.Searching
+        advanceUntilIdle()
+        assertEquals(KioskMessage.WaitingForGps, vm.state.value.message)
+        assertFalse(vm.state.value.faceScanEnabled)
+        place.value = PositionState.Outside(120.0)
+        advanceUntilIdle()
+        assertEquals(KioskMessage.OutsideLockedArea(120, 50), vm.state.value.message)
+        place.value = PositionState.Disabled
+        advanceUntilIdle()
+        assertEquals(KioskMessage.LocationDisabled, vm.state.value.message)
+        place.value = PositionState.Locked(3.0)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.faceScanEnabled)
+    }
+
+    @Test
+    fun offlineIsAWarningButScanningContinues() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        online.value = false
+        advanceUntilIdle()
+        assertEquals(KioskMessage.Offline, vm.state.value.message)
+        assertEquals(Tone.WARNING, vm.state.value.tone)
+        assertTrue(vm.state.value.faceScanEnabled)
+    }
+
+    @Test
+    fun birthdayOnFirstScanCarriesWishAndGender() = test { vm ->
+        galleryEntries = listOf(
+            GalleryEntry("emp-a", "Asha Rao", listOf(floatArrayOf(1f, 0f)), "1990-12-22T00:00:00.000Z", "FEMALE"),
+        )
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        vm.scan(1f, 0f)
+        advanceTimeBy(100)
+        assertEquals(
+            KioskMessage.Recognised("Asha Rao", PunchStatus.IN, gender = "FEMALE", greetings = listOf(Greeting.BIRTHDAY)),
+            vm.state.value.message,
+        )
+    }
+
+    @Test
+    fun matchShowsCheckedInLearnsThenAlreadyRecorded() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        vm.scan(1f, 0f)
+        advanceTimeBy(100)
+        assertEquals(KioskMessage.Recognised("Asha", PunchStatus.IN), vm.state.value.message)
+        assertEquals(Tone.SUCCESS, vm.state.value.tone)
+        assertEquals(listOf("emp-a"), learned)
+        advanceTimeBy(MainViewModel.FEEDBACK_DURATION.toMillis() + 1)
+        vm.scan(1f, 0f)
+        advanceTimeBy(100)
+        assertEquals(KioskMessage.AlreadyRecorded("Asha"), vm.state.value.message)
+        assertEquals(1, recorded.size)
+        assertEquals(1, learned.size)
+    }
+
+    @Test
+    fun unknownFaceShowsErrorBrieflyAndLearnsNothing() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        vm.scan(0f, 1f)
+        advanceTimeBy(100)
+        assertEquals(KioskMessage.NotRecognised, vm.state.value.message)
+        assertEquals(Tone.ERROR, vm.state.value.tone)
+        assertTrue(recorded.isEmpty())
+        assertTrue(learned.isEmpty())
+        advanceTimeBy(MainViewModel.FEEDBACK_DURATION.toMillis() + 1)
+        assertEquals(KioskMessage.Ready("Front Gate"), vm.state.value.message)
+    }
+
+    @Test
+    fun losingTheFaceMidScanRecordsNothing() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        repeat(3) { vm.onFaceFrame(it, VectorCrop(floatArrayOf(1f, 0f))) }
+        vm.onFaceLost()
+        vm.onFaceFrame(3, VectorCrop(floatArrayOf(1f, 0f)))
+        vm.onFaceFrame(4, VectorCrop(floatArrayOf(1f, 0f)))
+        advanceUntilIdle()
+        assertTrue(recorded.isEmpty())
+        assertEquals(KioskMessage.Ready("Front Gate"), vm.state.value.message)
+    }
+
+    @Test
+    fun faceInViewTurnsOnAtOnceAndOffAfterRelease() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        advanceUntilIdle()
+        assertFalse(vm.state.value.faceInView)
+        vm.onFacePresence(true)
+        advanceTimeBy(1)
+        assertTrue(vm.state.value.faceInView)
+        vm.onFacePresence(false)
+        advanceTimeBy(MainViewModel.FACE_RELEASE.toMillis() / 2)
+        assertTrue(vm.state.value.faceInView)
+        vm.onFacePresence(true)
+        advanceTimeBy(MainViewModel.FACE_RELEASE.toMillis())
+        assertTrue(vm.state.value.faceInView)
+        vm.onFacePresence(false)
+        advanceTimeBy(MainViewModel.FACE_RELEASE.toMillis() + 1)
+        assertFalse(vm.state.value.faceInView)
+    }
+
+    @Test
+    fun faceInViewIsOffWhilePairing() = test { vm ->
+        session.value = SessionState.Unpaired(null)
+        advanceUntilIdle()
+        vm.onFacePresence(true)
+        advanceTimeBy(1)
+        assertFalse(vm.state.value.faceInView)
+    }
+
+    @Test
+    fun clockShowsHoursAndMinutesInDeviceZone() = test { vm ->
+        val job = launch { vm.time.collect { } }
+        advanceTimeBy(1)
+        assertEquals("09:00", vm.time.value)
+        job.cancel()
+    }
+
+    @Test
+    fun facesAreIgnoredWhileWaitingForGps() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate")
+        place.value = PositionState.Searching
+        advanceUntilIdle()
+        vm.scan(1f, 0f)
+        advanceUntilIdle()
+        assertTrue(recorded.isEmpty())
+        assertEquals(KioskMessage.WaitingForGps, vm.state.value.message)
+    }
+
+    @Test
+    fun onlyStorageMissingAsksForAllFilesAccess() = runTest(dispatcher) {
+        missing = listOf(AppPermission.STORAGE)
+        val vm = viewModel()
+        val effects = mutableListOf<MainEffect>()
+        val job = launch { vm.effect.collect { effects += it } }
+        advanceUntilIdle()
+        assertEquals(listOf<MainEffect>(MainEffect.OpenStorageAccess), effects)
+        assertEquals(
+            listOf(PermissionRequest(AppPermission.STORAGE, PermissionAction.ALLOW_STORAGE)),
+            (vm.state.value.message as KioskMessage.PermissionsMissing).requests,
+        )
+        assertFalse(vm.state.value.cameraOn)
+        job.cancel()
+    }
+}

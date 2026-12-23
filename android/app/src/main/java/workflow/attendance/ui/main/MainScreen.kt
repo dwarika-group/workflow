@@ -1,0 +1,143 @@
+package workflow.attendance.ui.main
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import workflow.attendance.data.face.FaceAnalyzerFactory
+import workflow.attendance.data.face.FaceFrameListener
+import workflow.attendance.data.scan.QrAnalyzerFactory
+import workflow.attendance.data.speech.MessageSpeaker
+import workflow.attendance.data.system.AndroidPermissionStatus
+import workflow.attendance.domain.face.FaceCrop
+import workflow.attendance.ui.theme.Black
+import workflow.attendance.ui.theme.White
+
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel,
+    qrAnalyzers: QrAnalyzerFactory,
+    faceAnalyzers: FaceAnalyzerFactory,
+    speaker: MessageSpeaker,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val time by viewModel.time.collectAsStateWithLifecycle()
+    val snackbars = state.message?.let { snackbarItems(it) }.orEmpty()
+    val spoken = spokenReply(state.message)
+    LaunchedEffect(state.message) { speaker.speak(spoken) }
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { viewModel.onPermissionsResult() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.effect.collect { effect ->
+            when (effect) {
+                MainEffect.RequestPermissions -> permissionLauncher.launch(AndroidPermissionStatus.RUNTIME_PERMISSIONS)
+                MainEffect.OpenSettings -> context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                MainEffect.OpenStorageAccess -> context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
+
+    val scanningQr = state.mode == KioskMode.PAIRING && state.cameraOn
+    val scanningFaces = state.mode == KioskMode.ATTENDANCE && state.cameraOn
+    val analyzer = remember(scanningQr, scanningFaces) {
+        when {
+            scanningQr -> qrAnalyzers.create(viewModel::onQrDecoded)
+            scanningFaces -> faceAnalyzers.create(
+                enabled = { viewModel.state.value.faceScanEnabled },
+                listener = object : FaceFrameListener {
+                    override fun onFaceFrame(index: Int, crop: FaceCrop) = viewModel.onFaceFrame(index, crop)
+                    override fun onFaceLost() = viewModel.onFaceLost()
+                    override fun onFacePresence(present: Boolean) = viewModel.onFacePresence(present)
+                },
+            )
+            else -> null
+        }
+    }
+    DisposableEffect(analyzer) {
+        onDispose { analyzer?.close() }
+    }
+
+    val window = LocalActivity.current?.window
+    LaunchedEffect(window, state.faceInView) {
+        window ?: return@LaunchedEffect
+        window.attributes = window.attributes.apply {
+            screenBrightness = if (state.faceInView) FULL_BRIGHTNESS else DIM_BRIGHTNESS
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(if (state.faceInView) White else Black),
+    ) {
+        val side = minOf(maxWidth, maxHeight) * ViewfinderDefaults.SIZE_FRACTION
+        Viewfinder(
+            side = side,
+            tone = state.tone,
+            cameraOn = state.cameraOn,
+            lens = state.lens,
+            analyzer = analyzer,
+            icon = when (state.message) {
+                is KioskMessage.Recognised -> ViewfinderIcon.VERIFIED
+                is KioskMessage.AlreadyRecorded -> ViewfinderIcon.HAND
+                KioskMessage.NotRecognised -> ViewfinderIcon.FACE_OFF
+                else -> null
+            },
+            clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && !state.faceInView },
+            onCameraStarted = viewModel::onCameraStarted,
+            onCameraFailed = viewModel::onCameraFailed,
+            modifier = Modifier.align(Alignment.Center),
+        )
+        if (snackbars.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                snackbars.forEach { item ->
+                    MessageSnackbar(item = item, onPermissionAction = viewModel::onPermissionAction)
+                }
+            }
+        }
+    }
+}
+
+private const val FULL_BRIGHTNESS = 1f
+private const val DIM_BRIGHTNESS = 0.25f

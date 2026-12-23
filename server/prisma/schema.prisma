@@ -945,12 +945,26 @@ model PipelineRepeating {
 }
 
 model AttendanceDevice {
-  id          String       @id() @default(cuid())
-  name        String       @db.VarChar(100)
-  timezone    String       @db.VarChar(50)
-  created_at  DateTime     @default(now())
-  updated_at  DateTime     @default(now()) @updatedAt()
-  attendances Attendance[]
+  id           String                        @id() @default(cuid())
+  name         String                        @db.VarChar(100)
+  timezone     String                        @db.VarChar(50)
+  created_at   DateTime                      @default(now())
+  updated_at   DateTime                      @default(now()) @updatedAt()
+  attendances  Attendance[]
+  screensavers AttendanceDeviceScreensaver[]
+}
+
+model AttendanceDeviceScreensaver {
+  id         String           @id() @default(cuid())
+  device_id  String
+  device     AttendanceDevice @relation(fields: [device_id], references: [id], onDelete: Cascade)
+  name       String           @db.VarChar(50)
+  data       String
+  created_at DateTime         @default(now())
+  updated_at DateTime         @default(now()) @updatedAt()
+
+  @@unique([device_id, data])
+  @@index([device_id, created_at])
 }
 
 model Attendance {

@@ -6,12 +6,15 @@ import logger from 'util/logger.util';
 import { DEVICE_ROOM } from './devices.constants';
 import { authenticateDevice } from './devices.auth.middleware';
 import { verifyDeviceAccess } from './devices.token';
-import type { ShapedDevice } from './devices.types';
+import type { ShapedDevice, ShapedScreensaver } from './devices.types';
 
 type DeviceEvents = {
     'attendance:device:create': { device: ShapedDevice };
     'attendance:device:modify': { device: ShapedDevice };
     'attendance:device:remove': { id: string };
+    'attendance:device:screensavers:create': { device_id: string; screensaver: ShapedScreensaver };
+    'attendance:device:screensavers:modify': { device_id: string; screensaver: ShapedScreensaver };
+    'attendance:device:screensavers:remove': { device_id: string; id: string };
 };
 
 export async function emitDeviceEvent<Event extends keyof DeviceEvents>(

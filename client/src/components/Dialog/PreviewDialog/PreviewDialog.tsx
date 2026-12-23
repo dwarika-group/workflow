@@ -7,15 +7,17 @@ import RecenterIcon from '@mui/icons-material/MyLocationTwoTone';
 import PrevPageIcon from '@mui/icons-material/ChevronLeftTwoTone';
 import NextPageIcon from '@mui/icons-material/ChevronRightTwoTone';
 import BrokenFileIcon from '@mui/icons-material/BrokenImageTwoTone';
+import PlayIcon from '@mui/icons-material/PlayArrowTwoTone';
+import PauseIcon from '@mui/icons-material/PauseTwoTone';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { OptionMenu, TooltipButton, OverlayIcon } from 'components';
 import { ContentDialog } from 'components/Dialog/ContentDialog';
 import { ConfirmDialog } from 'components/Dialog/ConfirmDialog';
-import { isPdfFile, isLocationFile } from 'providers/PreviewProvider/PreviewProvider.model';
+import { isPdfFile, isLocationFile, isVideoFile } from 'providers/PreviewProvider/PreviewProvider.model';
 import type { ResolvedPreviewFile, PreviewLocation } from 'providers/PreviewProvider/PreviewProvider.types';
-import { PDF_TARGET_HEIGHT, MAP_ZOOM, PAGE_ARROW_SX, previewFileKey } from './PreviewDialog.model';
+import { PDF_TARGET_HEIGHT, MAP_ZOOM, PAGE_ARROW_SX, PLAY_BUTTON_SX, previewFileKey } from './PreviewDialog.model';
 import { usePreviewDialogViewModel } from './PreviewDialog.viewmodel';
 import type { PreviewDialogProps } from './PreviewDialog.types';
 import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
@@ -41,7 +43,7 @@ function PreviewError({ file }: { file: ResolvedPreviewFile }) {
             }}
         >
             <BrokenFileIcon sx={{ fontSize: 40 }} />
-            <Typography variant="body2">{`Could not load ${isPdfFile(file) ? 'document' : 'photo'}`}</Typography>
+            <Typography variant="body2">{`Could not load ${isPdfFile(file) ? 'document' : isVideoFile(file) ? 'video' : 'photo'}`}</Typography>
         </Box>
     );
 }
@@ -68,6 +70,76 @@ function PreviewImage({ file }: { file: ResolvedPreviewFile }) {
                 bgcolor: 'action.hover',
             }}
         />
+    );
+}
+
+function PreviewVideo({ file }: { file: ResolvedPreviewFile }) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [broken, setBroken] = useState(false);
+    const [playing, setPlaying] = useState(false);
+    if (broken) return <PreviewError file={file} />;
+
+    const toggle = () => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (video.paused || video.ended) void video.play().catch(() => setPlaying(false));
+        else video.pause();
+    };
+
+    return (
+        <Box
+            sx={{
+                position: 'relative',
+                height: '100%',
+                '&:hover .preview-play, &:focus-within .preview-play': { opacity: 1 },
+            }}
+        >
+            <Box
+                component="video"
+                ref={videoRef}
+                src={file.src}
+                playsInline
+                disablePictureInPicture
+                disableRemotePlayback
+                controlsList="nodownload noplaybackrate noremoteplayback"
+                preload="metadata"
+                onClick={toggle}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => setPlaying(false)}
+                onError={() => setBroken(true)}
+                {...PROTECTED_IMAGE_PROPS}
+                sx={{
+                    ...PROTECTED_IMAGE_STYLE,
+                    display: 'block',
+                    height: '100%',
+                    width: 'auto',
+                    flexShrink: 0,
+                    borderRadius: 1,
+                    objectFit: 'cover',
+                    bgcolor: 'action.hover',
+                    cursor: 'pointer',
+                }}
+            />
+            <Box
+                className="preview-play"
+                sx={(theme) => ({
+                    ...PLAY_BUTTON_SX,
+                    opacity: playing ? 0 : 1,
+                    transition: theme.transitions.create('opacity'),
+                })}
+            >
+                <OverlayIcon>
+                    <TooltipButton
+                        label={playing ? 'Pause' : 'Play'}
+                        aria-label={playing ? 'pause' : 'play'}
+                        onClick={toggle}
+                    >
+                        {playing ? <PauseIcon /> : <PlayIcon />}
+                    </TooltipButton>
+                </OverlayIcon>
+            </Box>
+        </Box>
     );
 }
 
@@ -260,6 +332,8 @@ export default function PreviewDialog({
                                     <PreviewError file={file} />
                                 ) : isPdfFile(file) ? (
                                     <PreviewPdf file={file} pageNumber={pageFor(fileKey)} />
+                                ) : isVideoFile(file) ? (
+                                    <PreviewVideo file={file} />
                                 ) : (
                                     <PreviewImage file={file} />
                                 )}

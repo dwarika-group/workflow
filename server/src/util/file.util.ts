@@ -14,6 +14,14 @@ export interface StoredFile {
     contentType: string;
 }
 
+export const generateFilename = (ext: string): string => {
+    const random = Math.floor(Math.random() * 10 ** 13)
+        .toString()
+        .padStart(13, '0');
+    const millis = Date.now().toString();
+    return `${random}${millis}.${ext}`;
+};
+
 const isMissing = (e: unknown): boolean => e instanceof BlobError && e.code === 'not_found';
 
 export const putStoredFile = async (file: StoredFile, buffer: Buffer): Promise<void> => {
@@ -23,6 +31,16 @@ export const putStoredFile = async (file: StoredFile, buffer: Buffer): Promise<v
     }
     await fs.promises.mkdir(path.dirname(file.path), { recursive: true });
     await fs.promises.writeFile(file.path, buffer);
+};
+
+export const putStoredFileFromPath = async (file: StoredFile, source: string, size: number): Promise<void> => {
+    if (blob) {
+        const body = Readable.toWeb(fs.createReadStream(source)) as ReadableStream<Uint8Array>;
+        await blob.put(file.key, body, { contentType: file.contentType, size });
+        return;
+    }
+    await fs.promises.mkdir(path.dirname(file.path), { recursive: true });
+    await fs.promises.copyFile(source, file.path);
 };
 
 export const copyStoredFile = async (from: StoredFile, to: StoredFile): Promise<void> => {

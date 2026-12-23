@@ -3,9 +3,10 @@ import { api } from 'services/apiClient';
 import { getRecord, putRecord, deleteRecords } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import { useOptionalAuthContext } from 'providers/AuthProvider';
-import { isChainlistFilePath, isEmployeeFilePath } from 'utils/attachmentUrl';
+import { isChainlistFilePath, isDeviceScreensaverPath, isEmployeeFilePath } from 'utils/attachmentUrl';
 
-export const isProtectedPath = (path: string) => isChainlistFilePath(path) || isEmployeeFilePath(path);
+export const isProtectedPath = (path: string) =>
+    isChainlistFilePath(path) || isEmployeeFilePath(path) || isDeviceScreensaverPath(path);
 
 const FILE_BLOB_STORE: IndexedDbStore = 'SystemFileBlobs';
 

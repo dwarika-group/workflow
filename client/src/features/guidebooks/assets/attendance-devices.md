@@ -31,11 +31,12 @@ Other things to know:
 2. Fill in the form. **Time zone** stays unavailable until you pick a **Country**. Then it selects the country's main time zone, which you can change.
 3. Tap **Save**.
 
-| Field         | Rules                                                                                 |
-| ------------- | ------------------------------------------------------------------------------------- |
-| **Name**      | 1 to 100 characters, for example _Front Gate Scanner_                                 |
-| **Country**   | The country where the device is                                                       |
-| **Time zone** | Sets the device's clock. Opens once a country is picked and lists only its time zones |
+| Field           | Rules                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------- |
+| **Name**        | 1 to 100 characters, for example _Front Gate Scanner_                                 |
+| **Country**     | The country where the device is                                                       |
+| **Time zone**   | Sets the device's clock. Opens once a country is picked and lists only its time zones |
+| **Screensaver** | Optional. A name and an MP4 file per row, up to 10 rows (see 4.5)                     |
 
 After you tap **Save**:
 
@@ -49,7 +50,7 @@ Adding a device only creates its record. To start using it, pair a phone with it
 ## 4.2 Previewing and Pairing a Device
 
 1. Open the device's options menu and select **Preview**.
-2. The **Preview device** dialog opens. Its **Name**, **Country** and **Time zone** are read-only.
+2. The **Preview device** dialog opens. Its **Name**, **Country**, **Time zone** and **Screensaver** rows are read-only. Tap the eye icon in a row to play its screensaver.
 3. Below them is the device's QR code, with the setup steps beside it:
     1. Download the **Android app** on the device. Click the link to download the app file.
     2. Install the app and open it once done.
@@ -68,7 +69,7 @@ Good to know:
 ## 4.3 Modifying a Device
 
 1. Open the device's options menu and select **Modify**.
-2. Change the **Name**, **Country** or **Time zone**. Picking another country selects its main time zone.
+2. Change the **Name**, **Country**, **Time zone** or **Screensaver** rows. Picking another country selects its main time zone.
 3. Tap **Save**. The card shows the new values at once, and a **{{UNDO_SECONDS}}-second undo window** opens.
 4. Tap **Undo** to put the old values back. The form reopens with your changes.
 
@@ -83,3 +84,29 @@ If saving fails, the old values come back and the form reopens with your changes
 When the window ends, the device is removed and any phone paired with it is disconnected.
 
 A device that already has attendance records cannot be removed. The card comes back and you see _Device has attendance records._
+
+## 4.5 Screensavers
+
+Screensavers are MP4 clips the paired phone plays while nobody is checking in. Each device has its own list.
+
+1. In **Create device** or **Modify device**, type a name in a **Screensaver** row, for example _Welcome loop_.
+2. Tap the upload button in the row and pick the file.
+3. Press **Enter** to add another row. You can add up to 10 rows.
+4. Tap **Save**. The rows and files are saved after the device.
+
+| Rule     | Value                        |
+| -------- | ---------------------------- |
+| **Name** | 1 to 50 characters           |
+| **File** | MP4 only, up to 300 MB       |
+| **Size** | Exactly 1080 wide, 1920 high |
+
+Good to know:
+
+- A wrong file is refused at once with a message, for example _Screensaver must be 1080x1920_.
+- A row with a file shows an eye icon. Tap it to play the screensaver.
+- A file cannot be replaced. To change it, remove the row and add a new one.
+- Every row needs both a name and a file. A row missing either shows a red star and blocks **Save**.
+- Only one empty first row is allowed. It is left out when you save.
+- Tap the red bin to remove a row. It is removed when you tap **Save**, with the usual undo window.
+- The paired phone gets every change on its own: new rows, renames and removed rows.
+- If a file fails to upload, the form reopens with that file waiting, so you can try again.

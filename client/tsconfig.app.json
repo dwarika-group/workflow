@@ -32,6 +32,7 @@
             "@shared/note-format": ["../../server/src/util/noteFormat"],
             "@shared/restriction": ["../../server/src/util/restriction"],
             "@shared/device-limits": ["../../server/src/util/deviceLimits"],
+            "@shared/device-screensavers": ["../../server/src/util/deviceScreensavers"],
             "@shared/device-countries": ["../../server/src/util/deviceCountries.json"],
             "@shared/device-order": ["../../server/src/util/deviceOrder"],
             "*": ["./*"]

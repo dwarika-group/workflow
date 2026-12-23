@@ -9,7 +9,11 @@ export const isLocationFile = (file: PreviewFile): boolean => !!file.location;
 
 export const isPdfFile = (file: PreviewFile): boolean => file.type === 'document';
 
-export const getFileExtension = (file: PreviewFile): string => (file.type === 'document' ? 'pdf' : 'webp');
+export const isVideoFile = (file: PreviewFile): boolean => file.type === 'video';
+
+const FILE_EXTENSIONS = { document: 'pdf', video: 'mp4', photo: 'webp' } as const;
+
+export const getFileExtension = (file: PreviewFile): string => FILE_EXTENSIONS[file.type ?? 'photo'];
 
 export const downloadFilename = (file: PreviewFile): string => `${Date.now()}.${getFileExtension(file)}`;
 

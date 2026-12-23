@@ -4,13 +4,23 @@ import { dropCachedItems, readCachedItems, storeCachedItems } from 'util/cacheIt
 import {
     DEVICE_ITEM_KEY,
     DEVICE_ORDERS,
+    DEVICE_SCREENSAVER_ITEM_KEY,
+    DEVICE_SCREENSAVERS_LIST_KEY,
     DEVICES_LIST_KEY,
     DEVICES_SEARCH_KEY,
     DEVICES_SEARCH_PATTERN,
 } from './devices.constants';
-import { findDevicesByIds, findDevicesForList, findOrderedDeviceIds, type DeviceRow } from './devices.model';
-import { shapeDevice } from './devices.view';
-import type { DeviceListResult, DeviceOrder, ShapedDevice } from './devices.types';
+import {
+    findDeviceScreensavers,
+    findDevicesByIds,
+    findDevicesForList,
+    findOrderedDeviceIds,
+    findScreensaversByIds,
+    type DeviceRow,
+    type ScreensaverRow,
+} from './devices.model';
+import { shapeDevice, shapeScreensaver } from './devices.view';
+import type { DeviceListResult, DeviceOrder, ShapedDevice, ShapedScreensaver } from './devices.types';
 
 export const loadDevices = (order: DeviceOrder): Promise<ShapedDevice[]> =>
     cacheAsideItems({
@@ -53,4 +63,33 @@ export const dropDeviceList = (): Promise<void> =>
 
 export const dropDevice = async (id: string): Promise<void> => {
     await Promise.all([dropDeviceList(), dropCachedItems(DEVICE_ITEM_KEY, [id])]);
+};
+
+export const loadDeviceScreensavers = (deviceId: string): Promise<ShapedScreensaver[]> =>
+    cacheAsideItems({
+        idsKey: DEVICE_SCREENSAVERS_LIST_KEY(deviceId),
+        itemKey: DEVICE_SCREENSAVER_ITEM_KEY,
+        rebuild: () => findDeviceScreensavers(deviceId),
+        fetchMissing: findScreensaversByIds,
+        shape: shapeScreensaver,
+    });
+
+export const storeDeviceScreensavers = async (
+    deviceId: string,
+    rows: readonly ScreensaverRow[],
+    removedIds: readonly string[] = [],
+): Promise<ShapedScreensaver[]> => {
+    const [shaped] = await Promise.all([
+        storeCachedItems(DEVICE_SCREENSAVER_ITEM_KEY, rows, shapeScreensaver),
+        dropCached([DEVICE_SCREENSAVERS_LIST_KEY(deviceId)]),
+        removedIds.length ? dropCachedItems(DEVICE_SCREENSAVER_ITEM_KEY, removedIds) : undefined,
+    ]);
+    return shaped;
+};
+
+export const dropDeviceScreensavers = async (deviceId: string, ids: readonly string[]): Promise<void> => {
+    await Promise.all([
+        dropCached([DEVICE_SCREENSAVERS_LIST_KEY(deviceId)]),
+        ids.length ? dropCachedItems(DEVICE_SCREENSAVER_ITEM_KEY, ids) : undefined,
+    ]);
 };

@@ -49,11 +49,13 @@ const authenticate = (req: Request, res: Response, next: NextFunction) => {
 
 const CERTIFY_EXEMPT_RE =
     /^\/attendance\/devices\/[^/]+\/(code\/verify|token\/refresh|employees(\/[^/]+\/photo)?|records\/create)$/;
+const DEVICE_OR_WEB_RE = /^\/attendance\/devices\/[^/]+\/screensavers(\/[^/]+\/show)?$/;
 
 const certifyRouter = express.Router();
 certifyRouter.use([validate(iHeader), authenticate]);
 
 export const certify = (req: Request, res: Response, next: NextFunction) => {
     if (CERTIFY_EXEMPT_RE.test(req.path)) return next();
+    if (DEVICE_OR_WEB_RE.test(req.path) && req.headers.authorization) return next();
     certifyRouter(req, res, next);
 };

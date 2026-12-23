@@ -9,6 +9,7 @@ export type IndexedDbStore =
     | 'SystemWorkspaceExpansion'
     | 'SystemBlueprintExpansion'
     | 'ListAttendanceDevices'
+    | 'ListAttendanceScreensavers'
     | 'DataPerformanceAnalyze'
     | 'ListChecklistUnplanned'
     | 'ListChecklistRepeating'
@@ -42,6 +43,7 @@ const STORES: IndexedDbStore[] = [
     'SystemWorkspaceExpansion',
     'SystemBlueprintExpansion',
     'ListAttendanceDevices',
+    'ListAttendanceScreensavers',
     'DataPerformanceAnalyze',
     'ListChecklistUnplanned',
     'ListChecklistRepeating',

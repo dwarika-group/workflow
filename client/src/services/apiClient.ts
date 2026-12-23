@@ -296,7 +296,7 @@ async function fetchFile(path: string): Promise<Blob | null> {
 
 const FETCH_RETRY_DELAYS_MS = [300, 600, 1200, 2400];
 const WRITE_TIMEOUT_MS = 30_000;
-const UPLOAD_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = 300_000;
 const TIMED_OUT_MESSAGE = 'Request timed out.';
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 
@@ -611,6 +611,16 @@ const apiRegistry = {
         updateDevice: { method: 'PUT', path: '/attendance/devices/:id/modify', reconcileOnConflict: true },
         removeDevice: { method: 'DELETE', path: '/attendance/devices/:id/remove', reconcileOnConflict: true },
         pairDevice: { method: 'POST', path: '/attendance/devices/:id/code/generate' },
+        listDeviceScreensavers: { method: 'GET', path: '/attendance/devices/:id/screensavers' },
+        createDeviceScreensaver: { method: 'POST', path: '/attendance/devices/:id/screensavers/create' },
+        modifyDeviceScreensaver: {
+            method: 'PUT',
+            path: '/attendance/devices/:id/screensavers/:filename/modify',
+        },
+        removeDeviceScreensaver: {
+            method: 'DELETE',
+            path: '/attendance/devices/:id/screensavers/:filename/remove',
+        },
         listRecords: { method: 'GET', path: '/attendance/records/:employeeId/list' },
     },
     chainlist: {

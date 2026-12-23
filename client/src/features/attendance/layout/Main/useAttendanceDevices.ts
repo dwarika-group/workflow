@@ -9,8 +9,15 @@ import { enqueueUndoable } from 'providers/ToastProvider';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import type { AttendanceDevice, AttendanceDeviceOption } from 'features/attendance/shared/service/AttendanceService';
-import type { DeviceSavePayload } from 'features/attendance/devices/dialog/Device';
-import { DEVICES_STORE, updateDevices } from 'features/attendance/devices/Device.cache';
+import type { DeviceInitialForm, DeviceSavePayload } from 'features/attendance/devices/dialog/Device';
+import { deviceScreensaverChanges } from 'features/attendance/devices/dialog/Device';
+import {
+    DEVICES_STORE,
+    replaceDeviceScreensavers,
+    updateDevices,
+    updateDeviceScreensavers,
+    upsertDeviceScreensaver,
+} from 'features/attendance/devices/Device.cache';
 import { jsonEqual, mergeById, replaceByIdStable, restoreById, settleTempItems } from 'utils/pagination';
 import type { ModuleId } from 'routes/NavigationContext';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
@@ -74,6 +81,8 @@ export function useAttendanceDevices({
     const removeLocal = useCallback(
         (id: string) => {
             setDevices((prev) => prev.filter((device) => device.id !== id));
+            const owner = ownerIdRef.current;
+            if (owner) void updateDeviceScreensavers(owner, (list) => list.filter((item) => item.device_id !== id));
             onDeviceRemovedRef.current(id);
             if (currentDeviceIdRef.current === id) onCurrentDeviceRemovedRef.current();
         },
@@ -114,10 +123,26 @@ export function useAttendanceDevices({
                         return;
                     }
                     setReloadTick((tick) => tick + 1);
+                    const owner = ownerIdRef.current;
+                    const deviceId = params?.id;
+                    if (owner && deviceId && !isTempDeviceId(deviceId))
+                        void AttendanceService.listDeviceScreensavers(deviceId)
+                            .then((fetched) =>
+                                updateDeviceScreensavers(owner, (list) =>
+                                    replaceDeviceScreensavers(
+                                        list,
+                                        deviceId,
+                                        fetched.map((screensaver) => ({ ...screensaver, device_id: deviceId })),
+                                    ),
+                                ),
+                            )
+                            .catch((error) =>
+                                enqueue({ message: failureMessage(error, 'Failed to load screensavers') }),
+                            );
                 },
                 ({ endpoint }) => DEVICE_ENDPOINTS.has(endpoint),
             ),
-        [setDevices, removeLocal],
+        [setDevices, removeLocal, enqueue],
     );
 
     useSocketEvents(
@@ -156,7 +181,69 @@ export function useAttendanceDevices({
         if (item) deviceDialog.open({ mode: 'edit', item });
     };
 
-    const createDevice = ({ form, data }: DeviceSavePayload) => {
+    const saveScreensavers = async (
+        saved: AttendanceDevice,
+        form: DeviceInitialForm,
+        screensaverFiles: Record<number, File> | undefined,
+        previous: DeviceSavePayload['previousScreensavers'],
+    ) => {
+        const owner = ownerIdRef.current;
+        const store = (update: Parameters<typeof updateDeviceScreensavers>[1]) => {
+            if (owner) void updateDeviceScreensavers(owner, update);
+        };
+        const changes = deviceScreensaverChanges(form.screensavers, screensaverFiles ?? {}, previous);
+        const rows = form.screensavers.map((row) => ({ ...row }));
+        const failed: Record<number, File> = {};
+        const serverErrors: Record<string, string[]> = {};
+        let removeFailed = false;
+        const report = (error: unknown, fallback: string, index?: number) => {
+            const fields = serverFieldErrorsOf(error);
+            if (index !== undefined && fields)
+                Object.entries(fields).forEach(([field, messages]) => {
+                    serverErrors[`screensavers.${index}.${field}`] = messages;
+                });
+            enqueue({ message: failureMessage(error, fallback), immediate: true });
+        };
+        for (const filename of changes.remove) {
+            try {
+                await AttendanceService.removeDeviceScreensaver(saved.id, filename);
+                store((list) => list.filter((item) => !(item.device_id === saved.id && item.data === filename)));
+            } catch (error) {
+                removeFailed = true;
+                report(error, 'Failed to remove screensaver');
+            }
+        }
+        for (const { index, data, name } of changes.modify) {
+            try {
+                const screensaver = await AttendanceService.modifyDeviceScreensaver(saved.id, data, name);
+                rows[index] = { ...screensaver };
+                store((list) => upsertDeviceScreensaver(list, { ...screensaver, device_id: saved.id }));
+            } catch (error) {
+                report(error, 'Failed to update screensaver', index);
+            }
+        }
+        for (const { index, name, file } of changes.create) {
+            try {
+                const screensaver = await AttendanceService.createDeviceScreensaver(saved.id, name, file);
+                rows[index] = { ...screensaver };
+                store((list) => upsertDeviceScreensaver(list, { ...screensaver, device_id: saved.id }));
+            } catch (error) {
+                failed[index] = file;
+                report(error, 'Failed to upload screensaver', index);
+            }
+        }
+        if (!removeFailed && !Object.keys(failed).length && !Object.keys(serverErrors).length) return;
+        deviceDialog.open({
+            mode: 'edit',
+            item: saved,
+            createData: { ...form, screensavers: rows },
+            forceEnable: true,
+            pendingScreensaverFiles: failed,
+            serverErrors,
+        });
+    };
+
+    const createDevice = ({ form, data, screensaverFiles }: DeviceSavePayload) => {
         const tempId = `temp_device_${Date.now()}`;
         const temp: AttendanceDevice = { id: tempId, ...data, created_at: new Date().toISOString() };
         setDevices((prev) => [...prev, temp]);
@@ -175,6 +262,7 @@ export function useAttendanceDevices({
                 setDevices((prev) =>
                     created ? settleTempItems(prev, [tempId], [created]) : prev.filter(({ id }) => id !== tempId),
                 );
+                if (created) void saveScreensavers(created, form, screensaverFiles, []);
             },
             revert: () => setDevices((prev) => prev.filter(({ id }) => id !== tempId)),
             pending: [{ employeeId: ownerId, store: DEVICES_STORE, ids: [tempId] }],
@@ -189,14 +277,18 @@ export function useAttendanceDevices({
                     mode: 'create',
                     createData: form,
                     forceEnable: true,
+                    pendingScreensaverFiles: screensaverFiles,
                     serverErrors: serverFieldErrorsOf(error),
                 }),
         });
     };
 
-    const updateDevice = (target: AttendanceDevice, { form, data }: DeviceSavePayload) => {
+    const updateDevice = (
+        target: AttendanceDevice,
+        { form, data, screensaverFiles, previousScreensavers }: DeviceSavePayload,
+    ) => {
         const previous = findDevice(target.id) ?? target;
-        const edited = { ...previous, ...data };
+        const edited: AttendanceDevice = { ...previous, ...data };
         setDevices((prev) => prev.map((device) => (device.id === previous.id ? edited : device)));
         pendingChange.add(previous.id);
         enqueueUndoable(enqueue, {
@@ -205,8 +297,10 @@ export function useAttendanceDevices({
             commit: () => AttendanceService.updateDevice(previous.id, data),
             onSuccess: (saved) => {
                 if (saved === undefined) return;
-                if (saved) setDevices((prev) => mergeById(prev, [saved]));
-                else removeLocal(previous.id);
+                if (saved) {
+                    setDevices((prev) => mergeById(prev, [saved]));
+                    void saveScreensavers(saved, form, screensaverFiles, previousScreensavers);
+                } else removeLocal(previous.id);
             },
             revert: () => setDevices((prev) => restoreById(prev, previous)),
             pending: [{ employeeId: ownerId, store: DEVICES_STORE, ids: [previous.id] }],
@@ -220,6 +314,7 @@ export function useAttendanceDevices({
                     item: previous,
                     createData: form,
                     forceEnable: true,
+                    pendingScreensaverFiles: screensaverFiles,
                     serverErrors: serverFieldErrorsOf(error),
                 }),
         });

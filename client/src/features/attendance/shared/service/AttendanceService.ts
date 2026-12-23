@@ -1,5 +1,5 @@
 import dayjs from 'utils/dayjs';
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { DeviceNameOrder } from '@shared/device-order';
 
@@ -32,11 +32,21 @@ export interface AttendanceMonth {
     averages: AttendanceAverages | null;
 }
 
+export interface AttendanceDeviceScreensaver {
+    id: string;
+    name: string;
+    data: string | null;
+}
+
 export interface AttendanceDevice {
     id: string;
     name: string;
     timezone: string;
     created_at?: string;
+}
+
+export interface StoredDeviceScreensaver extends AttendanceDeviceScreensaver {
+    device_id: string;
 }
 
 export interface AttendanceDevicePage {
@@ -144,6 +154,44 @@ export const AttendanceService = {
     async removeDevice(id: string): Promise<null | undefined> {
         const res = await apiCall<never>(ApiEndpoint.attendance.removeDevice, { params: { id }, queueOnOffline: true });
         return writeResult(res, 'Failed to remove device') === undefined ? undefined : null;
+    },
+
+    async listDeviceScreensavers(id: string): Promise<AttendanceDeviceScreensaver[]> {
+        const res = await apiCall<{ screensavers: AttendanceDeviceScreensaver[] }>(
+            ApiEndpoint.attendance.listDeviceScreensavers,
+            { params: { id } },
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to load screensavers');
+        return res.data.screensavers;
+    },
+
+    async createDeviceScreensaver(id: string, name: string, file: File): Promise<AttendanceDeviceScreensaver> {
+        const form = new FormData();
+        form.append('name', name);
+        form.append('file', file);
+        const res = await apiUpload<{ screensaver: AttendanceDeviceScreensaver }>(
+            ApiEndpoint.attendance.createDeviceScreensaver,
+            form,
+            { id },
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload screensaver');
+        return res.data.screensaver;
+    },
+
+    async modifyDeviceScreensaver(id: string, filename: string, name: string): Promise<AttendanceDeviceScreensaver> {
+        const res = await apiCall<{ screensaver: AttendanceDeviceScreensaver }>(
+            ApiEndpoint.attendance.modifyDeviceScreensaver,
+            { params: { id, filename }, body: { name } },
+        );
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to update screensaver');
+        return res.data.screensaver;
+    },
+
+    async removeDeviceScreensaver(id: string, filename: string): Promise<void> {
+        const res = await apiCall(ApiEndpoint.attendance.removeDeviceScreensaver, {
+            params: { id, filename },
+        });
+        if (!res.success) throwOnFailure(res, 'Failed to remove screensaver');
     },
 
     async pairDevice(id: string): Promise<DevicePairingCode> {

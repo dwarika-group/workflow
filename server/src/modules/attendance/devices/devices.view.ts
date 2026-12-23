@@ -1,4 +1,4 @@
-import type { DeviceRow } from './devices.model';
+import type { DeviceRow, ScreensaverRow } from './devices.model';
 
 export const shapeDevice = (d: DeviceRow) => ({
     id: d.id,
@@ -6,3 +6,5 @@ export const shapeDevice = (d: DeviceRow) => ({
     timezone: d.timezone,
     created_at: d.created_at,
 });
+
+export const shapeScreensaver = ({ id, name, data }: ScreensaverRow) => ({ id, name, data });

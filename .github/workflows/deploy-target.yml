@@ -306,7 +306,7 @@ jobs:
                   cache: npm
                   cache-dependency-path: server/package-lock.json
 
-            - name: Publish the APK to the downloads folder
+            - name: Publish the APK to the attendance/android folder
               if: steps.project.outputs.present == 'true'
               working-directory: server
               env:
@@ -315,4 +315,4 @@ jobs:
               run: |
                   test -n "$UPSTASH_BLOB_TOKEN" || { echo "::error::The ${PREFIX}_UPSTASH_BLOB_TOKEN secret is empty"; exit 1; }
                   npm ci
-                  npm run downloads:publish -- "$APK_PATH"
+                  npm run android:publish -- "$APK_PATH"

@@ -4,12 +4,14 @@ import { fieldErrorProps } from 'utils/fieldErrors';
 import type { DeviceDialogProps } from './DeviceDialog.types';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN } from '@shared/device-limits';
 import { useDeviceDialogViewModel } from './DeviceDialog.viewmodel';
+import { DeviceDialogScreensavers } from './DeviceDialogScreensavers';
 import { DEVICE_REPAIR_WARNING, DEVICE_SETUP_STEPS } from './DeviceDialog.model';
 import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { APP_SPACING } from 'config/theme';
 
 export default function DeviceDialog(props: DeviceDialogProps) {
     const { isOpen, onCancel } = props;
+    const vm = useDeviceDialogViewModel(props);
     const {
         frozenMode,
         isView,
@@ -29,11 +31,19 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,
-    } = useDeviceDialogViewModel(props);
+        isDownloading,
+        currentScreensavers,
+        pendingScreensaverList,
+        noPendingRef,
+        contentRef,
+        isPreviewOpen,
+        screensaversLoading,
+    } = vm;
 
     return (
         <ContentDialog
-            isOpen={isOpen}
+            isOpen={isOpen && !isPreviewOpen}
+            contentRef={contentRef}
             title={
                 frozenMode === 'view' ? 'Preview device' : frozenMode === 'create' ? 'Create device' : 'Modify device'
             }
@@ -43,9 +53,18 @@ export default function DeviceDialog(props: DeviceDialogProps) {
             onCancel={onCancel}
         >
             <ContentDialogState
-                valid={isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, country, timezone])}
-                current={{ deviceName, country, timezone }}
+                valid={
+                    !screensaversLoading &&
+                    isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, country, timezone])
+                }
+                current={{ deviceName, country, timezone, screensavers: currentScreensavers }}
                 initialRef={initialFormRef}
+            />
+            <ContentDialogState
+                id="screensaverFiles"
+                valid
+                current={pendingScreensaverList}
+                initialRef={noPendingRef}
             />
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING }}>
                 <TextField
@@ -83,6 +102,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         {...fieldErrorProps(fieldErrors, 'timezone', false, '')}
                     />
                 </Box>
+                <DeviceDialogScreensavers vm={vm} />
                 {showQrCode && (
                     <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'center' }}>
                         {qrCodeSrc ? (
@@ -135,6 +155,8 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                             type="button"
                                             variant="caption"
                                             color="primary"
+                                            sx={{ '&:disabled': { color: 'text.disabled' } }}
+                                            disabled={isDownloading}
                                             onClick={handleDownloadApp}
                                         >
                                             Android app

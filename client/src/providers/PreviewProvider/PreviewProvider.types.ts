@@ -11,7 +11,7 @@ export interface PreviewFile {
     blob?: Blob;
     label?: string;
     location?: PreviewLocation;
-    type?: 'photo' | 'document';
+    type?: 'photo' | 'document' | 'video';
 }
 
 export interface ResolvedPreviewFile extends PreviewFile {

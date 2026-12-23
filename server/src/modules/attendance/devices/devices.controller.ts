@@ -14,16 +14,25 @@ import type {
     PairingCodeBody,
     PunchEntry,
     SearchQuery,
+    ScreensaverFileParam,
+    ScreensaverCreateBody,
+    ScreensaverModifyBody,
 } from './devices.validation';
+import { resolveDeviceScreensaverFile } from './devices.storage';
 import {
     createPairingCode,
     deleteDevice,
     fetchDevices,
     fetchDeviceSearch,
+    listDeviceScreensavers,
     modifyDevice,
     pairDevice,
     registerDevice,
+    removeDeviceScreensaver,
     shapePairedDevice,
+    createDeviceScreensaver,
+    modifyDeviceScreensaver,
+    hasDeviceScreensaverFile,
 } from './devices.service';
 import { emitDeviceEvent } from './devices.socket';
 import { findDeviceEmployeePhoto } from './devices.employees';
@@ -107,6 +116,38 @@ export const createDevicePunches = async (req: Request, res: Response) => {
     const records = await recordDevicePunches(req.device!.device, req.body as PunchEntry[]);
     records.forEach((record) => emitToAll('attendance:records:create', { record }));
     return sendSuccess(res).message('Punches recorded.').send();
+};
+
+export const listScreensavers = async (req: Request, res: Response) => {
+    return sendSuccess(res)
+        .data(await listDeviceScreensavers((req.params as unknown as DeviceParam).device_id))
+        .send();
+};
+
+export const showScreensaver = async (req: Request, res: Response) => {
+    const { device_id: deviceId, filename } = req.params as unknown as ScreensaverFileParam;
+    if (!(await hasDeviceScreensaverFile(deviceId, filename))) throw err('Screensaver no longer exists.', 404);
+    await sendStoredFile(res, resolveDeviceScreensaverFile(deviceId, filename));
+};
+
+export const createScreensaver = async (req: Request, res: Response) => {
+    const { device_id: deviceId } = req.params as unknown as DeviceParam;
+    const { name } = req.body as ScreensaverCreateBody;
+    const screensaver = await createDeviceScreensaver(deviceId, name, req.file);
+    return sendSuccess(res).message('Screensaver uploaded.').data({ screensaver }).code(201).send();
+};
+
+export const modifyScreensaver = async (req: Request, res: Response) => {
+    const { device_id: deviceId, filename } = req.params as unknown as ScreensaverFileParam;
+    const { name } = req.body as ScreensaverModifyBody;
+    const screensaver = await modifyDeviceScreensaver(deviceId, filename, name);
+    return sendSuccess(res).message('Screensaver updated.').data({ screensaver }).send();
+};
+
+export const removeScreensaver = async (req: Request, res: Response) => {
+    const { device_id: deviceId, filename } = req.params as unknown as ScreensaverFileParam;
+    await removeDeviceScreensaver(deviceId, filename);
+    return res.status(204).end();
 };
 
 export const downloadDeviceApp = async (req: Request, res: Response) => {

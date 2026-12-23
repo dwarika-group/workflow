@@ -1,7 +1,10 @@
+import fs from 'fs';
+import os from 'os';
 import multer from 'multer';
 import type { Request, Response, NextFunction } from 'express';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
+import { DEVICE_SCREENSAVER_SIZE_MAX, DEVICE_SCREENSAVER_TYPE, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const MAX_STEP_FILES = 10;
@@ -38,6 +41,28 @@ const makeUpload = (field: string, types: string[], errorMsg: string, maxSize: n
     };
 };
 
+const removeTempFile = (file: Express.Multer.File | undefined) => {
+    if (file?.path) fs.promises.rm(file.path, { force: true }).catch(() => undefined);
+};
+
+const makeDiskUpload = (field: string, types: string[], errorMsg: string, maxSize: number) => {
+    const instance = multer({
+        storage: multer.diskStorage({ destination: os.tmpdir() }),
+        limits: { fileSize: maxSize },
+        fileFilter: (req, file, cb) => {
+            if (!types.includes(file.mimetype)) return cb(err(errorMsg, 415));
+            cb(null, true);
+        },
+    });
+    return (req: Request, res: Response, next: NextFunction) => {
+        res.on('close', () => removeTempFile(req.file));
+        instance.single(field)(req, res, (error: unknown) => {
+            if (!error) return next();
+            next(toUploadError(error));
+        });
+    };
+};
+
 const makeMultiUpload = (field: string, maxCount: number, types: string[], errorMsg: string, maxSize: number) => {
     const instance = multer({
         storage: multer.memoryStorage(),
@@ -57,6 +82,22 @@ const makeMultiUpload = (field: string, maxCount: number, types: string[], error
 
 const avatarUpload = makeUpload('file', ALLOWED_TYPES, 'This image format is unsupported.', IMAGE_MAX_SIZE);
 const documentUpload = makeUpload('file', ['application/pdf'], 'Only PDF files are allowed.', PDF_MAX_SIZE);
+
+export const screensaverUpload = makeDiskUpload(
+    'file',
+    [DEVICE_SCREENSAVER_TYPE],
+    SCREENSAVER_MESSAGES.type,
+    DEVICE_SCREENSAVER_SIZE_MAX,
+);
+
+const fieldsInstance = multer({ storage: multer.memoryStorage() });
+
+export const fieldsOnly = (req: Request, res: Response, next: NextFunction) => {
+    fieldsInstance.none()(req, res, (error: unknown) => {
+        if (!error) return next();
+        next(toUploadError(error));
+    });
+};
 
 export const attachmentUpload = (req: Request, res: Response, next: NextFunction) => {
     const isAvatar = req.params.type === 'photo';

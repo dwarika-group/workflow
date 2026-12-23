@@ -5,7 +5,13 @@ import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
 import DEVICE_COUNTRIES from 'util/deviceCountries.json';
 import { err } from 'util/errors.util';
 import { sortDevicesByName } from 'util/deviceOrder';
-import { DEVICE_SELECT, SYSTEM_DEVICE_ID } from './devices.constants';
+import { DEVICE_SCREENSAVER_MAX } from 'util/deviceScreensavers';
+import {
+    DEVICE_SCREENSAVER_ORDER,
+    DEVICE_SCREENSAVER_SELECT,
+    DEVICE_SELECT,
+    SYSTEM_DEVICE_ID,
+} from './devices.constants';
 import type { DeviceFormBody, DeviceOrder } from './devices.validation';
 
 export type DeviceRow = Prisma.AttendanceDeviceGetPayload<{ select: typeof DEVICE_SELECT }>;
@@ -58,6 +64,67 @@ export const updateDeviceRow = (id: string, data: DeviceFormBody): Promise<Devic
     prisma.$transaction(async (tx) => {
         if (!(await tx.attendanceDevice.findUnique({ where: { id }, select: { id: true } }))) return null;
         return tx.attendanceDevice.update({ where: { id }, data, select: DEVICE_SELECT });
+    });
+
+const lockDevice = async (tx: Prisma.TransactionClient, id: string): Promise<boolean> =>
+    (await tx.$queryRaw<unknown[]>`SELECT 1 FROM "AttendanceDevice" WHERE id = ${id} FOR UPDATE`).length > 0;
+
+export type ScreensaverRow = Prisma.AttendanceDeviceScreensaverGetPayload<{ select: typeof DEVICE_SCREENSAVER_SELECT }>;
+
+const findScreensavers = (client: Prisma.TransactionClient, deviceId: string): Promise<ScreensaverRow[]> =>
+    client.attendanceDeviceScreensaver.findMany({
+        where: { device_id: deviceId },
+        select: DEVICE_SCREENSAVER_SELECT,
+        orderBy: DEVICE_SCREENSAVER_ORDER,
+    });
+
+export const findDeviceScreensavers = (deviceId: string): Promise<ScreensaverRow[]> =>
+    findScreensavers(prisma, deviceId);
+
+export const findScreensaversByIds = (ids: string[]): Promise<ScreensaverRow[]> =>
+    prisma.attendanceDeviceScreensaver.findMany({ where: { id: { in: ids } }, select: DEVICE_SCREENSAVER_SELECT });
+
+export type ScreensaverWrite =
+    | { status: 'gone' | 'missing' | 'full' }
+    | { status: 'saved'; id: string; before: ScreensaverRow[]; after: ScreensaverRow[] };
+
+export const createDeviceScreensaverRow = (deviceId: string, name: string, data: string): Promise<ScreensaverWrite> =>
+    prisma.$transaction(async (tx) => {
+        if (!(await lockDevice(tx, deviceId))) return { status: 'gone' as const };
+        const before = await findScreensavers(tx, deviceId);
+        if (before.length >= DEVICE_SCREENSAVER_MAX) return { status: 'full' as const };
+        const { id } = await tx.attendanceDeviceScreensaver.create({
+            data: { device_id: deviceId, name, data },
+            select: { id: true },
+        });
+        return { status: 'saved' as const, id, before, after: await findScreensavers(tx, deviceId) };
+    });
+
+export const updateDeviceScreensaverRow = (
+    deviceId: string,
+    filename: string,
+    name: string,
+): Promise<ScreensaverWrite> =>
+    prisma.$transaction(async (tx) => {
+        if (!(await lockDevice(tx, deviceId))) return { status: 'gone' as const };
+        const before = await findScreensavers(tx, deviceId);
+        const screensaver = before.find((row) => row.data === filename);
+        if (!screensaver) return { status: 'missing' as const };
+        await tx.attendanceDeviceScreensaver.update({ where: { id: screensaver.id }, data: { name } });
+        return { status: 'saved' as const, id: screensaver.id, before, after: await findScreensavers(tx, deviceId) };
+    });
+
+export const deleteDeviceScreensaverRow = (
+    deviceId: string,
+    filename: string,
+): Promise<{ id: string; before: ScreensaverRow[]; after: ScreensaverRow[] } | null> =>
+    prisma.$transaction(async (tx) => {
+        if (!(await lockDevice(tx, deviceId))) return null;
+        const before = await findScreensavers(tx, deviceId);
+        const screensaver = before.find((row) => row.data === filename);
+        if (!screensaver) return null;
+        await tx.attendanceDeviceScreensaver.delete({ where: { id: screensaver.id } });
+        return { id: screensaver.id, before, after: await findScreensavers(tx, deviceId) };
     });
 
 const LINKED_ROW_ERRORS = new Set(['P2003', 'P2039']);

@@ -26,6 +26,13 @@ export const employeeFileName = (url: string | null | undefined): string | null 
 
 export const isChainlistFilePath = (path: string): boolean => CHAINLIST_FILE_PATH.test(path);
 
+const DEVICE_SCREENSAVER_PATH = /^\/api\/v1\/attendance\/devices\/[^/]+\/screensavers\/\d{26}\.mp4\/show$/;
+
+export const isDeviceScreensaverPath = (path: string): boolean => DEVICE_SCREENSAVER_PATH.test(path);
+
+export const deviceScreensaverUrl = (deviceId: string, filename: string): string =>
+    `/api/v1/attendance/devices/${encodeURIComponent(deviceId)}/screensavers/${encodeURIComponent(filename)}/show`;
+
 const segment = (id: string) => encodeURIComponent(id);
 
 export function blueprintFileUrl(projectId: string, blueprintId: string, file: ChainlistFile): string {

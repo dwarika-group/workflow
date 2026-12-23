@@ -5,8 +5,42 @@ import { EMPTY_PAGE } from 'util/list.util';
 import { invalidateAllAttendanceCaches } from 'modules/attendance/records/records.service';
 import { SYSTEM_DEVICE_ID } from './devices.constants';
 import type { ShapedDevice, DeviceFormBody, DeviceListResult, DeviceOrder } from './devices.types';
-import { countUserDevices, createDeviceRow, deleteDeviceRow, updateDeviceRow } from './devices.model';
-import { dropDevice, fetchCachedDevice, loadDevicePage, loadDevices, storeDevice } from './devices.cache';
+import { SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
+import {
+    countUserDevices,
+    createDeviceRow,
+    createDeviceScreensaverRow,
+    deleteDeviceRow,
+    deleteDeviceScreensaverRow,
+    updateDeviceRow,
+    updateDeviceScreensaverRow,
+    findDeviceScreensavers,
+    type ScreensaverRow,
+    type ScreensaverWrite,
+} from './devices.model';
+import { shapeScreensaver } from './devices.view';
+import {
+    checkDeviceScreensaverFile,
+    claimDeviceScreensaverUpload,
+    queueDeviceFolderDeletion,
+    queueDeviceScreensaverDeletions,
+    saveDeviceScreensaverFile,
+} from './devices.storage';
+import {
+    emitDeviceScreensaverChanges,
+    emitWebScreensaverChanges,
+    type DeviceScreensaver,
+} from './devices.screensavers';
+import {
+    dropDevice,
+    dropDeviceScreensavers,
+    fetchCachedDevice,
+    loadDeviceScreensavers,
+    loadDevicePage,
+    loadDevices,
+    storeDevice,
+    storeDeviceScreensavers,
+} from './devices.cache';
 import { consumePairingCode, issuePairingCode, type PairingCode } from './devices.pairing';
 import { generateDeviceTokens, revokeDeviceTokens, type DeviceTokens } from './devices.token';
 import { disconnectDeviceSockets } from './devices.socket';
@@ -32,10 +66,87 @@ export const modifyDevice = async (id: string, data: DeviceFormBody): Promise<Sh
     return device;
 };
 
+const SCREENSAVER_WRITE_ERRORS = {
+    gone: ['Device no longer exists.', 404],
+    missing: ['Screensaver no longer exists.', 404],
+    full: [SCREENSAVER_MESSAGES.limit, 409],
+} as const;
+
+const publishScreensaverChanges = async (
+    deviceId: string,
+    before: readonly ScreensaverRow[],
+    after: readonly ScreensaverRow[],
+    removedIds: readonly string[] = [],
+): Promise<DeviceScreensaver[]> => {
+    const shaped = await storeDeviceScreensavers(deviceId, after, removedIds);
+    const previous = before.map(shapeScreensaver);
+    emitDeviceScreensaverChanges(deviceId, previous, shaped);
+    await emitWebScreensaverChanges(deviceId, previous, shaped);
+    return shaped;
+};
+
+const settleScreensaverWrite = async (
+    deviceId: string,
+    saved: ScreensaverWrite,
+    upload: string | null,
+): Promise<DeviceScreensaver> => {
+    if (saved.status !== 'saved') {
+        if (upload) await queueDeviceScreensaverDeletions(deviceId, [upload]);
+        const [message, code] = SCREENSAVER_WRITE_ERRORS[saved.status];
+        throw err(message, code);
+    }
+    if (upload) await claimDeviceScreensaverUpload(deviceId, upload);
+    const shaped = await publishScreensaverChanges(deviceId, saved.before, saved.after);
+    return shaped.find(({ id }) => id === saved.id)!;
+};
+
+export const createDeviceScreensaver = async (
+    deviceId: string,
+    name: string,
+    file: Express.Multer.File | undefined,
+): Promise<DeviceScreensaver> => {
+    if (!file) throw err(SCREENSAVER_MESSAGES.missingFile, 422);
+    checkDeviceScreensaverFile(file);
+    const data = await saveDeviceScreensaverFile(file, deviceId);
+    return settleScreensaverWrite(deviceId, await createDeviceScreensaverRow(deviceId, name, data), data);
+};
+
+export const modifyDeviceScreensaver = async (
+    deviceId: string,
+    filename: string,
+    name: string,
+): Promise<DeviceScreensaver> =>
+    settleScreensaverWrite(deviceId, await updateDeviceScreensaverRow(deviceId, filename, name), null);
+
+export const removeDeviceScreensaver = async (deviceId: string, filename: string): Promise<boolean> => {
+    const removed = await deleteDeviceScreensaverRow(deviceId, filename);
+    if (!removed) return false;
+    await Promise.all([
+        queueDeviceScreensaverDeletions(deviceId, [filename]),
+        publishScreensaverChanges(deviceId, removed.before, removed.after, [removed.id]),
+    ]);
+    return true;
+};
+
+export const listDeviceScreensavers = async (deviceId: string): Promise<{ screensavers: DeviceScreensaver[] }> => {
+    if (!(await fetchCachedDevice(deviceId))) throw err('Device no longer exists.', 404);
+    return { screensavers: await loadDeviceScreensavers(deviceId) };
+};
+
+export const hasDeviceScreensaverFile = async (deviceId: string, filename: string): Promise<boolean> =>
+    (await loadDeviceScreensavers(deviceId)).some(({ data }) => data === filename);
+
 export const deleteDevice = async (id: string): Promise<boolean> => {
     if (id === SYSTEM_DEVICE_ID) throw err('Cannot remove system device.', 409);
+    const screensaverIds = (await findDeviceScreensavers(id)).map((row) => row.id);
     if (!(await deleteDeviceRow(id))) return false;
-    await Promise.all([dropDevice(id), invalidateAllAttendanceCaches(), revokeDeviceTokens(id)]);
+    await Promise.all([
+        dropDevice(id),
+        dropDeviceScreensavers(id, screensaverIds),
+        invalidateAllAttendanceCaches(),
+        revokeDeviceTokens(id),
+        queueDeviceFolderDeletion(id),
+    ]);
     await disconnectDeviceSockets(id);
     return true;
 };

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN, DEVICE_TIMEZONE_MAX } from 'util/deviceLimits';
+import { DEVICE_SCREENSAVER_FILE, DEVICE_SCREENSAVER_NAME_MAX, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
 import { NAIVE_TIMESTAMP } from 'modules/attendance/records/records.validation';
 import { DEVICE_PUNCH_BATCH_MAX } from './devices.constants';
 
@@ -12,6 +13,23 @@ const deviceFormSchema = z.object({
     timezone: z.string().min(1).max(DEVICE_TIMEZONE_MAX),
 });
 export const iDeviceForm: ValidationSchema = { schema: deviceFormSchema, type: 'body' };
+
+const screensaverName = z.string().trim().min(1, SCREENSAVER_MESSAGES.name).max(DEVICE_SCREENSAVER_NAME_MAX);
+
+const screensaverCreateSchema = z.object({ name: screensaverName });
+export const iScreensaverCreate: ValidationSchema = { schema: screensaverCreateSchema, type: 'body' };
+
+const screensaverModifySchema = z.object({ name: screensaverName });
+export const iScreensaverModify: ValidationSchema = { schema: screensaverModifySchema, type: 'body' };
+
+const screensaverFileParamSchema = z.object({
+    device_id: z.string().cuid(),
+    filename: z.string().regex(DEVICE_SCREENSAVER_FILE),
+});
+export const iScreensaverFileParam: ValidationSchema = { schema: screensaverFileParamSchema, type: 'params' };
+
+const deviceScreensaversSchema = z.object({}).strict();
+export const iDeviceScreensavers: ValidationSchema = { schema: deviceScreensaversSchema, type: 'query' };
 
 const listSchema = z
     .object({
@@ -48,6 +66,9 @@ const punchBatchSchema = z.array(punchSchema).min(1).max(DEVICE_PUNCH_BATCH_MAX)
 export const iPunchBatch: ValidationSchema = { schema: punchBatchSchema, type: 'body' };
 
 export type PairingCodeBody = z.infer<typeof pairingCodeSchema>;
+export type ScreensaverCreateBody = z.infer<typeof screensaverCreateSchema>;
+export type ScreensaverModifyBody = z.infer<typeof screensaverModifySchema>;
+export type ScreensaverFileParam = z.infer<typeof screensaverFileParamSchema>;
 export type DeviceEmployeesQuery = z.infer<typeof deviceEmployeesSchema>;
 export type DeviceEmployeeParam = z.infer<typeof deviceEmployeeParamSchema>;
 export type PunchEntry = z.infer<typeof punchSchema>;

@@ -15,6 +15,15 @@ export const DEVICES_SEARCH_PATTERN = 'v1:attendance:devices:search:*';
 
 export const DEVICE_ITEM_KEY = (id: string): string => `v1:attendance:devices:item:${id}`;
 
+export const DEVICE_SCREENSAVERS_LIST_KEY = (deviceId: string): string =>
+    `v1:attendance:devices:screensavers:list:${deviceId}`;
+
+export const DEVICE_SCREENSAVER_ITEM_KEY = (id: string): string => `v1:attendance:devices:screensavers:item:${id}`;
+
+export const DEVICE_SCREENSAVER_SELECT = { id: true, name: true, data: true };
+
+export const DEVICE_SCREENSAVER_ORDER = [{ created_at: 'asc' as const }, { id: 'asc' as const }];
+
 export const DEVICE_SELECT = {
     id: true,
     name: true,
@@ -36,9 +45,9 @@ export const DEVICE_PUNCH_LOCK = (employeeId: string): string => `attendance-pun
 
 export const DEVICE_PUNCH_BATCH_MAX = 100;
 
-/** The attendance app CI builds and publishes to the bucket's downloads folder. */
+/** The attendance app CI builds and publishes to the bucket's attendance/android folder. */
 export const DEVICE_APP = {
-    key: 'downloads/attendance.apk',
+    key: 'attendance/android/device.apk',
     contentType: 'application/vnd.android.package-archive',
 } as const;
 

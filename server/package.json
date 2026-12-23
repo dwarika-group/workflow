@@ -18,7 +18,7 @@
         "files:queue": "node dist/scripts/convertFileDeletions.js",
         "files:clean": "node dist/scripts/moveChainlistFiles.js --delete-legacy",
         "cache:drop": "node dist/scripts/dropModuleCaches.js",
-        "downloads:publish": "tsx src/scripts/publishDownload.ts",
+        "android:publish": "tsx src/scripts/publishAndroidApp.ts",
         "redis:keys": "node dist/scripts/moveRedisKeys.js",
         "redis:keys:clean": "node dist/scripts/moveRedisKeys.js --delete-legacy",
         "release": "npm run files:move && npm run db:deploy && npm run files:queue && npm run redis:keys",

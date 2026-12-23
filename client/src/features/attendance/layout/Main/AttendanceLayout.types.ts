@@ -6,5 +6,6 @@ export interface DeviceDialogInstance {
     item?: AttendanceDevice;
     createData?: DeviceInitialForm | null;
     forceEnable?: boolean;
+    pendingScreensaverFiles?: Record<number, File>;
     serverErrors?: Record<string, string[]>;
 }

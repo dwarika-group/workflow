@@ -1,7 +1,7 @@
 import path from 'path';
 import sharp from 'sharp';
 import { err } from 'util/errors.util';
-import { putStoredFile } from 'util/file.util';
+import { generateFilename, putStoredFile } from 'util/file.util';
 import { claimUploadedFiles, enqueueFileDeletions, holdUploadedFiles } from 'util/fileDeletionQueue.util';
 import type { FileDeletion } from 'util/fileDeletionQueue.util';
 import logger from 'util/logger.util';
@@ -34,14 +34,6 @@ const avatarDeletions = (employeeId: string, name: string): FileDeletion[] => [
     employeeDeletion(employeeId, 'avatar', name),
     employeeDeletion(employeeId, 'photo', name),
 ];
-
-const generateFilename = (ext: string): string => {
-    const random = Math.floor(Math.random() * 10 ** 13)
-        .toString()
-        .padStart(13, '0');
-    const millis = Date.now().toString();
-    return `${random}${millis}.${ext}`;
-};
 
 const AVATAR_NAME = /^\d{26}\.webp$/;
 const RECORD_NAME = /^\d{26}\.pdf$/;

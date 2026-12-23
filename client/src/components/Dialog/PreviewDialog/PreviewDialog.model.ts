@@ -8,6 +8,14 @@ export const MAP_ZOOM = 16;
 
 export const PAGE_ARROW_SX = { position: 'absolute', top: '50%', transform: 'translateY(-50%)', zIndex: 10 } as const;
 
+export const PLAY_BUTTON_SX = {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    zIndex: 10,
+} as const;
+
 const DOWNLOAD_ITEM: OptionMenuItem = { id: 'download', label: 'Download', icon: DownloadIcon };
 const REMOVE_ITEM: OptionMenuItem = { id: 'remove', label: 'Remove', icon: DeleteIcon, color: 'error' };
 

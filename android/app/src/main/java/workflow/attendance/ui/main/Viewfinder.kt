@@ -98,9 +98,11 @@ fun Viewfinder(
         val shows = icon != null || clock != null
         var shownIcon by remember { mutableStateOf(icon) }
         var shownClock by remember { mutableStateOf(clock) }
+        var shownTint by remember { mutableStateOf(border) }
         if (shows) {
             shownIcon = icon
             shownClock = clock
+            shownTint = border
         }
         val fade = tween<Float>(ViewfinderDefaults.FADE_MILLIS)
         AnimatedVisibility(
@@ -120,13 +122,13 @@ fun Viewfinder(
                         Icon(
                             painter = painterResource(mark.drawable),
                             contentDescription = null,
-                            tint = border,
+                            tint = shownTint,
                             modifier = Modifier.size(side * ViewfinderDefaults.ICON_FRACTION),
                         )
                     } else {
                         Text(
                             text = shownClock.orEmpty(),
-                            color = border,
+                            color = shownTint,
                             fontSize = with(LocalDensity.current) { (side * ViewfinderDefaults.CLOCK_FRACTION).toSp() },
                             fontFamily = ClockFont,
                             maxLines = 1,

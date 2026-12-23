@@ -5,7 +5,7 @@ import { useLocalPagination } from 'hooks/useLocalPagination';
 import { DeviceItem } from 'features/attendance/devices/series/Device';
 import { DeviceDialog } from 'features/attendance/devices/dialog/Device';
 import type { DeviceItemRecordProps } from './DeviceItemRecord.types';
-import { DEVICE_ITEM_GRID_MIN } from './DeviceItemRecord.model';
+import { EMPLOYEE_ITEM_GRID_MIN } from 'features/employees/record/Main/EmployeeItemRecord.model';
 import { useDeviceItemRecordViewModel } from './DeviceItemRecord.viewmodel';
 
 export default function DeviceItemRecord({
@@ -44,7 +44,7 @@ export default function DeviceItemRecord({
                 items={visibleItems}
                 hasNextPage={hasNextPage}
                 onLoadMore={loadMore}
-                minItemWidth={DEVICE_ITEM_GRID_MIN}
+                minItemWidth={EMPLOYEE_ITEM_GRID_MIN}
                 hasFab={hasFab}
                 getKey={(item) => item.id}
                 renderItem={(item, index) => (

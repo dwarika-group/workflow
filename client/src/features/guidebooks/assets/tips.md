@@ -22,3 +22,14 @@ If you installed the app from Chrome, close it before clearing the cache.
 3. Turn **Dark theme** on for dark appearance or off for light appearance.
 
 [Android Display Help](https://support.google.com/android/answer/9730472), [Pixel Display Help](https://support.google.com/pixelphone/answer/7169926).
+
+# Chapter 3 — Install the Attendance App on Android
+
+The attendance app is downloaded from the app rather than from the Play Store, so Android asks before installing it.
+
+1. In Attendance, preview a device and select **Android app** in its dialog to download it. Move the file to the phone if you downloaded it on a computer.
+2. Open the downloaded file on the phone.
+3. If Android blocks it, select **Settings** in the prompt and turn on **Allow from this source** for the app that opened the file, such as Chrome or Files.
+4. Go back and select **Install**.
+
+[Android Help on installing apps](https://support.google.com/android/answer/9457058).

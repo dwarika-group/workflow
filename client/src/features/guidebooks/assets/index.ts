@@ -34,8 +34,8 @@ const guides: GuideDefinition[] = [
         key: 'engineering',
         title: 'Engineering',
         description:
-            'Explore how the client, API and storage work together through caching, background jobs and live updates.',
-        date: '14-12-2026',
+            'Explore how the client, API, Android app and storage work together through caching, background jobs, live updates and releases.',
+        date: '26-12-2026',
         file: 'engineering.md',
         type: 'basics',
     },
@@ -43,8 +43,8 @@ const guides: GuideDefinition[] = [
         key: 'tips',
         title: 'Tips',
         description:
-            'Clear cached files in Chrome while keeping your sign-in and site data, and change the display theme on Android.',
-        date: '14-12-2026',
+            'Clear cached files in Chrome while keeping your sign-in and site data, change the display theme on Android, and install the attendance app.',
+        date: '26-12-2026',
         file: 'tips.md',
         type: 'basics',
     },

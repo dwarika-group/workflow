@@ -76,21 +76,8 @@ describe('guidebooks submodules', () => {
     });
 
     it('lists Checklists and Employees under Others and tracks their update dates', () => {
-        const audited = new Set([
-            'account',
-            'note',
-            'license',
-            'CHECKLISTS',
-            'CHAINLISTS',
-            'PIPELINES',
-            'PERFORMANCE',
-            'EMPLOYEES',
-            'ATTENDANCE',
-            'BROADCASTS',
-            'TIMETABLES',
-        ]);
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            expect(guide.date).toBe(audited.has(guide.key) ? '26-12-2026' : '14-12-2026');
+            expect(guide.date).toBe('26-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

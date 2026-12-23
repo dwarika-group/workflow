@@ -37,8 +37,8 @@ jobs:
         outputs:
             web: ${{ steps.targets.outputs.web }}
             api: ${{ steps.targets.outputs.api }}
+            device: ${{ steps.targets.outputs.device }}
             redis: ${{ steps.targets.outputs.redis }}
-            android: ${{ steps.targets.outputs.android }}
             app_key: ${{ steps.key.outputs.app_key }}
 
         steps:
@@ -218,41 +218,9 @@ jobs:
               env:
                   FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_API_TOKEN', inputs.prefix)] }}
 
-    redis:
+    device:
         needs: changes
-        if: needs.changes.outputs.redis == 'true'
-        runs-on: ubuntu-24.04
-        env:
-            FLY_CONFIG: ${{ inputs.target == 'production' && 'fly.toml' || 'fly.staging.toml' }}
-
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-              with:
-                  ref: ${{ inputs.sha || github.sha }}
-
-            - name: Setup flyctl
-              uses: superfly/flyctl-actions/setup-flyctl@master
-
-            - name: Set the Redis password
-              working-directory: redis
-              env:
-                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}
-                  PREFIX: ${{ inputs.prefix }}
-                  REDIS_PASSWORD: ${{ secrets[format('{0}_REDIS_PASSWORD', inputs.prefix)] }}
-              run: |
-                  test -n "$REDIS_PASSWORD" || { echo "::error::The ${PREFIX}_REDIS_PASSWORD secret is empty"; exit 1; }
-                  flyctl secrets set --stage --config "$FLY_CONFIG" "REDIS_PASSWORD=$REDIS_PASSWORD"
-
-            - name: Deploy Redis to Fly.io
-              working-directory: redis
-              run: flyctl deploy --remote-only --ha=false --config "$FLY_CONFIG"
-              env:
-                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}
-
-    android:
-        needs: changes
-        if: needs.changes.outputs.android == 'true'
+        if: needs.changes.outputs.device == 'true'
         runs-on: ubuntu-24.04
 
         steps:
@@ -261,9 +229,9 @@ jobs:
               with:
                   ref: ${{ inputs.sha || github.sha }}
 
-            - name: Skip until the Android project exists
+            - name: Skip until the device project exists
               id: project
-              run: test -f android/gradlew && echo "present=true" >> "$GITHUB_OUTPUT" || echo "::notice::No android/gradlew yet, nothing to build"
+              run: test -f device/gradlew && echo "present=true" >> "$GITHUB_OUTPUT" || echo "::notice::No device/gradlew yet, nothing to build"
 
             - name: Setup Java
               if: steps.project.outputs.present == 'true'
@@ -275,7 +243,7 @@ jobs:
 
             - name: Build the attendance app
               if: steps.project.outputs.present == 'true'
-              working-directory: android
+              working-directory: device
               env:
                   PREFIX: ${{ inputs.prefix }}
                   ANDROID_KEYSTORE_BASE64: ${{ secrets[format('{0}_ANDROID_KEYSTORE_BASE64', inputs.prefix)] }}
@@ -315,4 +283,36 @@ jobs:
               run: |
                   test -n "$UPSTASH_BLOB_TOKEN" || { echo "::error::The ${PREFIX}_UPSTASH_BLOB_TOKEN secret is empty"; exit 1; }
                   npm ci
-                  npm run android:publish -- "$APK_PATH"
+                  npm run device:publish -- "$APK_PATH"
+
+    redis:
+        needs: changes
+        if: needs.changes.outputs.redis == 'true'
+        runs-on: ubuntu-24.04
+        env:
+            FLY_CONFIG: ${{ inputs.target == 'production' && 'fly.toml' || 'fly.staging.toml' }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.sha || github.sha }}
+
+            - name: Setup flyctl
+              uses: superfly/flyctl-actions/setup-flyctl@master
+
+            - name: Set the Redis password
+              working-directory: redis
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}
+                  PREFIX: ${{ inputs.prefix }}
+                  REDIS_PASSWORD: ${{ secrets[format('{0}_REDIS_PASSWORD', inputs.prefix)] }}
+              run: |
+                  test -n "$REDIS_PASSWORD" || { echo "::error::The ${PREFIX}_REDIS_PASSWORD secret is empty"; exit 1; }
+                  flyctl secrets set --stage --config "$FLY_CONFIG" "REDIS_PASSWORD=$REDIS_PASSWORD"
+
+            - name: Deploy Redis to Fly.io
+              working-directory: redis
+              run: flyctl deploy --remote-only --ha=false --config "$FLY_CONFIG"
+              env:
+                  FLY_API_TOKEN: ${{ secrets[format('{0}_FLY_REDIS_TOKEN', inputs.prefix)] }}

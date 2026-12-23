@@ -7,6 +7,7 @@ import { DEVICE_ROOM } from './devices.constants';
 const DEVICE_EMPLOYEE_SELECT = {
     id: true,
     name: true,
+    designation: true,
     updated_at: true,
     records: {
         where: { type: 'PHOTO' as const, name: PHOTO_RECORD_NAMES.photo },
@@ -19,6 +20,7 @@ const DEVICE_EMPLOYEE_SELECT = {
 type DeviceEmployeeRow = {
     id: string;
     name: string;
+    designation: string | null;
     updated_at: Date;
     records: { data: string | null; updated_at: Date }[];
 };
@@ -26,6 +28,7 @@ type DeviceEmployeeRow = {
 export interface DeviceEmployee {
     id: string;
     name: string;
+    designation: string | null;
     photo: string | null;
     updated_at: Date;
 }
@@ -38,6 +41,7 @@ export const shapeDeviceEmployee = (deviceId: string, row: DeviceEmployeeRow): D
     return {
         id: row.id,
         name: row.name,
+        designation: row.designation,
         photo: photo ? deviceEmployeePhotoPath(deviceId, row.id, photo.data!) : null,
         updated_at: photo && photo.updated_at > row.updated_at ? photo.updated_at : row.updated_at,
     };

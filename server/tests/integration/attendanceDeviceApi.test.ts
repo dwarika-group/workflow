@@ -467,6 +467,7 @@ describe('device employees', () => {
                     employee: {
                         id: employee.id,
                         name: employee.name,
+                        designation: 'Tester',
                         photo: `/attendance/devices/${first.id}/employees/${employee.id}/photo?v=${PHOTO_NAME}`,
                         updated_at: expect.any(Date),
                     },

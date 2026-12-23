@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -161,6 +162,25 @@ class MainViewModelTest {
         assertTrue(state.cameraOn)
         assertEquals(KioskMessage.ScanPairingCode, state.message)
         assertEquals(Tone.INFO, state.tone)
+    }
+
+    @Test
+    fun failedCameraRetriesUntilItStarts() = test { vm ->
+        vm.onCameraFailed()
+        runCurrent()
+        assertEquals(KioskMessage.CameraFailed, vm.state.value.message)
+        assertEquals(0, vm.state.value.cameraAttempt)
+        vm.onCameraFailed()
+        advanceTimeBy(MainViewModel.CAMERA_RETRY.toMillis() + 1)
+        assertEquals(1, vm.state.value.cameraAttempt)
+        vm.onCameraFailed()
+        advanceTimeBy(MainViewModel.CAMERA_RETRY.toMillis() + 1)
+        assertEquals(2, vm.state.value.cameraAttempt)
+        vm.onCameraStarted()
+        runCurrent()
+        advanceTimeBy(MainViewModel.CAMERA_RETRY.toMillis() * 3)
+        assertEquals(2, vm.state.value.cameraAttempt)
+        assertEquals(KioskMessage.ScanPairingCode, vm.state.value.message)
     }
 
     @Test

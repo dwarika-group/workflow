@@ -1,6 +1,7 @@
 package workflow.attendance.ui.camera
 
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
@@ -9,12 +10,15 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import workflow.attendance.ui.main.CameraLens
 import java.util.concurrent.Executors
@@ -22,6 +26,7 @@ import java.util.concurrent.Executors
 @Composable
 fun CameraPreview(
     lens: CameraLens,
+    attempt: Int,
     analyzer: ImageAnalysis.Analyzer?,
     onStarted: () -> Unit,
     onFailed: () -> Unit,
@@ -31,18 +36,22 @@ fun CameraPreview(
     val lifecycleOwner = LocalLifecycleOwner.current
     val started = rememberUpdatedState(onStarted)
     val failed = rememberUpdatedState(onFailed)
-    val previewView = remember {
+    val previewView = remember(lens, attempt) {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
 
-    DisposableEffect(lens, analyzer, lifecycleOwner) {
+    DisposableEffect(lens, attempt, analyzer, lifecycleOwner) {
         val executor = Executors.newSingleThreadExecutor()
         val future = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var state: LiveData<CameraState>? = null
         var disposed = false
+        val watcher = Observer<CameraState> { current ->
+            if (!disposed && current.error?.type == CameraState.ErrorType.CRITICAL) failed.value()
+        }
         future.addListener({
             if (disposed) return@addListener
             try {
@@ -69,7 +78,8 @@ fun CameraPreview(
                         .apply { setAnalyzer(executor, it) }
                 }
                 cameras.unbindAll()
-                cameras.bindToLifecycle(lifecycleOwner, selector, *listOfNotNull(preview, analysis).toTypedArray())
+                val camera = cameras.bindToLifecycle(lifecycleOwner, selector, *listOfNotNull(preview, analysis).toTypedArray())
+                state = camera.cameraInfo.cameraState.also { it.observe(lifecycleOwner, watcher) }
                 started.value()
             } catch (_: Exception) {
                 failed.value()
@@ -78,10 +88,13 @@ fun CameraPreview(
 
         onDispose {
             disposed = true
+            state?.removeObserver(watcher)
             provider?.unbindAll()
             executor.shutdown()
         }
     }
 
-    AndroidView(factory = { previewView }, modifier = modifier)
+    key(previewView) {
+        AndroidView(factory = { previewView }, modifier = modifier)
+    }
 }

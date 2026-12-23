@@ -126,6 +126,7 @@ fun MainScreen(
             tone = state.tone,
             cameraOn = state.cameraOn,
             lens = state.lens,
+            attempt = state.cameraAttempt,
             analyzer = analyzer,
             icon = when (state.message) {
                 is KioskMessage.Paired, is KioskMessage.Recognised -> ViewfinderIcon.VERIFIED
@@ -133,7 +134,7 @@ fun MainScreen(
                 KioskMessage.NotRecognised -> ViewfinderIcon.FACE_OFF
                 else -> null
             },
-            clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && !state.faceInView },
+            clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && state.message != KioskMessage.CameraFailed && !state.faceInView },
             onCameraStarted = viewModel::onCameraStarted,
             onCameraFailed = viewModel::onCameraFailed,
             modifier = Modifier

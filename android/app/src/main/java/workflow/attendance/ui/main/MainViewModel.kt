@@ -64,6 +64,7 @@ class MainViewModel @Inject constructor(
     private var lastFailedQr: FailedQr? = null
     private var scan: FaceScan? = null
     private var faceReleaseJob: Job? = null
+    private var cameraRetryJob: Job? = null
 
     val time: StateFlow<String> = flow {
         while (true) {
@@ -114,9 +115,15 @@ class MainViewModel @Inject constructor(
 
     fun onCameraFailed() {
         local.update { it.copy(cameraFailed = true) }
+        if (cameraRetryJob?.isActive == true) return
+        cameraRetryJob = viewModelScope.launch {
+            delay(CAMERA_RETRY.toMillis())
+            local.update { it.copy(cameraAttempt = it.cameraAttempt + 1) }
+        }
     }
 
     fun onCameraStarted() {
+        cameraRetryJob?.cancel()
         local.update { it.copy(cameraFailed = false) }
     }
 
@@ -262,6 +269,7 @@ class MainViewModel @Inject constructor(
             mode = mode,
             cameraOn = permitted && mode != KioskMode.LOADING,
             lens = lens,
+            cameraAttempt = local.cameraAttempt,
             faceScanEnabled = permitted && mode == KioskMode.ATTENDANCE && located &&
                 local.feedback == null && !local.cameraFailed && !local.processing,
             faceInView = permitted && mode == KioskMode.ATTENDANCE && !local.cameraFailed && local.faceInView,
@@ -302,6 +310,7 @@ class MainViewModel @Inject constructor(
         val sessionEndedSeen: Boolean = false,
         val feedback: KioskMessage? = null,
         val cameraFailed: Boolean = false,
+        val cameraAttempt: Int = 0,
         val processing: Boolean = false,
         val faceInView: Boolean = false,
     ) {
@@ -317,6 +326,7 @@ class MainViewModel @Inject constructor(
         val FEEDBACK_DURATION: Duration = Duration.ofMillis(1_500)
         val RETRY_SAME_QR: Duration = Duration.ofSeconds(5)
         val FACE_RELEASE: Duration = Duration.ofSeconds(1)
+        val CAMERA_RETRY: Duration = Duration.ofSeconds(3)
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private const val MINUTE_MILLIS = 60_000L
         const val MAX_PERMISSION_PROMPTS = 2

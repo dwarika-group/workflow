@@ -6,6 +6,7 @@ data class MainUiState(
     val mode: KioskMode = KioskMode.LOADING,
     val cameraOn: Boolean = false,
     val lens: CameraLens = CameraLens.BACK,
+    val cameraAttempt: Int = 0,
     val faceScanEnabled: Boolean = false,
     val faceInView: Boolean = false,
     val message: KioskMessage? = null,

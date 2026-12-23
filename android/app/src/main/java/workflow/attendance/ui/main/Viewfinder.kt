@@ -57,6 +57,7 @@ fun Viewfinder(
     tone: Tone,
     cameraOn: Boolean,
     lens: CameraLens,
+    attempt: Int,
     analyzer: ImageAnalysis.Analyzer?,
     icon: ViewfinderIcon?,
     clock: String?,
@@ -86,6 +87,7 @@ fun Viewfinder(
         if (cameraOn) {
             CameraPreview(
                 lens = lens,
+                attempt = attempt,
                 analyzer = analyzer,
                 onStarted = onCameraStarted,
                 onFailed = onCameraFailed,

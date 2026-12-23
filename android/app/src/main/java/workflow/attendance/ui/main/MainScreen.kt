@@ -171,4 +171,4 @@ fun MainScreen(
 }
 
 private const val FULL_BRIGHTNESS = 1f
-private const val DIM_BRIGHTNESS = 0.25f
+private const val DIM_BRIGHTNESS = 0.5f

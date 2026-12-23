@@ -84,6 +84,7 @@ fun CameraPreview(
                 }
                 cameras.unbindAll()
                 val camera = cameras.bindToLifecycle(lifecycleOwner, selector, *listOfNotNull(preview, analysis).toTypedArray())
+                camera.cameraControl.setLinearZoom(if (lens == CameraLens.BACK) BACK_ZOOM else FRONT_ZOOM)
                 state = camera.cameraInfo.cameraState.also { it.observe(lifecycleOwner, watcher) }
                 started.value()
             } catch (_: Exception) {
@@ -105,3 +106,5 @@ fun CameraPreview(
 }
 
 private val FRAME_SIZE = Size(1080, 1080)
+private const val BACK_ZOOM = 0.5f
+private const val FRONT_ZOOM = 0.25f

@@ -1,6 +1,7 @@
 package workflow.attendance.ui.main
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +68,7 @@ private fun ToneSnackbar(
 ) {
     Snackbar(
         modifier = modifier,
+        shape = CircleShape,
         containerColor = tone.color(),
         contentColor = tone.contentColor(),
         actionContentColor = tone.contentColor(),

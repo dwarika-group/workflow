@@ -306,7 +306,7 @@ jobs:
                   cache: npm
                   cache-dependency-path: server/package-lock.json
 
-            - name: Publish the APK to the attendance/android folder
+            - name: Publish the APK to the attendance folder
               if: steps.project.outputs.present == 'true'
               working-directory: server
               env:

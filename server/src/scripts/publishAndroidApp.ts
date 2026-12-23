@@ -3,7 +3,7 @@ import { Bucket } from '@upstash/blob';
 import { DEVICE_APP } from '../modules/attendance/devices/devices.constants';
 
 /**
- * Uploads the attendance app CI built to the bucket's attendance/android folder, replacing the previous one:
+ * Uploads the attendance app CI built to the bucket's attendance folder, replacing the previous one:
  *   npm run android:publish -- <local apk>
  */
 const main = async (): Promise<void> => {

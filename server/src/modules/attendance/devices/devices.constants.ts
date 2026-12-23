@@ -45,9 +45,9 @@ export const DEVICE_PUNCH_LOCK = (employeeId: string): string => `attendance-pun
 
 export const DEVICE_PUNCH_BATCH_MAX = 100;
 
-/** The attendance app CI builds and publishes to the bucket's attendance/android folder. */
+/** The attendance app CI builds and publishes to the bucket's attendance folder. */
 export const DEVICE_APP = {
-    key: 'attendance/android/device.apk',
+    key: 'attendance/device.apk',
     contentType: 'application/vnd.android.package-archive',
 } as const;
 

@@ -157,8 +157,8 @@ Sign-in can fail for several reasons. This table helps you find the right sectio
 | **This number is not registered.**                        | 4.1     |
 | **Your account has been deactivated.**                    | 4.2     |
 | **Your OTP was expired.**                                 | 4.3     |
-| **You have entered too many incorrect OTPs.**             | 4.4     |
-| **You have requested too many OTPs recently.**            | 4.5     |
+| **Too many incorrect OTPs.**                              | 4.4     |
+| **Too many OTP requests.**                                | 4.5     |
 | No code arrives                                           | 4.6     |
 | **The app cannot reach the server right now.**            | 4.7     |
 | **Your device clock is 3 minutes behind.** (or **ahead**) | 4.8     |
@@ -202,7 +202,7 @@ After three wrong codes:
 
 - Your current code is cancelled.
 - A 5-minute cooldown starts. You cannot request a new code until it ends.
-- A **Just a moment** window shows **You have entered too many incorrect OTPs.** and the time left.
+- A **Just a moment** window shows **Too many incorrect OTPs.** and the time left.
 - At zero, the window closes. You are back at the phone number screen and can start again.
 
 How the limit works:
@@ -217,7 +217,7 @@ How the limit works:
 
 You can request up to **3 codes** per phone number in a five-minute window.
 
-- The fourth request is refused. **You have requested too many OTPs recently.** appears in a **Just a moment** window with the time left.
+- The fourth request is refused. **Too many OTP requests.** appears in a **Just a moment** window with the time left.
 - Only the newest code works. Once the countdown ends, you can request another.
 
 ## 4.6 Code Not Received
@@ -301,27 +301,118 @@ Formatting is explained in the Note guide.
 
 # Chapter 6 — Locking the App
 
-- Open the account menu and choose **Locking**, then **Setup PIN**. Verify the code sent to your phone. Enter four digits, then re-enter the PIN in the second row.
-- Tap the lock button to lock immediately. Auto Lock uses activity on this device. Typing, scrolling or moving the mouse resets the timer. Choose **Undo** on the lock warning to start the timer again, or select **×** to lock immediately. If you reopen the app after the warning would have expired, enter your PIN. Your PIN is the same across devices.
-- A successful request made while using the app shows you as **Online** for five minutes. Typing, scrolling or moving the pointer keeps you **Idle** once that online period ends. After 15 minutes without activity, you appear **Offline**.
-- Use **Forgot** on the lock screen to reset your PIN. Open **Locking** in the account menu to change or remove a PIN. Each action requires a fresh verification code.
-- **Locking** opens beside the account menu. On a narrow screen, its options overlap part of the account menu so they fit on screen.
-- You can request up to three codes for each PIN action per device in five minutes. Only the latest code works for that action.
-- Three incorrect PIN entries start a five-minute wait. A wait screen cannot be dismissed, and reloading keeps the same end time.
-- The app bar and workspace stay hidden while locked or waiting out a restriction. While you are signed in and unlocked, the workspace stays visible behind setup, change and removal dialogs.
+A PIN lets you lock the app without signing out. Your PIN is four digits. It belongs to your account, so it is the same on every device.
 
-## 6.1 Choose When Auto Lock Starts
+All PIN options are in the account menu. Select your name or photo at the bottom of the main menu, then open **Locking**.
+
+- **Locking** opens beside the account menu. On a narrow screen, its options overlap part of the account menu so they fit on screen.
+- Without a PIN, **Locking** shows only **Setup PIN**.
+- With a PIN, it shows **Auto Lock**, **Change PIN** and **Remove PIN**.
+
+## 6.1 Setting Up a PIN
+
+1. Open **Locking** and choose **Setup PIN**.
+2. The app shows **Sending your code…** and sends a 4-digit code to your phone, as when you sign in.
+3. On **Verify your identity**, enter the code. The **Expires in** countdown shows how long it works.
+4. On **Set your PIN**, type four digits in the first row.
+5. Type the same four digits again under **Re-enter your PIN.**
+
+Good to know:
+
+- Your PIN boxes show dots instead of digits.
+- If the two rows differ, you see **PINs do not match.** The second row is cleared so you can try again.
+- After the code is accepted, you have five minutes to finish. Otherwise you see **Your OTP code has expired.** Start again.
+- Press Esc to cancel at any step.
+- The app stays unlocked on this device once your PIN is set.
+
+After you set a PIN:
+
+- The red **Signout** button beside your name becomes a **Lock** button.
+- **Signout** moves into the account menu.
+- Other devices where you are signed in lock. They need your new PIN.
+
+## 6.2 Locking and Unlocking
+
+To lock straight away, select the **Lock** button beside your name. The app can also lock by itself (see 6.5).
+
+While the app is locked:
+
+- The lock screen shows **Welcome back** and **Enter your PIN.**
+- The app bar and workspace are hidden.
+- Every tab of this browser is locked.
+
+To unlock, type your PIN. It is checked as soon as you enter the fourth digit. Pressing Enter also works.
+
+If the PIN is wrong:
+
+- You see **Incorrect PIN, try again.** and the boxes are cleared.
+- After three wrong PINs, a **Just a moment** window shows **Too many incorrect PINs.** and a countdown.
+- The wait ends five minutes after your first wrong PIN. Wrong PINs count for your account on every device.
+- You cannot close the wait window. Reloading keeps the same end time.
+
+The lock screen also has two links:
+
+| Link        | What it does                                                          |
+| ----------- | --------------------------------------------------------------------- |
+| **Forgot**  | Resets your PIN with a code sent to your phone (see 6.3).             |
+| **Signout** | Signs you out on this device. You then sign in again with your phone. |
+
+## 6.3 Changing, Resetting or Removing Your PIN
+
+Each of these asks for a fresh code sent to your phone.
+
+| What you want         | What to do                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Change your PIN       | Open **Locking** and choose **Change PIN**. Enter the code, then set and re-enter the new PIN. You see **PIN changed successfully.** |
+| Reset a forgotten PIN | On the lock screen, select **Forgot**. Enter the code, then set and re-enter a new PIN. Press Esc to go back to the lock screen.     |
+| Stop using a PIN      | Open **Locking** and choose **Remove PIN**. Enter the code. The PIN is removed and **Locking** shows **Setup PIN** again.            |
+
+- A new or changed PIN locks your other devices until you enter it there.
+- Removing your PIN unlocks the app on all your devices.
+- While you are signed in and unlocked, the workspace stays visible behind these screens.
+
+## 6.4 Codes for PIN Actions
+
+PIN codes follow their own limits, separate from sign-in codes.
+
+- You can request up to **3 codes** in five minutes for your account. This covers all PIN actions on all devices.
+- The fourth request shows **Too many OTP requests.** in a **Just a moment** window.
+- Only the latest code for that action on this device works.
+- After three wrong codes, **Too many incorrect OTPs.** starts a five-minute wait.
+
+## 6.5 Choose When Auto Lock Starts
 
 1. Open your account menu after setting a PIN.
 2. Open **Locking**, then **Auto Lock**.
-3. Select a setting. The app remembers it on this device.
+3. Select a setting. A dot marks your choice. The app remembers it on this device, even after you sign out.
 
-| Setting       | When the lock warning starts                                     |
-| ------------- | ---------------------------------------------------------------- |
-| Disabled      | Auto Lock is off. You can still lock manually.                   |
-| When Idle     | After five minutes without activity on this device.              |
-| When Offline  | After 15 minutes without activity on this device.                |
-| Offline + 15m | 15 minutes after this device goes offline. This is the default.  |
-| Offline + 45m | 45 minutes after this device goes offline.                       |
+| Setting       | When the lock warning starts                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| Disabled      | Never. Auto Lock is off. You can still lock manually.                                         |
+| When Idle     | After 5 minutes without activity on this device.                                              |
+| When Offline  | After 15 minutes without activity on this device.                                             |
+| Offline + 15m | 15 minutes after this device goes offline (30 minutes without activity). This is the default. |
+| Offline + 45m | 45 minutes after this device goes offline (60 minutes without activity).                      |
 
-The warning reads **Lock screen will be enabled**. Working in the app or coming back online dismisses it. **Undo** gives you more time. If this device has already passed its lock deadline when the app resumes, it can lock even while another device is active.
+How activity is counted:
+
+- Typing, clicking, tapping, scrolling or moving the mouse resets the timer.
+- Activity in any tab of this browser counts.
+- Activity on another device does not count for this one.
+
+When the time is up, a message reads **Lock screen will be enabled**.
+
+- Keep working in the app to dismiss it.
+- Choose **Undo** to start the timer again. If the app cannot record this, you see **Failed to record lock undo**.
+- Select **×** to lock straight away.
+- If you do nothing, the app locks when the message ends.
+
+If you return to the app after the warning would have ended, the app is already locked. Enter your PIN. This can happen even while you are active on another device.
+
+## 6.6 Your Online Status
+
+The app shows you as **Online**, **Idle** or **Offline**.
+
+- A successful request made while using the app shows you as **Online** for five minutes.
+- After that, typing, scrolling or moving the pointer keeps you **Idle**.
+- After 15 minutes without activity, you appear **Offline**.

@@ -34,21 +34,21 @@ If the step allows file uploads:
 
 More about files:
 
-- If a selection would take the step past 10 files, none of it is uploaded. A message tells you.
+- If a selection would take the step past 10 files, none of it is uploaded. The toast "File limit has been reached" tells you. **Upload** is greyed out once the step has 10 files.
 - You can keep adding files after answering **Yes**, but not after **No**.
-- To delete an uploaded file, open the preview and choose **Remove** from the file's **Options** button. You are asked "Do you really want to remove this file?" Deleting needs write access to Chainlists. Uploading only needed you to be the doer.
+- **Preview** is greyed out until something is attached.
+- In the preview, the file's **Options** button offers **Download**. With write access to Chainlists it also offers **Remove**. You are asked "Do you really want to remove this file?" Uploading only needs you to be the doer.
 
 **Remarks**
 
 If the step has **Doer Remarks** turned on, its card has a remarks box. It reads "No remarks yet" until someone writes in it.
 
-- The step's doer can click in and type, up to 300 characters of plain text.
+- The step's doer can click in and type, up to 300 characters of plain text. While typing, an empty box reads "Type your remarks here…".
 - The doer can do this even after the step is resolved.
 - Click outside the box to save. Use **Undo** to restore the previous remark.
+- Everyone else sees it read-only.
 
 Doer tooltips use the same timetable as the Checklist employee picker. They dim employees outside duty hours, on full leave, or affected by a full office closure, holiday, or weekly day off.
-
-- Everyone else sees it read-only.
 
 **Location**
 
@@ -57,7 +57,7 @@ If the step has **Record Location** turned on:
 1. When you resolve the step, the app first asks your browser for your location. Allow it when prompted.
 2. The step is resolved only once your location is captured.
 3. If access is denied, the request times out, or location is not available, a message says so. The step stays as it was.
-4. The recorded spot appears as a map labelled **Location** when you open the step's **Preview**.
+4. The recorded spot appears as a map when you open the step's **Preview**. It is labelled with the area and city, or **Location** if those are not known.
 
 **What happens next**
 
@@ -83,23 +83,25 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Editing remarks                           | "Remarks will be updated"                                                   |
 | Uploading files                           | "Files will be uploaded"                                                    |
 | Choosing a doer, distributing or skipping | "Doer will be assigned" / "Doers will be assigned" / "Step will be skipped" |
-| Submitting with **Form submit**           | "Form will be submitted"                                                    |
-| Removing an entry                         | "Entry will be deleted"                                                     |
+| Submitting with **Form Submit**           | "Form will be submitted"                                                    |
+| Removing an entry                         | "Entry will be removed"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
 
 You have a **{{UNDO_SECONDS}}-second undo window**.
 
-- Tap **Undo** and the change is reverted. For **Form submit**, the dialog reopens with what you entered, so nothing is lost.
+- Tap **Undo** and the change is reverted. For **Form Submit**, the dialog reopens with what you entered, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Chainlists first.
 - Or do nothing. The change is sent when the window closes.
 - Other people see the change only after it is sent.
 
-If the server refuses the change (for example because of the entry limit in 7.1):
+If the server refuses the change (for example because of the blueprint entry limit described in the **Timeline** guide):
 
 - The change is rolled back and a toast explains why.
 - This works the same way in Timeline and in Workspace.
 
 Uploads and remark edits have an Undo window. The affected controls stay disabled while the change is pending. Undo cancels an upload before any files are sent or restores the previous remark.
+
+In Workspace, resolving or skipping a step removes its card from your list, so both show "Step will be updated". **Undo** brings the card back.
 
 # Chapter 5 — Choosing a Doer
 
@@ -146,7 +148,7 @@ It is the fastest way to find what you need to act on, without opening each proj
 
 ## 9.1 What Shows Up
 
-Workspace automatically loads pending work across all projects and linked blueprints you can work in. If there is nothing to do, it shows **Pending tasks will appear here**.
+Workspace automatically loads pending work across all projects and linked blueprints you can work in. If there is nothing to do, it shows **Nothing here yet** with the hint "Pending tasks will appear here".
 
 A task appears only if all of these are true:
 
@@ -160,22 +162,24 @@ Steps that wait for you to pick a doer (Chapter 5) are listed too.
 
 - They come first, ahead of your active tasks.
 - They appear only if you are the one who can choose (Chapter 5) and the chain has reached them.
-- Such a card shows the **Doer** dropdown, **Everyone** and **Skip**. The timestamp shows **--/-- --:--** until a doer is assigned. Remarks, file controls and Status appear as the Blueprint allows and become available to the assigned doer when applicable.
+- Such a card shows the **Doer** dropdown, **Everyone** and **Skip**. Its planned time reads **Unassigned** until a doer is assigned. Remarks, file controls and Status appear as the Blueprint allows and become available to the assigned doer when applicable.
 
 **The cards**
 
-Each card starts collapsed. It shows the project, the blueprint and the entry's serial number (`#N`). Tap it to expand.
+Each card starts collapsed. It shows the project name, the blueprint name and a chip with the entry's serial number (`#N`). Tap it to expand.
 
 Inside you find:
 
 - the step: its number, name, duration and doers chip;
 - the entry's own answers, with their **Timestamp**;
+- the step's planned time, next to a blue question-mark dot;
 - if the step allows it, the same tools as in Chapter 4: **Upload** / **Preview**, the **Status** field and the remarks box. This includes the 10-file limit, the location prompt on a **Record Location** step, and the write-access rule for deleting an attachment.
+- on a narrow screen, when the step allows uploads, the **Status** choices are shortened to **Y** and **N**.
 
 Also on the card:
 
 - A **Preview** button next to the answers opens the entry's own photos and documents.
-- With write access to Chainlists, a **Remove** button deletes the whole entry (3.4).
+- With write access to Chainlists, a **Remove** button deletes the whole entry, after you confirm "Do you really want to remove this entry?" (see the **Timeline** guide). It is not shown on finished steps found by search.
 - The app remembers which cards you expanded.
 
 ## 9.2 Resolving from Workspace
@@ -185,17 +189,17 @@ Resolving a task here works exactly like resolving it in the Timeline grid.
 - You must be its doer.
 - Once resolved, the card disappears from the list.
 - The {{UNDO_SECONDS}}-second undo window applies (4.1). **Undo** brings the card back.
-- The Workspace list shows pending work. Search also finds your completed steps.
+- The Workspace list shows pending work. Search also finds your completed steps. They show **Yes** in **Status** and the completion time in green, and cannot be changed.
 
 Workspace has its own search and sort control. More tasks load as you scroll. Select text in a form answer and use **Ctrl+A** or **Cmd+A** to select that whole answer.
 
-Workspace search is available as soon as the tab opens. An open search refreshes when you reconnect. A record appears if any word or quoted phrase matches. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
+Workspace search (**Search workspaces…**) is available as soon as the tab opens. Press **Enter** to search, and clear it with the **×** button. An open search refreshes when you reconnect. A record appears if any word or quoted phrase matches. Use double quotes for an exact phrase within a field, such as `"night shift" john`.
 
 - the entry's serial number or answers;
-- the step name;
+- the step name or its remarks;
 - the project or blueprint name;
 - a doer’s name, designation or department;
-- the weekday, day, month or year of the planned date or entry date;
+- the weekday, day, month or year of the planned, completed or entry date;
 - the step's duration (for example "2 hours");
 - **Yes** / **No**, for the answers still open to you.
 

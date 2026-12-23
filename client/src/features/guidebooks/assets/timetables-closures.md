@@ -12,7 +12,7 @@ The Closures tab records office-wide exceptions to the regular schedule. Example
 
 ## 4.1 Creating a Closure
 
-Tap the **+** button to open the closure form (**Create closure**). It asks for:
+Tap the **+** button to open the closure form (**Create closure**). The **+** button appears only with Write access. It asks for:
 
 | Field     | Details                                                            |
 | --------- | ------------------------------------------------------------------ |
@@ -30,6 +30,11 @@ Tap the **+** button to open the closure form (**Create closure**). It asks for:
 
 You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
+- The form sorts the dates in order as you add them.
+- To drop a date, tap the red **Remove** button beside it.
+- When you reach 30 dates, the empty row disappears and the form reads _Maximum of 30 dates selected._
+- **Save** stays disabled until the note has at least 10 characters and at least one date is added.
+
 You can choose a date in the previous, current or next calendar month. These dates are unavailable.
 
 - Days closed by the weekly schedule
@@ -39,13 +44,14 @@ You can choose a date in the previous, current or next calendar month. These dat
 
 When the closure is saved, the server checks the dates again and prevents duplicate closures on a date.
 
-- Suppose a Closed public holiday or a Closed weekly day off already covers one of the dates. For example, someone changed the schedule while you were filling in the form.
+- Suppose a Closed public holiday, a Closed weekly day off or another closure already covers one of the dates. For example, someone changed the schedule while you were filling in the form.
 - Then none of the entries are created.
-- A message says the office is already closed on the selected date.
+- A message gives the reason, for example that the office is already closed on that date or that a closure already exists that day.
 - The form reopens with your entries.
 
 After submitting:
 
+- The new closures appear in the list straight away. A message reads _Closure will be created_ (or _Closures will be created_).
 - A **{{UNDO_SECONDS}}-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled, so nothing is lost.
 - If you have moved to another module by then, the app brings you back to Timetables first.
@@ -67,6 +73,7 @@ After saving an edit:
 
 - A **{{UNDO_SECONDS}}-second undo window** opens.
 - Tapping **Undo** puts the entry back as it was. It reopens the edit form with the changes you had just made, so you can adjust them.
+- If saving fails, the old values come back, a message gives the reason, and the edit form reopens the same way.
 - Once the window closes, a closure saved as **Closed** removes Leave and Half Day entries on its date. See 6.2.
 
 ## 4.3 Withdrawing a Closure
@@ -80,9 +87,10 @@ Then:
 - The closure disappears from the list.
 - A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 - Once the window closes, the withdrawal is final.
+- If the removal fails, the closure returns to the list and an error message appears.
 - Any leaves that were removed or converted earlier because of this closure are not restored.
 
-## 4.4 Sorting
+## 4.4 Searching and Sorting
 
 Press **Enter** to search. A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Search by note, status, weekday, date, month name or number, year, or the employee’s name, designation or department.
 
@@ -91,7 +99,9 @@ Press **Enter** to search. A record appears if any word or quoted phrase matches
 | **Newest** | Shows the latest dates first   |
 | **Oldest** | Shows the earliest dates first |
 
-Closure cards show the employee who declared the closure. Search by creator, note, status or date. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+Closure cards show the employee who declared the closure, with their designation, plus the note, the date and the status. To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+
+When there is nothing to show, the tab reads _Nothing here yet_. With Write access it adds _Tap + to create a closure_.
 
 # Chapter 6 — How It All Fits Together
 

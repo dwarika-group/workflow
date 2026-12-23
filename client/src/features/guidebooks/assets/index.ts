@@ -17,7 +17,7 @@ const guides: GuideDefinition[] = [
         title: 'Account',
         description:
             'Sign in, preview your profile and manage your PIN. Learn how to open your private note and get back into a locked app.',
-        date: '04-12-2026',
+        date: '26-12-2026',
         file: 'account.md',
         type: 'basics',
     },
@@ -26,7 +26,7 @@ const guides: GuideDefinition[] = [
         title: 'Note',
         description:
             'Write and format a private note with links, checklists and tables. Your note syncs across devices when you finish editing.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         file: 'note.md',
         type: 'basics',
     },
@@ -49,11 +49,20 @@ const guides: GuideDefinition[] = [
         type: 'basics',
     },
     {
+        key: 'licenses',
+        title: 'Licenses',
+        description:
+            'See the open-source software, hosted services, fonts and icons the app uses, and the licence or terms each one comes under.',
+        date: '26-12-2026',
+        file: 'licenses.md',
+        type: 'basics',
+    },
+    {
         key: 'CHECKLISTS',
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'CHECKLISTS',
     },
@@ -62,7 +71,7 @@ const guides: GuideDefinition[] = [
         title: 'Chainlists',
         description:
             'Follow a project through its timeline, submit forms and copy answers. Find the steps assigned to you in the Workspace.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'CHAINLISTS',
     },
@@ -71,7 +80,7 @@ const guides: GuideDefinition[] = [
         title: 'Pipelines',
         description:
             'Build reusable blueprints with steps and forms. Choose who does each step and set up projects to run once or on a schedule.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'PIPELINES',
     },
@@ -80,7 +89,7 @@ const guides: GuideDefinition[] = [
         title: 'Performance',
         description:
             'Review an employee’s score and attendance. See received and delegated tasks, spot late work and record any discredits.',
-        date: '17-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'PERFORMANCE',
     },
@@ -89,7 +98,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Review monthly punch records, absences and leave. Download reports and manage the devices used to check in.',
-        date: '22-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'ATTENDANCE',
     },
@@ -98,7 +107,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'EMPLOYEES',
     },
@@ -107,7 +116,7 @@ const guides: GuideDefinition[] = [
         title: 'Broadcasts',
         description:
             'Send announcements now, schedule them for later or set them to repeat. Choose who gets each message and review past sends.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'BROADCASTS',
     },
@@ -116,7 +125,7 @@ const guides: GuideDefinition[] = [
         title: 'Timetables',
         description:
             'Set the weekly work schedule and manage holidays, closures and leave. See how these dates affect work and attendance.',
-        date: '14-12-2026',
+        date: '26-12-2026',
         type: 'others',
         permission: 'TIMETABLES',
     },
@@ -124,10 +133,10 @@ const guides: GuideDefinition[] = [
         key: 'release-7',
         title: 'Release 7',
         description:
-            'Submit project forms from Chainlists, manage form access from Pipelines, and find completed steps in Workspace search.',
+            'Pair Android phones as attendance devices, submit project forms from Chainlists, and keep changes on screen with stacked Undo toasts.',
         date: '26-12-2026',
         file: 'release-7.md',
-        changes: 55,
+        changes: 182,
         type: 'changelog',
     },
     {

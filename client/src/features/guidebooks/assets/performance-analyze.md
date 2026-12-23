@@ -7,7 +7,7 @@ Which report is loaded:
 - Analyze loads the saved employee, range and From date on this device. On a first visit, it uses your profile and the most recently completed week.
 - To look at someone else, do one of these:
     - Generate a report for them on the Analyze tab.
-    - Open an employee's options menu on the Employees page and choose **Analyze**.
+    - Open an employee's options menu on the Employees page and choose **Analyze**. Without write access, this option appears only on your own card.
 
 What you can see and do depends on your access level.
 
@@ -18,11 +18,13 @@ What you can see and do depends on your access level.
 
 # Chapter 2 — Generating a Report
 
-1. Tap the **+** button on the Analyze tab. The **Create report** dialog opens.
+1. Tap the **+** button on the Analyze tab. Its tooltip reads **Create report**. The **Create report** dialog opens.
 2. Pick an **Employee**.
 3. Pick a **Range**. This is the period type (Chapter 2.1).
 4. Pick a **From** date.
 5. Tap **Save**. The report loads below.
+
+**Save** stays disabled until an employee is picked. Tap **Cancel** to close the dialog without changes.
 
 The dialog opens with the employee, range and date of the report you are viewing already filled in.
 
@@ -62,6 +64,9 @@ You can also pick the current period that is still running, or any earlier one. 
 
 The report is a stack of cards.
 
+- Before any report is loaded, the tab shows **Nothing here yet** with the hint "Tap + to create a report".
+- If the report cannot be loaded, the message **Failed to load performance data** appears.
+
 | Card                                 | What it shows                                                                                                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Grade card**                       | The employee's name and designation. Their grade for the period (Chapter 4). The range, for example Monthly. The first and last date of the period as DD/MM/YYYY. |
@@ -87,7 +92,7 @@ Each card has four checkpoints.
 | **Received** or **Delegated** | Total tasks on that card                         |
 | **Completed**                 | Tasks finished on time, marked with a green tick |
 | **Delayed**                   | Tasks finished late, marked with an amber tick   |
-| **Pending**                   | Tasks still unfinished                           |
+| **Pending**                   | Tasks still unfinished, marked with a red cross  |
 
 **The Attendance cards**
 

@@ -7,7 +7,7 @@ The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
 | **Sent**      | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4).                                      |
 
-The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. Use search to find a particular year (Chapter 4). The Scheduled tab shows a badge when the list contains broadcasts waiting to go out.
+The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. More cards load as you scroll down. Use search to find a particular year (Chapter 4). The **Scheduled** tab shows a badge with the number of broadcasts waiting to go out.
 
 Each card shows:
 
@@ -27,7 +27,16 @@ Each card shows:
 
 Use **Preview** (3.1) to read the full message.
 
-The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_.
+The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_. With read access only, it says _Broadcasts will appear here_.
+
+Each card has an options menu:
+
+| Option          | When it appears                                    | Access needed |
+| --------------- | -------------------------------------------------- | ------------- |
+| **Preview**     | Always                                             | Read access   |
+| **Resend**      | Always                                             | Write access  |
+| **Withdraw**    | Scheduled tab, on a broadcast that does not repeat | Write access  |
+| **Discontinue** | On a repeating broadcast, in either tab            | Write access  |
 
 Who can do what:
 
@@ -40,19 +49,20 @@ Everyone with access to Broadcasts sees every broadcast in the list, not only th
 
 # Chapter 2 — Composing a Broadcast
 
-Tap the **+** button to open the **Create broadcast** form. It has:
+Tap the **+** button (_Create broadcast_) to open the **Create broadcast** form. It has:
 
 - a **Recipients** field;
 - a **Message** field;
 - a **Settings** section with four switches: **Send to Everyone**, **Schedule for Later**, **Repeat Schedule** and **Send to family members**.
 
-The **Save** button stays disabled until the form is complete.
+The **Save** button stays disabled until the form is complete. Tap **Cancel** to close the form without sending.
 
 ## 2.1 Recipients
 
 Pick one or more employees in the **Recipients** field.
 
 - Active employees are grouped by department. Departments and employees within them appear alphabetically.
+- Type in the field to narrow the list by name, designation or department.
 - Tick a department's checkbox to select or clear everyone in it at once.
 - You need at least one recipient, unless you turn on **Send to Everyone**.
 
@@ -72,7 +82,7 @@ Recipients are looked up each time the broadcast goes out:
 Type the broadcast text in the **Message** field.
 
 - It must be at least **50 characters**. Spaces at the start or end do not count.
-- It can be at most **1000 characters**.
+- It can be at most **1000 characters**. Typing stops once you reach the limit.
 - **Save** stays disabled until the message is within both limits.
 
 ## 2.3 Schedule for Later
@@ -101,7 +111,7 @@ Picking a future date shows all the hours again.
 
 When it is sent:
 
-- A check runs at the start of every hour. Your broadcast goes out at the beginning of the hour you chose.
+- Your broadcast goes out at the beginning of the hour you chose.
 - The server checks the schedule again when the broadcast is submitted, after the undo window closes (2.6). It rejects a date and time that has passed by then, even if the form allowed it.
 - If that happens, the broadcast drops out of the list and an error message appears. The form reopens with your entries and **Schedule cannot be in past.** under the **Date** field.
 
@@ -127,7 +137,7 @@ Turning it on also:
 How repeats work:
 
 - The first send goes out at the date and time you chose. Repeats are counted from that date.
-- A repeating broadcast cannot start on the 29th, 30th or 31st of a month. Those days are greyed out in the **Date** picker once **Repeat Schedule** is on. Turning it on also clears a date that falls on one of them.
+- A repeating broadcast cannot start on the 29th, 30th or 31st of a month. Those days are greyed out in the **Date** picker once **Repeat Schedule** is on. Turning it on also clears a date that falls on one of them. If such a date still reaches the server, the form reopens with **Repeats cannot start on 29th–31st.** under the **Date** field.
 - The message goes out again each time a repeat is due, until you discontinue it (3.4).
 - Scheduled sends and repeats use the time you picked in the app’s time zone. If the server cannot check the schedule at that time, it tries again one minute later.
 
@@ -156,7 +166,7 @@ During the window:
 
 - The broadcast appears in the Scheduled tab. It shows **Sending soon** as the date if it is a send-right-away broadcast. Otherwise it shows its scheduled date and time.
 - Nobody else sees it yet.
-- Only **Preview** is available on its card.
+- Only **Preview** works on its card. The other options are greyed out.
 - Tap **Undo** to cancel it. The form reopens with your data filled in.
 - If you have moved to another module by then, the app brings you back to Broadcasts first.
 - If you dismiss the notice with its close button, the wait ends early and the broadcast is submitted straight away.
@@ -175,7 +185,7 @@ If the server turns it down at that point, for example because the scheduled tim
 When a broadcast goes out, each recipient gets the message text:
 
 - on **WhatsApp**, at their registered phone number;
-- by **email**, at their registered email address.
+- by **email**, at their registered email address. The email subject shows the broadcast number, such as _Broadcast #12_.
 
 Family members (2.5) are reached on WhatsApp only.
 
@@ -188,14 +198,26 @@ Also:
 
 ## 3.1 Preview
 
-Select **Preview** from the options menu. After a short load, the **Preview broadcast** form opens. It is read-only and shows:
+Select **Preview** from the options menu. The **Preview broadcast** form opens. It is read-only and shows:
 
 - the recipients (or **Send to Everyone**);
 - the full message;
-- the schedule it was set up with: date and time, plus the frequency for a repeating broadcast;
+- the schedule, if it was set up with one: date and time, plus the frequency for a repeating broadcast;
 - whether **Send to family members** was on.
 
-Tap **Close** to leave it. Preview works on both tabs with read access.
+Tap **Close** to leave it. Preview works on both tabs with read access. If someone changes the broadcast while you are looking, the preview updates. If it is withdrawn, the preview closes.
+
+## 3.2 Resend
+
+Select **Resend** to open the compose form with these already filled in:
+
+- the same recipients (or **Send to Everyone**);
+- the message;
+- the **Send to family members** setting.
+
+The schedule and repeat settings are not copied. The form starts as a send-right-away broadcast, so set them again if you need them. You can change anything before you save.
+
+Resend works on both tabs and needs write access.
 
 ## 3.3 Withdraw
 
@@ -206,7 +228,7 @@ Use **Withdraw** to cancel a scheduled broadcast before it is sent.
 3. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be withdrawn_. Tap **Undo** to bring the card back.
 4. When the window closes, the broadcast is removed for everyone, for good.
 
-If it cannot be withdrawn, the card returns and the reason is shown. For example, it may have gone out during the undo window, or someone else may have withdrawn it already.
+If it went out during the undo window, it can no longer be withdrawn. The card returns and the message _Broadcast has already been sent._ appears. If someone else withdrew it first, the card simply stays gone.
 
 What cannot be withdrawn:
 
@@ -219,10 +241,10 @@ Broadcasts cannot be edited. To change a scheduled broadcast, withdraw it and wr
 
 A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (_Do you really want to discontinue this rule?_).
 
-| If the broadcast                             | What happens                                                                                                                                                                                                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| If the broadcast                             | What happens                                                                                                                                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Was already sent at least once               | A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
-| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                             |
+| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                                           |
 
 # Chapter 4 — Searching and Sorting
 

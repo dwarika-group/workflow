@@ -37,8 +37,10 @@ The list:
 - Use the sort control in the search bar to switch between newest and oldest planned dates.
 - A previously loaded first page for the same employee and report period can appear while the latest results load. More entries load as you scroll.
 - In the regular list, a badge on the tab counts the entries loaded so far.
-- When there is nothing pending or delayed, the tab shows **Disputed tasks will appear here**.
+- When there is nothing pending or delayed, the tab shows **No disputes** with the hint "Disputed tasks will appear here". A search with no matches shows the same message.
+- The list updates by itself when a task in the report changes, or when a blueprint or project is renamed.
+- If the list cannot be loaded, the message **Failed to load disputes** appears.
 
 ## 5.2 Searching Disputes
 
-Search names, checklist sources, Chainlist serial and step numbers, status, or the planned date. A year such as **2026** matches entries within the report period. A record appears if any word or quoted phrase matches. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results. Search also includes on-time tasks with a **Completed** chip. The Disputes tab hides its count badge while search results are shown.
+Type in the search bar (**Search disputes…**), up to 50 characters, and press **Enter**. Search covers the report period that is loaded. It matches task and step names, sources, Chainlist serial and step numbers, status, the planned date (weekday, month, day or year), and the name, designation or department of the doer or the reported employee. A year such as **2026** matches entries within the report period. A record appears if any word or quoted phrase matches. Use double quotes to keep a phrase together, such as **"john doe" pending**. Scroll to load more results. The sort control applies to the regular list and search results. Search also includes on-time tasks with a **Completed** chip. The Disputes tab hides its count badge while search results are shown.

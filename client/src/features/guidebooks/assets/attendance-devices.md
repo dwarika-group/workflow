@@ -2,11 +2,11 @@ Write access to Attendance is required to open the **Devices** tab. Use it to ad
 
 # Chapter 4 — Devices
 
-The **Devices** tab lists every attendance device in the office.
+The **Devices** tab lists every attendance device in the office. An attendance device is an Android phone running the Attendance app. Employees check in and out on it.
 
 - It is visible only if you have write access to Attendance.
-- You can add up to 100 devices. At the limit, the **Create device** form shows _Device limit reached._ and **Save** stays unavailable.
-- The **System** entry from the **Records** guide is not listed here. It cannot be removed.
+- There is a limit on how many devices you can add. Once you reach it, saving a new device fails with _Device limit reached._
+- The **System** entry from the **Records** guide is not listed here. It cannot be removed or paired.
 - When no device has been added yet, the tab reads _Nothing here yet_.
 
 Each device card shows:
@@ -18,7 +18,8 @@ Each device card shows:
 
 Other things to know:
 
-- Use the search bar to find a device by name, time zone, country or the date it was added.
+- Devices are listed in alphabetical order by name. Use the sort arrow to switch between A to Z and Z to A.
+- Press **Enter** in the search bar to find a device by name, time zone, country or the date it was added. The sort arrow applies to search results too.
 - More devices load as you scroll down.
 - The options menu on each card lists **Preview**, **Modify** and **Remove**.
 - While a change to a device can still be undone, its options menu is unavailable.
@@ -32,44 +33,53 @@ Other things to know:
 
 | Field         | Rules                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------- |
-| **Name**      | 1 to 100 characters                                                                   |
+| **Name**      | 1 to 100 characters, for example _Front Gate Scanner_                                 |
 | **Country**   | The country where the device is                                                       |
 | **Time zone** | Sets the device's clock. Opens once a country is picked and lists only its time zones |
 
 After you tap **Save**:
 
 - The new card appears at once, and a **{{UNDO_SECONDS}}-second undo window** opens.
-- Tap **Undo** to cancel. The card goes away.
+- Tap **Undo** to cancel. The card goes away and the form reopens with what you entered.
 - When the window ends, the device is saved on the server.
-- If saving fails, the card goes away and the form reopens with what you entered. A message tells you why, for example _Device limit reached_.
+- If saving fails, the card goes away and the form reopens with what you entered. A message tells you why, for example _Device limit reached._
 
-## 4.2 Viewing and Modifying a Device
+Adding a device only creates its record. To start using it, pair a phone with it (4.2).
 
-**Preview**
+## 4.2 Previewing and Pairing a Device
 
-- Open the device's options menu and select **Preview**.
-- The **Preview device** dialog opens, read-only.
-- It shows the device's QR code with the setup steps beside it:
-    1. Download the **Android app** on the phone.
+1. Open the device's options menu and select **Preview**.
+2. The **Preview device** dialog opens. Its **Name**, **Country** and **Time zone** are read-only.
+3. Below them is the device's QR code, with the setup steps beside it:
+    1. Download the **Android app** on the device. Click the link to download the app file.
     2. Install the app and open it once done.
     3. Allow camera, location and storage access.
     4. Point the back camera at this QR code.
     5. Wait until all employees finish loading.
-- The QR code changes every 5 minutes. Only the newest one works.
 
-**Modify**
+Good to know:
+
+- The phone pairs with this device when it scans the QR code.
+- The QR code renews itself every 5 minutes. Only the newest one works, and each code can be used once.
+- While the QR code is loading, a spinner shows in its place. If it cannot be created, an error message shows instead and the app tries again on its own.
+- A device can be paired with one phone at a time. The dialog warns: _Note: Pairing again disconnects the old device._ Scanning the QR code with another phone disconnects the phone that was paired before.
+- If the app file cannot be downloaded, you see _Failed to download the device app_.
+
+## 4.3 Modifying a Device
 
 1. Open the device's options menu and select **Modify**.
 2. Change the **Name**, **Country** or **Time zone**. Picking another country selects its main time zone.
 3. Tap **Save**. The card shows the new values at once, and a **{{UNDO_SECONDS}}-second undo window** opens.
-4. Tap **Undo** to put the old values back.
+4. Tap **Undo** to put the old values back. The form reopens with your changes.
 
 If saving fails, the old values come back and the form reopens with your changes.
 
-## 4.3 Removing a Device
+## 4.4 Removing a Device
 
 1. Open the device's options menu and select **Remove**.
 2. Confirm.
 3. The card goes away, and a **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 
-A device that already has attendance records cannot be removed. The card comes back and you see _Device has attendance records_.
+When the window ends, the device is removed and any phone paired with it is disconnected.
+
+A device that already has attendance records cannot be removed. The card comes back and you see _Device has attendance records._

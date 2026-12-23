@@ -3,11 +3,19 @@
 1. Open **Performance** and select **Leaderboard**.
 2. Read the rank on the left of each card and the score on the right.
 
-The leaderboard uses all recorded days. On desktop, the top three cards share a centred podium, with first place in the middle. On phones, everyone appears in the same vertical list. The sort icon shows that the order is fixed. Search and filters are unavailable.
+Each card shows the employee's photo, name and designation, their rank, such as **#1**, and their score.
+
+- The leaderboard uses the daily points recorded in the last 100 days (Chapter 1.2).
+- On wider screens, the top three cards share a podium, with first place raised in the middle, second on the left and third on the right. Everyone else follows in a grid below.
+- On phones, everyone appears in the same vertical list.
+- The sort icon is greyed out because the order is fixed. Search and filters are unavailable.
+- Scroll down to load more employees. The list shows up to 100 top-ranked employees by default.
+- While the organization has fewer than three active employees, the tab shows **No rankings yet** with the hint "Top performers will appear here".
+- If the list cannot be loaded, the message **Failed to load leaderboard** appears.
 
 ## 1.2 Daily points
 
-At midnight office time, the app grades the previous day using the same rules as the **Analyze** report. It saves one number per employee per day: the points for that day's grade.
+At midnight office time, the app grades the previous day using the same rules as the **Analyze** report. It saves one number per employee per day: the points for that day's grade. Every active employee who had joined by that day is graded.
 
 | Grade | Points | Counts as |
 | :---: | -----: | --------: |
@@ -24,13 +32,13 @@ At midnight office time, the app grades the previous day using the same rules as
 
 Running the job again replaces that day's points. An open leaderboard refreshes automatically once the scores are saved.
 
-Only the last **100 days** count. Older points are kept but left out, so an old bad day stops counting after 100 days.
+Only the last **100 days** count (the standard setting). Older points are kept but left out, so an old bad day stops counting after 100 days.
 
 ## 1.3 How the score is calculated
 
 A lower grade counts as more days, so one bad day pulls the score down hard. Many good days are needed to win it back, much like a missed payment on a credit score. An A+ day counts once and carries no punishment.
 
-Every employee also starts with ten neutral days worth **5** points, each counted once. This keeps a new employee in the middle and stops one lucky day from reaching the top.
+Every active employee appears, even without any graded days. Every employee also starts with ten neutral days worth **5** points, each counted once. This keeps a new employee in the middle and stops one lucky day from reaching the top.
 
 ```
 weight = 11 − points

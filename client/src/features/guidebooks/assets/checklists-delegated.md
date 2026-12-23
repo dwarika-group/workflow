@@ -1,4 +1,4 @@
-Use **Delegated** to assign tasks to other employees and verify their work. The tab and its API require Write access to Checklists.
+Use **Delegated** to assign tasks to other employees and verify their work. The tab requires Write access to Checklists.
 
 # Chapter 1 — Overview
 
@@ -10,6 +10,7 @@ With Write access to Checklists, you can track tasks you assigned to others here
 - Keep scrolling to load more tasks. The page size is set by your organization.
 - New, restored and temporary cards follow the active list or search order. A matching assignment can appear in an open search as soon as it arrives.
 - When a tab has nothing to show, it reads **Nothing here yet** with the hint "Tap + to create a task".
+- The tasks you have loaded are kept on your device, so you can still view them while offline. If tasks cannot be loaded, a message such as "Failed to load tasks" appears.
 
 **Search**
 
@@ -22,8 +23,10 @@ Type in the search bar at the top and press **Enter**.
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Put words in double quotes to search for them together, as in `"night shift" john`.
 
-- the task name;
-- its priority (High, Medium or Low);
+- the task name or its remark;
+- its priority (High, Medium or Low, or "High priority" and "Medium priority");
+- its frequency label ("Once", or Daily, Weekly and so on for repeating tasks), or "Self assigned" for tasks you gave yourself;
+- the words shown on the card, such as "Overdue", "Due today", "3 days left", "Complete", "Verify", "Verifying" or "Completed";
 - its planned, completed or verified date by weekday, day number, month or year;
 - the name, designation or department of the person assigning or doing the task.
 
@@ -51,7 +54,7 @@ Each card shows an employee, the task, and two labels for the due date and frequ
 | Self-assigned or repeating task | You                        |
 | Delegated task                  | The person doing it        |
 
-The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The three-dot menu in the top row is greyed out when the task has no available actions.
+The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The checkbox and the three-dot menu in the top row are greyed out while a change to the task is still being saved.
 
 **Bottom row**
 
@@ -83,6 +86,7 @@ Tap the **+** button to open the task creation form. The form changes depending 
 - If you select several doers and several task names, one task is created for each combination. Two doers and three task names make six tasks.
 - A single submission can create at most 100 tasks, counting every combination.
 - If you include yourself among the doers, your own copy is created as a self-assigned Unplanned task. It does not appear in your Delegated tab.
+- If you save without choosing anyone, the field reads "No doers were selected." If the doers multiplied by the task names come to more than 100, it reads "Save up to 100 task assignments at a time."
 
 **Unavailable employees**
 
@@ -182,7 +186,8 @@ Working with rows:
 
 - Press **Enter** after typing a name to move to the next row. This works once the name has at least 10 characters.
 - If you are on the last row, pressing Enter adds a new row.
-- Use the delete button on a row to remove it.
+- Use the **Remove** button on a row to remove it.
+- On the Unplanned and Delegated forms, the same task name cannot appear twice. A repeated row shows "This task is already in the form."
 - The last remaining row cannot be removed.
 
 ## 3.5 Submitting
@@ -190,21 +195,21 @@ Working with rows:
 Tap **Save**.
 
 1. The task appears in your list at once in a **pending state**. Its checkbox and options button are disabled.
-2. A **{{UNDO_SECONDS}}-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
+2. A **{{UNDO_SECONDS}}-second undo window** opens with the message "Task will be created" ("Tasks will be created" for several), a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, the pending task is removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
 When the window closes, the task is sent to the server.
 
 - A submission is all-or-nothing. If the server rejects any one task, none of the tasks are created.
-- Reasons include the date no longer being available, a doer being on leave that day, or reaching the repeating task limit.
+- Reasons include the date no longer being available, a doer being on leave that day, the same task already existing for that doer on that date ("Task already exists on this date."), or reaching the repeating task limit.
 - If this happens, the pending tasks are removed from the list. A message explains what went wrong. The form reopens with your data so you can try again.
 
 ## 4.3 Delegated (Awaiting Completion)
 
 A delegated task that the doer has not completed yet shows an empty checkbox.
 
-- The doer completes it from their own Unplanned tab (see 4.2).
+- The doer completes it from their own Unplanned tab (see the **Unplanned** guide).
 - As the assigner, you can also tick the checkbox yourself. The task is completed and verified in one step ("Task will be completed", with a **{{UNDO_SECONDS}}-second undo window**).
 - It then disappears from your Delegated tab and from the doer's Unplanned tab.
 - If you tap **Undo**, the task comes back unchanged.
@@ -225,9 +230,10 @@ To **verify** the task:
 
 To send the task back instead:
 
-1. Open the **options menu** and select **Revision**.
+1. Open the **options menu** and select **Revision**. The **Request revision** dialog opens.
 2. Tap **Save** to request the revision. Adding or updating a remark is optional.
-3. After the Undo window, the doer receives a **Task Revision** alert and the task reopens in their Unplanned tab. It returns to awaiting completion in yours.
+3. A **{{UNDO_SECONDS}}-second undo window** opens ("Revision will be requested"). Tap **Undo** to reopen the dialog with your remark.
+4. After the Undo window, the doer receives a **Task Revision** alert and the task reopens in their Unplanned tab. It returns to awaiting completion in yours.
 
 ## 5.2 Delegated Tasks — Awaiting Completion
 
@@ -236,6 +242,8 @@ To send the task back instead:
 | Remarks  | View or update the remark shared with the other person |
 | Postpone | Change the planned date and optionally update remarks  |
 | Withdraw | Permanently delete the task                            |
+
+**Postpone** is greyed out when the task is already planned seven or more days ahead, because no later date is available.
 
 ## 5.3 Delegated Tasks — Awaiting Verification
 
@@ -246,13 +254,15 @@ To send the task back instead:
 
 **Withdraw** and **Postpone** are not offered here. Once the doer has completed a task, it can no longer be withdrawn or postponed.
 
+**Revision** is greyed out once the task's planned date has passed. You can still verify it.
+
 ## 5.6 Remarks, Postpone and Undo
 
-Choose **Remarks** from a task's menu to add or edit up to 300 characters. Enter a remark to save this dialog. The assigner and doer share the same remark. Remarks are added after the task is created.
+Choose **Remarks** from a task's menu to add or edit a remark of up to 300 characters. The assigner and doer share the same remark. Remarks are added after the task is created. In the **Remarks** dialog, the remark cannot be left empty, and **Save** stays disabled until you change it. If someone else saves a different remark while the dialog is open, the box shows "Latest saved remark" with their text.
 
-**Postpone** opens a dialog with a date picker above the remarks box. Only the assigner can postpone or withdraw an unfinished task, including an overdue one. For a task that is due today or later, choose a later date within seven days from today. For an overdue task, another available past date, today or any date through six days from today can be selected. Full-day closures and the doer's full-day leave stay unavailable.
+**Postpone** opens the **Postpone task** dialog, with a **Date** picker above an optional remarks box. Only the assigner can postpone or withdraw an unfinished task, including an overdue one. For a task that is due today or later, choose a later date within seven days from today. For an overdue task, another available past date, today or any date through six days from today can be selected. The current planned date, full-day closures and the doer's full-day leave stay unavailable. If the date cannot be used, the field reads "Choose an available date."
 
-Tap **Save** to make the change after the Undo window. Tap **Undo** to reopen the dialog with your remarks and, when applicable, the date you selected. **Withdraw** still asks for confirmation before the Undo window begins.
+Tap **Save** to open an Undo window ("Remarks will be updated" or "Task will be postponed"). The change is sent when the window ends. Tap **Undo** to reopen the dialog with your remarks and, when applicable, the date you selected. **Withdraw** first asks "Do you really want to withdraw this task?". Tap **Yes** to start the Undo window ("Task will be withdrawn").
 
 ## 7.2 Assignment alerts and pending-task reminders
 
@@ -281,6 +291,6 @@ Your permitted assignments update live. An incoming assignment appears in an ope
 | You withdraw a task                     | It disappears from your list at once, and from the doer's list automatically                                                        |
 | You request a revision                  | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
 | A repeating task is discontinued        | The rule and all unfinished occurrences are removed. Completed occurrences stay searchable.                                         |
-| A new repeating task is created         | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it.                          |
+| A new repeating task is created         | Its rule is added to the Repeating blueprint, at the top of its frequency tab if the dialog is open.                                |
 | The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created                                                                       |
 | Your connection drops and comes back    | The lists refresh themselves                                                                                                        |

@@ -30,6 +30,8 @@ Both access levels can add their own leaves and change or withdraw their own ent
 
 Deactivated employees are not listed. With Read access, you can select a device for your own report. Managing those devices requires Write access to Attendance.
 
+Each device in the list is an Android phone running the Attendance app, set up in the **Devices** tab.
+
 The device list also has a **System** entry.
 
 - It covers attendance that the app creates by itself from in-app activity. No physical device is involved.
@@ -73,7 +75,7 @@ When a date has a status, an **i** badge appears at its top right. Hover over th
 | Blue  | Half closure — a closure, holiday or weekly day set to **Half Day**   | _Half Day: Office party_ or _Half Day: Saturday_ |
 | Amber | The employee's full-day leave, or an unexplained absence (2.4)        | _Leave: Family emergency_, or _Leave: Absent_    |
 | Green | The employee's half-day leave                                         | _Half Day: Dentist appointment_                  |
-| Teal  | The employee is on duty                                               | _On Duty: Client visit_                          |
+| Grey  | The employee is on duty                                               | _On Duty: Client visit_                          |
 
 About the reason:
 

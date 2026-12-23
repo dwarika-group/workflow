@@ -9,16 +9,17 @@ The Leaves tab records individual employee absences on specific dates.
 - The same entries also appear on the **Leaves** tab of Attendance, where they can be managed too.
 - Here, everyone with access to Timetables sees every employee's leaves.
 - Creating, modifying and withdrawing them needs write access.
+- Each card shows the employee's name and designation, the note, the date and the status.
 
 ## 5.1 Creating a Leave Entry
 
-Tap the **+** button to open the leave form (**Create leave**). It asks for:
+Tap the **+** button to open the leave form (**Create leave**). The **+** button appears only with Write access. It asks for:
 
-| Field        | Details                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------- |
-| **Employee** | You are selected by default. With Write access, you can choose another active employee. |
-| **Note**     | A short description of the reason. 10 to 100 characters.                                |
-| **Dates**    | One or more date rows, each with a status (**Leave** by default).                       |
+| Field        | Details                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| **Employee** | You are selected by default. You can choose another active employee. |
+| **Note**     | A short description of the reason. 10 to 100 characters.             |
+| **Dates**    | One or more date rows, each with a status (**Leave** by default).    |
 
 | Status   | Meaning                                                                                                                                   |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,6 +33,11 @@ Tap the **+** button to open the leave form (**Create leave**). It asks for:
 
 You can add up to 30 dates per submission. The spare empty row is ignored when you save.
 
+- The form sorts the dates in order as you add them.
+- To drop a date, tap the red **Remove** button beside it.
+- When you reach 30 dates, the empty row disappears and the form reads _Maximum of 30 dates selected._
+- **Save** stays disabled until an employee is chosen, the note has at least 10 characters and at least one date is added.
+
 You can create leave for any available date in the previous, current or next calendar month. When editing an existing leave, you can choose today through the end of next month.
 
 These dates cannot be selected for a given employee:
@@ -40,6 +46,7 @@ These dates cannot be selected for a given employee:
 - For any status, dates already covered by **Leave**
 - For **Leave** or **Half Day**, dates already covered by **Half Day**
 - For **On Duty**, dates with an **On Duty** entry for the same employee and note
+- Dates already added in the current form with a clashing status
 
 When the leave is saved, the server checks the dates again and applies the same rules to existing entries and rows in the current submission.
 
@@ -52,8 +59,11 @@ When the leave is saved, the server checks the dates again and applies the same 
 
 After submitting:
 
+- The new leaves appear in the list straight away. A message reads _Leave will be created_ (or _Leaves will be created_).
 - A **{{UNDO_SECONDS}}-second undo window** opens.
 - If you tap **Undo**, the entries are removed. The form reopens with your data pre-filled.
+- If saving fails, the entries disappear, a message gives the reason, and the form reopens the same way.
+- If you have moved to another module by then, the app brings you back to Timetables first.
 
 ## 5.2 Modifying a Leave Entry
 
@@ -72,6 +82,7 @@ After saving an edit:
 
 - A **{{UNDO_SECONDS}}-second undo window** opens.
 - Tapping **Undo** puts the entry back as it was. It reopens the edit form with the changes you had just made, so you can adjust them.
+- If saving fails, the old values come back, a message gives the reason, and the edit form reopens the same way.
 
 ## 5.3 Withdrawing a Leave Entry
 
@@ -84,18 +95,20 @@ Then:
 - The leave disappears from the list.
 - A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to bring it back.
 - Once the window closes, the withdrawal is final.
+- If the removal fails, the leave returns to the list and an error message appears.
 
-## 5.4 Sorting
+## 5.4 Searching and Sorting
 
 Press **Enter** to search. A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Search by note, status, weekday, date, month name or number, year, or the employee’s name, designation or department.
 
-You can also search by:
+| Choice     | Result                         |
+| ---------- | ------------------------------ |
+| **Newest** | Shows the latest dates first   |
+| **Oldest** | Shows the earliest dates first |
 
-- employee name;
-- designation;
-- department;
-- reason;
-- status, weekday or date.
+To copy a note, select text in it and press **Ctrl+A** or **Cmd+A** to select the whole note.
+
+When there is nothing to show, the tab reads _Nothing here yet_. With Write access it adds _Tap + to create a leave_.
 
 # Chapter 6 — How It All Fits Together
 

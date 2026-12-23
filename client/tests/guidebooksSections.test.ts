@@ -46,6 +46,7 @@ describe('guidebooks submodules', () => {
                 'note',
                 'engineering',
                 'tips',
+                'licenses',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
             expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(7);
@@ -75,7 +76,10 @@ describe('guidebooks submodules', () => {
     });
 
     it('lists Checklists and Employees under Others and tracks their update dates', () => {
-        const updated = new Set([
+        const audited = new Set([
+            'account',
+            'note',
+            'licenses',
             'CHECKLISTS',
             'CHAINLISTS',
             'PIPELINES',
@@ -84,14 +88,9 @@ describe('guidebooks submodules', () => {
             'ATTENDANCE',
             'BROADCASTS',
             'TIMETABLES',
-            'engineering',
-            'tips',
-            'note',
         ]);
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            const updatedDate =
-                guide.key === 'PERFORMANCE' ? '17-12-2026' : guide.key === 'ATTENDANCE' ? '22-12-2026' : '14-12-2026';
-            expect(guide.date).toBe(updated.has(guide.key) ? updatedDate : '04-12-2026');
+            expect(guide.date).toBe(audited.has(guide.key) ? '26-12-2026' : '14-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

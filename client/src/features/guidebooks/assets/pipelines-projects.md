@@ -4,9 +4,9 @@ Use **Projects** to start a workflow from a Blueprint and set who can access it.
 
 Tap the **+** button on the Projects tab to open **Create project**. You can make one or more projects at once.
 
-Choose an unlinked blueprint when creating a project. An existing project can keep using its blueprint after another blueprint links to it.
+First pick the **Blueprint**. The list offers only blueprints that no other blueprint links to. An existing project can keep using its blueprint after another blueprint links to it.
 
-Each row asks for:
+Then fill in one row per project. Each row asks for:
 
 | Field         | Details                                                                                                                                            |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,9 +22,9 @@ Adding rows:
 Managing projects:
 
 - Each project card shows the project's name with its blueprint's name beneath it.
-- Use the card's options menu to **Modify** or **Remove** the project.
+- Use the card's options menu to open **Forms**, **Modify** or **Remove** the project.
 - The blueprint and start number cannot be changed afterward.
-- Removing a project asks for confirmation.
+- Removing a project asks "Do you really want to remove this project?".
 - It then permanently deletes all of its timeline entries and their uploaded files.
 - It also removes any repeating chaintask schedules that were producing entries for it (the **Repeating** guide).
 
@@ -63,9 +63,9 @@ The message reads: "Blueprint entry limit reached."
 
 ## Form Settings
 
-**Form settings** requires **Pipelines write** access, the same permission as **Modify Project**. Open the project card’s **Forms** submenu and select a blueprint. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
+**Form settings** requires **Pipelines write** access, the same permission as **Modify project**. Open the project card’s **Forms** submenu and select a blueprint. Blueprint names longer than 15 characters are shortened with an ellipsis in this submenu. It controls how the project's blueprint form can be submitted, from inside the app or from outside it.
 
-Select each independent form from the **Forms** submenu. Each form has its own settings. Share links use `/form/:project_id/:blueprint_id`. Adding or removing a Link step, changing its **Independent Form** setting, or renaming a blueprint updates the **Forms** submenu while Undo is available. Connected users see the update after it saves.
+Select each independent form from the **Forms** submenu. Each form has its own settings and its own share link. Adding or removing a Link step, changing its **Independent Form** setting, or renaming a blueprint updates the **Forms** submenu while Undo is available. Connected users see the update after it saves.
 
 | Toggle                         | What it does                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -75,7 +75,7 @@ Select each independent form from the **Forms** submenu. Each form has its own s
 
 The response switches are independent. A form checks whether it accepts responses for the way you opened it, then checks its limits, then asks for its password if one is set.
 
-Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. The defaults are the highest serial number available from the cached Timeline rows plus one or the project starting number when it is higher, and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own. An open public form updates when another response arrives or when form settings change. Removing a limit reopens the form if it accepts responses and any password requirement is satisfied.
+Turn on **Limit Responses** to close the form at a serial number, after a future date, or whichever comes first. It shows a **Serial Number Limit** and a **Date Limit**. The defaults are the next serial number the project's Timeline would use, and tomorrow’s date. The serial number limit includes that submission. A **Date Limit** includes the selected day in the app’s time zone. Clear one field to use the other limit on its own. An open public form updates when another response arrives or when form settings change. Removing a limit reopens the form if it accepts responses and any password requirement is satisfied.
 
 About **Password Protect Responses**:
 
@@ -87,7 +87,7 @@ About **Password Protect Responses**:
 
 When you save a change:
 
-- You see the undo toast "Form will be updated".
+- You see the undo toast "Form settings will be updated".
 - **Undo** reopens the dialog with your draft. The project’s options menu stays disabled while its change is pending. After saving, open settings and internal and public forms update live.
 
 **General** contains the switches, limits and password. Turning on password protection or response limits reveals the corresponding fields with an animation. **Web hook** contains the read-only link, API URLs, password header and JSON example.
@@ -126,6 +126,8 @@ Search by project or blueprint name, starting number, doer name, designation, de
 
 Use the arrow in the search bar to switch between **Ascending** and **Descending** by name in the list and search. Scroll down to load more cards. An open search refreshes when you reconnect.
 
-Write access is required to make changes. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.
+When the tab has nothing to show, it reads **Nothing here yet**. With write access, the hint reads "Tap + to create a project".
+
+Write access is required to make changes. With read-only access, the **+** button is hidden and project option menus are disabled. If you choose **Undo** after modifying a project, the dialog reopens with your submitted name, access mode, and doer selection. You can save those choices again or edit them first.
 
 Whitelist and blacklist changes preview in Chainlists while Undo is available. Once saved, employees who lose access no longer see the project’s tasks, Timeline, or Forms.

@@ -9,7 +9,7 @@ The Broadcasts section has two tabs: **Scheduled** and **Sent**.
 | **Scheduled** | Messages waiting for their scheduled time or for the Undo countdown to end. Repeating messages wait here until they go out for the first time. |
 | **Sent**      | Messages that have gone out. A repeating message stays here after its first send until you stop it (3.4).                                      |
 
-The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. Use search to find a particular year (Chapter 4). The Scheduled tab shows a badge when the list contains broadcasts waiting to go out.
+The list waits for current data on first load, so old or duplicate cards do not appear briefly. The list includes broadcasts from any year. More cards load as you scroll down. Use search to find a particular year (Chapter 4). The **Scheduled** tab shows a badge with the number of broadcasts waiting to go out.
 
 Each card shows:
 
@@ -29,7 +29,9 @@ Each card shows:
 
 Use **Preview** (3.1) to read the full message.
 
-The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_.
+The lists update live. When anyone writes, sends, withdraws or discontinues a broadcast, your screen changes without a refresh. An empty tab reads **Nothing here yet**. With write access, it also says _Tap + to create a broadcast_. With read access only, it says _Broadcasts will appear here_.
+
+On the Sent tab, each card's options menu has **Preview** and, with write access, **Resend**. A repeating broadcast also has **Discontinue**. A sent broadcast cannot be withdrawn.
 
 Who can do what:
 
@@ -42,14 +44,14 @@ Everyone with access to Broadcasts sees every broadcast in the list, not only th
 
 ## 3.1 Preview
 
-Select **Preview** from the options menu. After a short load, the **Preview broadcast** form opens. It is read-only and shows:
+Select **Preview** from the options menu. The **Preview broadcast** form opens. It is read-only and shows:
 
 - the recipients (or **Send to Everyone**);
 - the full message;
-- the schedule it was set up with: date and time, plus the frequency for a repeating broadcast;
+- the schedule, if it was set up with one: date and time, plus the frequency for a repeating broadcast;
 - whether **Send to family members** was on.
 
-Tap **Close** to leave it. Preview works on both tabs with read access.
+Tap **Close** to leave it. Preview works on both tabs with read access. If someone changes the broadcast while you are looking, for example by discontinuing it, the preview updates.
 
 ## 3.2 Resend
 
@@ -67,10 +69,10 @@ Resend works on both tabs and needs write access.
 
 A repeating broadcast shows **Discontinue** in its options menu instead of Withdraw. Confirm with **Yes** in the dialog (_Do you really want to discontinue this rule?_).
 
-| If the broadcast                             | What happens                                                                                                                                                                                                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| If the broadcast                             | What happens                                                                                                                                                                                                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Was already sent at least once               | A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Broadcast will be discontinued_. When it closes, no more repeats are sent. The broadcast stays in the Sent tab as a normal sent message. Only its frequency label disappears. Everyone's screen updates. |
-| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (3.3). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                             |
+| Is still in the Scheduled tab (not sent yet) | **Discontinue** cancels it completely, exactly like **Withdraw** (see the Scheduled guide). This includes the _Broadcast will be withdrawn_ notice.                                                                                                                       |
 
 # Chapter 4 — Searching and Sorting
 

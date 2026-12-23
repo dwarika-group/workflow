@@ -12,15 +12,20 @@ The Pipelines section has three tabs. The app remembers the tab you used last.
 
 Type a search and press **Enter**. A record appears if any word or quoted phrase matches. Use double quotes to keep a phrase together. For example, `"night shift" 2026` finds records that contain the phrase or the year.
 
-Use the arrow in the search bar to switch between **Ascending** and **Descending** by name. It works in the normal list and in search results. Scroll down to load more cards.
+Use the arrow in the search bar to change the order. It works in the normal list and in search results. Scroll down to load more cards.
 
-| Tab        | What search matches                                                        |
-| ---------- | -------------------------------------------------------------------------- |
-| Blueprints | Blueprint name, description, parent and step names, doer details and dates |
-| Projects   | Project name, blueprint name, starting number, doer details and dates      |
-| Repeating  | Schedule name, project name, blueprint name, frequency and dates           |
+- On **Blueprints** and **Projects**, it switches between **Ascending** and **Descending** by name.
+- On **Repeating**, it switches between **Newest** and **Oldest** by creation date.
+
+| Tab        | What search matches                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Blueprints | Blueprint name, description, its project names, parent names, step names and numbers, linked blueprint names, doer details and dates |
+| Projects   | Project name, blueprint name, the names of its forms, starting number, doer details and dates                                        |
+| Repeating  | Schedule name, project name, blueprint name, frequency, doer details and dates                                                       |
 
 Search for a doer by name, designation or department. Search dates by weekday, day of the month, month name or year.
+
+When a tab has nothing to show, it reads **Nothing here yet**. With write access, the hint tells you to tap **+** to create one.
 
 **Undo**
 
@@ -37,7 +42,9 @@ With read-only access to Pipelines, you can look but not change anything.
 
 - The **+** button is hidden.
 - Blueprint and project option menus are disabled.
+- **Add step** is disabled.
 - A step's menu offers only **Preview**.
+- A repeating chaintask's menu offers only **Preview**.
 
 You only see the blueprints, and the projects built on them, where you are a doer on at least one step.
 
@@ -181,7 +188,7 @@ These decide what happens once the step is resolved Yes or No.
 
 **Continue (Jump)** reveals a **Yes Step** / **No Step** / **Skip Step** picker.
 
-- The picker lists the steps after this one. Each is styled like the step's own card (number and name).
+- The picker lists the steps after this one. Each shows the step's number badge and name.
 - The very next step is not offered. Use Continue (Next) for that.
 - A step that another step already jumps to is not offered either.
 - The option stays greyed out while no step qualifies.
@@ -253,7 +260,7 @@ Turning this on enables a **Type** picker.
 
 The blocked option unblocks automatically once a file is attached.
 
-**Adding form links.** Turn on **Form Submit**, enter a label of up to 25 characters and paste a form link from this app. The full URL can be up to 300 characters. Press **Enter** on a valid row to add another link. The label appears on the step and becomes the title of the dialog that opens. Append query parameters by exact field label to prefill answers. Use `HEAD("Item Name")` to read the Start card or `STEP(2, "Quantity")` to read a linked form. The Timeline encodes the values before opening the form.
+**Adding form links.** Turn on **Form Submit**, enter a label of up to 25 characters and paste a form link from this app. The full link can be up to 300 characters. Press **Enter** on a valid row to add another link. A step can hold up to **10** form links, and each label must be different. The label appears on the step and becomes the title of the dialog that opens. Append query parameters by exact field label to prefill answers. Use `HEAD("Item Name")` to read the Start card or `STEP(2, "Quantity")` to read a linked form. The Timeline encodes the values before opening the form.
 
 **Utility steps.**
 
@@ -262,6 +269,8 @@ A utility step can collect remarks, open forms or accept files. It never blocks 
 When **Utility Mode** is on:
 
 - Only these stay available: Async Mode (locked on), Doer Remarks, Form Submit and File Upload.
+- Doer Remarks is switched on for you, unless File Upload is already on.
+- File Upload's **Type** stays at **Optional**.
 - Unit, Duration, Yes/No Action and the other settings are hidden.
 - Turn on at least one of Doer Remarks, Form Submit or File Upload.
 - The step has no Yes/No and no deadline.
@@ -295,7 +304,7 @@ Each blueprint's options menu has its own **Reorder** switch. It is available wh
 | Off (default)  | **Swaps** the two steps.                                                                                                                  |
 | On             | Switches to **insert/move** behavior. You can drop a step between two others. The dragged step lands just before the step you drop it on. |
 
-- Each blueprint remembers its own **Reorder** setting.
+- Each blueprint has its own **Reorder** switch. It turns off again when you leave the Blueprints tab or reload the app.
 - Only people with write access can drag steps.
 - A step that is still being saved cannot be dragged.
 - A step that ends up in the first position has its **Inherit Time** and **Choose Doer** settings switched off. Neither applies there.
@@ -343,7 +352,7 @@ To add one, long-press **Add step**. The **Add link step** dialog opens. It has:
 
 **Which blueprints the Blueprint picker offers**
 
-- Only blueprints that do not already have projects. Once a blueprint has been used to create a project, it can no longer become a child of another blueprint.
+- It leaves out this blueprint itself.
 - It leaves out a blueprint this one already links to. No two Link steps can point at the same target.
 - It leaves out any blueprint already connected to this one through other links. That would create a loop.
 - The one exception: a blueprint that already links into a family can also link to another blueprint at the same level of that family.
@@ -659,7 +668,7 @@ The designer opens in **Preview**. The add, **Reorder** and **Import** buttons o
 
 ## 5.1 Field Types
 
-Use the five icon buttons at the left of the toolbar to append a new field.
+Use the six icon buttons at the left of the toolbar to append a new field.
 
 - It always lands in its own new row at the end.
 - Hover a button to see its name.
@@ -671,8 +680,8 @@ Use the five icon buttons at the left of the toolbar to append a new field.
 | Number    | `number`    | Number Input 1 (then 2, 3, …) |
 | Options   | `options`   | Option Input 1 (then 2, 3, …) |
 | Location  | `location`  | Location 1                    |
-| Photos    | `photos`    | Upload Photos                 |
-| Documents | `documents` | Upload Docs                   |
+| Photos    | `photos`    | Upload Photos 1               |
+| Documents | `documents` | Upload Docs 1                 |
 
 A new `options` field starts with Apple, Banana and Cherry and can hold up to **100 choices**.
 
@@ -704,6 +713,7 @@ More settings appear depending on the type:
 | `text`                 | Hint Message, Min Length and Max Length (both required), Regular Expression, Error Message, Default Value |
 | `number`               | Hint Message, Min Length and Max Length (both required), Min Value / Max Value, Default Value, Decimal    |
 | `options`              | The list of choices, Default Option                                                                       |
+| `location`             | **Coordinates**, **City** and **Area** switches (5.1)                                                     |
 | `photos` / `documents` | Min Files / Max Files                                                                                     |
 | `duration`             | Default Unit (Minutes, Hours, Days or Months) and Default Value only. See 5.4.                            |
 
@@ -714,7 +724,7 @@ Limits on some of these settings:
 | Hint Message        | Placeholder text. Up to 100 characters.                                                                                                                                                                  |
 | Regular Expression  | Optional. 1 to 300 characters when supplied.                                                                                                                                                             |
 | Error Message       | Up to 200 characters. It is shown instead of the standard message whenever the field fails a check. A check fails when the field is left blank, is too short or too long, or does not match the pattern. |
-| The list of choices | Up to 20 choices, each 1 to 25 characters. Press **Enter** to add another.                                                                                                                               |
+| The list of choices | Up to 100 choices, each 1 to 25 characters. Press **Enter** to add another.                                                                                                                              |
 
 **Number fields**
 

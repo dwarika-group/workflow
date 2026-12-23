@@ -13,29 +13,43 @@ A count badge on a tab shows what is waiting for you:
 | **Workspace** | The number of tasks listed                                            |
 | **Timeline**  | The number of active steps you can act on in what that tab is showing |
 
+The **Forms** tab has no badge.
+
 | Tab           | What it is                                                                                                                                                                         |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Timeline**  | Where you follow one project. Pick a project to see every submission laid out step by step, and resolve each step when it is due. Chapters 2 to 8 cover this tab.                  |
-| **Workspace** | A personal view, across all blueprints, of everything assigned to you. You do not need to open each project's Timeline to find your work. the **Workspace** guide covers this tab. |
+| **Workspace** | A personal view, across all blueprints, of everything assigned to you. You do not need to open each project's Timeline to find your work. The **Workspace** guide covers this tab. |
+| **Forms**     | A list of the project forms you can submit. The **Forms** guide covers this tab.                                                                                                   |
 
 About Timeline tabs:
 
 - On a desktop-width screen, you can keep up to three projects open at once, each in its own tab.
+- With one tab the label reads **Timeline**. With more, they read **Timeline 1**, **Timeline 2** and so on.
 - Selected projects stay in order. When there is room, the final Timeline tab is empty so you can choose another project.
-- On a phone, use **Workspace** for tasks and **Forms** for submissions.
+- On a phone, the Timeline tabs are hidden and any open projects are closed. Use **Workspace** for tasks and **Forms** for submissions.
+
+When a tab has nothing to show, it reads **Nothing here yet** with a hint:
+
+| Tab                   | Hint                             |
+| --------------------- | -------------------------------- |
+| **Workspace**         | "Pending tasks will appear here" |
+| **Forms**             | "Forms will appear here"         |
+| An empty Timeline tab | "Tap + to select a project"      |
 
 # Chapter 2 — Selecting a Project
 
 To open a project:
 
-1. Tap the **+** button to open the **Select project** dialog.
+1. On an empty Timeline tab, tap the **+** button (tooltip **Select project**) to open the **Select project** dialog.
 2. Choose a **Project** (required). Projects are grouped under the name of their blueprint.
+3. Tap **Save**. If nothing is chosen, the field shows "Please select a project."
 
 Good to know:
 
 - Each Timeline tab shows one project at a time.
 - Open the empty Timeline tab and tap **+** to choose another project. To replace the project in the current tab, use **Select Project** in its options menu (Chapter 7).
 - A project that is already open in another Timeline tab is not offered again.
+- A project with a Pipelines change still in its undo window is shown greyed out and cannot be picked yet.
 - The app remembers the last project you viewed in each Timeline tab.
 - Opening a populated Timeline closes the main menu and Note drawer. Returning to Workspace or an empty Timeline restores them if you did not manually change either drawer.
 - If a project is deleted or you lose access, its tab closes when the app receives the update. The remaining projects keep their relative order.
@@ -69,7 +83,7 @@ Your own Pipelines changes preview during Undo. Undo restores any Timeline tabs 
 The view has three parts:
 
 - **Left:** the project's details. These are the project name, the name of the blueprint you are viewing, and the blueprint tabs (Chapter 6).
-- **Top:** the chain of steps. Drag a step card left or right with your mouse to scroll the timeline. A blue question mark on a step shows that it does not have a planned date yet.
+- **Top:** the chain of steps. Drag a step card left or right with your mouse to scroll the timeline.
 - **Below:** a grid of step cards. There is one row per submission and one column per step.
 
 Rows are listed by serial number, highest first. Rows that share a serial number, such as linked entries for the same parent row, are listed newest first. See 3.3 to reverse this.
@@ -89,36 +103,29 @@ A row created by a repeating schedule has two answers of its own: **Frequency** 
 
 ## 3.1 Step Card Types
 
-| Card                   | What it is                                                                                                                                                                                                                                                                                                                          |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Future**             | An empty, dashed placeholder. It becomes active once the chain reaches it.                                                                                                                                                                                                                                                          |
-| **Normal**             | An active or resolved step. It shows the planned time (day/month and time) and a **Status** field. It also shows any extras the step allows. These are a remarks box, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). |
-| **Utility**            | A step with Utility Mode on (see the Pipelines guide). It can show remarks, form links or **Preview** and **Upload** buttons, depending on the step settings. It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still use its enabled tools afterwards.                   |
-| **Link**               | Stands for a Link step (see the Pipelines guide). Details are below.                                                                                                                                                                                                                                                                |
-| **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5).                                                                                                                                                                                                                                 |
-| **Skipped**            | A Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished.                                                                                        |
+| Card                   | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Future**             | An empty, dashed placeholder. It becomes active once the chain reaches it.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Normal**             | An active or resolved step. It shows the planned time (day/month and time) next to a blue question-mark dot, and a **Status** field. The planned time reads **Unassigned** while no doer has been picked yet. The card also shows any extras the step allows. These are a remarks box, form links, **Preview** and **Upload** buttons, and the chosen **Doer** on a Choose Doer step. A distributed step shows **Everyone** under **Doers** instead (Chapter 5). Active steps have a highlighted border. |
+| **Utility**            | A step with Utility Mode on (see the Pipelines guide). It can show remarks, form links or **Preview** and **Upload** buttons, depending on the step settings. Without remarks, it shows how many files are attached (for example "2 files"). It has no timestamps and no **Status** field. It completes itself and never blocks the chain. Its doers can still use its enabled tools afterwards.                                                                                                         |
+| **Link**               | Stands for a Link step (see the Pipelines guide). Details are below.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| **Pending Assignment** | A Choose Doer step that the chain has just reached. It still needs a doer to be picked (Chapter 5).                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Skipped**            | A plain card with a skip icon. It marks a Choose Doer step that was skipped instead of assigned. Also any step that a **Continue (Jump)** bypassed on its way to a later step (Chapter 4). Also a step added to the blueprint after the entry had already moved past it or finished.                                                                                                                                                                                                                     |
 
 **The Link card**
 
-It has a strip you can scroll sideways. Next to it is a rotated counter. What the counter and the strip show depends on the link's **Independent Form** setting:
+What it shows depends on the link's **Independent Form** setting.
 
-With Independent Form **off**:
+With Independent Form **off**, the card shows a single line such as "2/5 completed". It counts how many of the linked entry's own steps are finished or skipped, out of all its steps (utility steps are not counted). The card stays highlighted until every counted step is done.
 
-| Part        | What it shows                                                                                       |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| **Counter** | A `done/total` fraction. It counts how many of the spawned row’s own steps are finished or skipped. |
-| **Strip**   | Shows no field data. Always reads "No response yet."                                                |
-
-A linked workflow’s progress includes skipped steps in the completed count. The progress card stays highlighted until every counted step is complete.
+With Independent Form **on**, the card has a strip you can scroll sideways, with a rotated counter next to it.
 
 If the Link step has **Forward Uploads** on, open the linked entry’s Start card preview to see files copied from the parent’s earlier steps alongside the files from its Start form. The linked entry keeps its copies if you later replace or remove the originals, or delete the parent entry.
 
-With Independent Form **on**:
-
-| Part        | What it shows                                                                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Counter** | `NX` (for example `3X`). It is the number of rows in the target blueprint that share this row's serial number.                                                                     |
-| **Strip**   | Lists the spawned row's own field values. Every `number` field is summed across every row that shares its serial number. Reads "No response yet." until the first such row exists. |
+| Part        | What it shows                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Counter** | `NX` (for example `3X`). It is the number of rows in the linked blueprint that share this row's serial number.                                                               |
+| **Strip**   | Lists the linked rows' field values. Every number field is added up across every row that shares the serial number. Reads "No response yet" until the first such row exists. |
 
 Also:
 
@@ -135,11 +142,11 @@ Also:
 
 **The step-chain header** at the top shows each step's:
 
-| Part            | What it shows                                                                                                                                                                                                                                                                                         |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Number and name | The step's number and name                                                                                                                                                                                                                                                                            |
-| Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                                                                                             |
-| Doers chip      | The first doer's name plus "+ N others" (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s name, designation, photo and activity status. Names and designations longer than 25 characters end with an ellipsis. |
+| Part            | What it shows                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number and name | The step's number and name                                                                                                                                                                                                                                                                                                                            |
+| Duration chip   | The duration. For Link steps it shows a **Sync** or **Async** chip. For utility steps it shows **Async**.                                                                                                                                                                                                                                             |
+| Doers chip      | The first doer's first name (shortened if long) plus "+ N other(s)" when there are more (you come first if you are one of them). **Unassigned** when the step has no doers. **System** for a Link step. Hover to see each doer’s name, designation, photo and activity status. Names and designations longer than 25 characters end with an ellipsis. |
 
 ## 3.2 Reading a Resolved Step
 
@@ -168,8 +175,8 @@ You can select and copy the text in the Start card and in Link steps that have I
 **Searching**
 
 - Select a project to enable **Search timeline…**. An empty Timeline tab shows **Search is unavailable…**.
-- A record appears if any word or quoted phrase matches. Search by serial number, answers, remarks, date or year (such as `2026`), or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
-- It lists only the matching entries for the blueprint tab you are on. Clear the search to see everything again.
+- A record appears if any word or quoted phrase matches. Search by serial number, answers, remarks, a step name, **Yes** / **No**, a created, planned or resolved date or year, or a doer’s name, designation or department. Use double quotes to search for a phrase such as `"night shift"`.
+- It lists only the matching entries for the blueprint tab you are on. Switch blueprint tabs to see the matches there. Clear the search with the **×** button to see everything again.
 - Search terms can be up to 50 characters. An open search refreshes when you reconnect.
 
 **Sort order**
@@ -182,7 +189,7 @@ With write access to Chainlists, the **Remove** button on a Start Card deletes t
 
 1. Tap **Remove**.
 2. Confirm "Do you really want to remove this entry?"
-3. The entry disappears at once, while an undo toast counts down (4.1).
+3. The entry disappears at once, while the undo toast "Entry will be removed" counts down (4.1).
 
 What to know:
 
@@ -190,7 +197,8 @@ What to know:
 - The entry vanishes for everyone viewing the project, including from their Workspace.
 - Only that entry is removed. Entries it created in linked blueprints stay where they are. To remove them, use their own blueprint tab.
 - If the blueprint's Link step has **Independent Form** on, removing an entry also takes its `number` values out of the parent's Link card totals.
-- The button is greyed out while the entry is still being created.
+- The button is greyed out while the entry is still being created, or while another change to it is in its undo window.
+- With write access, you can also remove a single photo or document from the entry: open the Start Card's **Preview** and choose **Remove** from the file's **Options** button.
 
 # Chapter 4 — Resolving a Step
 
@@ -226,15 +234,16 @@ If the step allows file uploads:
 
 More about files:
 
-- If a selection would take the step past 10 files, none of it is uploaded. A message tells you.
+- If a selection would take the step past 10 files, none of it is uploaded. The toast "File limit has been reached" tells you. **Upload** is greyed out once the step has 10 files.
 - You can keep adding files after answering **Yes**, but not after **No**.
-- To delete an uploaded file, open the preview and choose **Remove** from the file's **Options** button. You are asked "Do you really want to remove this file?" Deleting needs write access to Chainlists. Uploading only needed you to be the doer.
+- **Preview** is greyed out until something is attached.
+- In the preview, the file's **Options** button offers **Download**. With write access to Chainlists it also offers **Remove**. You are asked "Do you really want to remove this file?" Uploading only needs you to be the doer.
 
 **Remarks**
 
 If the step has **Doer Remarks** turned on, its card has a remarks box. It reads "No remarks yet" until someone writes in it.
 
-- The step's doer can click in and type, up to 300 characters of plain text.
+- The step's doer can click in and type, up to 300 characters of plain text. While typing, an empty box reads "Type your remarks here…".
 - The doer can do this even after the step is resolved.
 - Click outside the box to save. Use **Undo** to restore the previous remark.
 - Everyone else sees it read-only.
@@ -246,7 +255,7 @@ If the step has **Record Location** turned on:
 1. When you resolve the step, the app first asks your browser for your location. Allow it when prompted.
 2. The step is resolved only once your location is captured.
 3. If access is denied, the request times out, or location is not available, a message says so. The step stays as it was.
-4. The recorded spot appears as a map labelled **Location** when you open the step's **Preview**.
+4. The recorded spot appears as a map when you open the step's **Preview**. It is labelled with the area and city, or **Location** if those are not known.
 
 **What happens next**
 
@@ -273,7 +282,7 @@ Most actions in Chainlists do not reach the server straight away. The app shows 
 | Uploading files                           | "Files will be uploaded"                                                    |
 | Choosing a doer, distributing or skipping | "Doer will be assigned" / "Doers will be assigned" / "Step will be skipped" |
 | Submitting with **Form Submit**           | "Form will be submitted"                                                    |
-| Removing an entry                         | "Entry will be deleted"                                                     |
+| Removing an entry                         | "Entry will be removed"                                                     |
 | Removing a photo or document              | "Photo will be removed" / "Document will be removed"                        |
 
 You have a **{{UNDO_SECONDS}}-second undo window**.
@@ -289,6 +298,8 @@ If the server refuses the change (for example because of the entry limit in 7.1)
 - This works the same way in Timeline and in Workspace.
 
 Uploads and remark edits also have an Undo window. Undo cancels a pending upload or restores the previous remark.
+
+In Workspace, skipping a step shows "Step will be updated" instead, because the card leaves your list.
 
 # Chapter 5 — Choosing a Doer
 
@@ -344,21 +355,28 @@ A linked blueprint whose Link step has **Independent Form** on has its own submi
 
 # Chapter 7 — Starting a New Submission
 
-Open the options menu on the project card. What you see depends on your access and on the blueprint tab you are on.
+Open the **Options** button (three dots) on the project card. What you see depends on your access and on the blueprint tab you are on.
 
 - **Select Project** — always available. It switches to a different project (Chapter 2).
-- **Form Submit** — starts a new timeline row. You can open it if you are a step doer in the project’s blueprint family or have Chainlists write access. Project access and the form’s response settings also apply.
+- **Form Submit** — starts a new timeline row.
+    - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain. Project access and the form’s response settings also apply.
     - It is available only on the project's main blueprint tab. The exception is a linked blueprint's tab whose Link step has **Independent Form** on. That blueprint then has its own form.
-    - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Feedbacks and step links.
-    - It is available on the same tabs as **Form Submit**.
-    - You need write access to Chainlists, or you must be a doer on at least one step anywhere in the project's chain.
-    - It is greyed out while a change you just saved is still in its undo window (4.1).
+    - **Accept Internal Responses** controls whether the dialog displays the form and accepts a submission. When responses are off, the dialog shows “Form is not accepting responses.” The same rule applies from Timeline, Forms, Feedbacks and step links.
 - **Close Project** — closes the project on this Timeline tab. If you have several tabs open, the tab is removed. Otherwise it returns to the empty state, where the **+** button picks another project. Always available.
+
+The whole **Options** button is greyed out while a Pipelines change to this project, its blueprint or its form settings is still in its undo window (4.1).
+
+**Filling in the form**
+
+1. Choose **Form Submit**. The **Form submit** dialog opens.
+2. If the form is password protected, enter the **Form password** and tap **Open**. A wrong password shows "Password is incorrect."
+3. Fill in the fields and tap **Save**. **Save** stays unavailable until every field is valid.
 
 The same fields appear in **Form Submit**, on the public link and in the Pipelines preview. In-app attachments upload after Undo ends. Undo reopens the draft with the selected files. If your organization has set up **Feedbacks**, open it from the main menu below **Guidebooks**. It uses the same form dialog. An open form updates when its fields, password or access settings change.
 
 - Number fields accept whole numbers by default. A Blueprint number field with **Decimal** on also accepts decimal values.
-- Text answers can be up to 100 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
+- Text answers can be up to 100 characters, and number answers up to 25 characters. The Blueprint sets each field's minimum and maximum, and its **Required** and pattern rules still apply.
+- Photo and document fields can also have a maximum number of files set in the Blueprint.
 
 Photos and documents stay on your device until you submit.
 
@@ -368,7 +386,7 @@ After you confirm **Form Submit**:
 - If the server refuses the submission, the row disappears again. A toast gives the reason, and the form reopens with your answers still filled in.
 - Reasons include **Accept Internal Responses** being switched off in the meantime, or the entry limit below.
 
-If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. Hover over the link to see **Submit a new form response**. The destination form checks its own access and password settings. Submitting from a step link or **Feedbacks** also shows **Form will be submitted**. Choose **Undo** to reopen the same form with its answers and attachments ready to submit again.
+If a step has **Form Submit** enabled, select a link beside its remarks to open the named form. The dialog takes the link's name as its title. Hover over the link to see **Submit a new form response**. The links are greyed out while a change to that step is in its undo window. The destination form checks its own access and password settings. Submitting from a step link or **Feedbacks** also shows **Form will be submitted**. Choose **Undo** to reopen the same form with its answers and attachments ready to submit again.
 
 ### Prefilling a form
 
@@ -429,11 +447,13 @@ More about how it behaves:
 
 What visitors see when the form is not available:
 
-| Situation                                               | Message                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------ |
-| The link is invalid, or the project no longer exists    | "Form was not found in our system."                                |
-| The project exists but Accept External Responses is off | "Form is not accepting responses."                                 |
-| The blueprint reached its entry limit (7.1)             | An error saying so. It clears on its own once entries are removed. |
+| Situation                                               | Message                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| The link is invalid, or the project no longer exists    | "Form was not found in our system."                                             |
+| The project exists but Accept External Responses is off | "Form is not accepting responses."                                              |
+| The form's serial number limit has been reached         | "Form has reached its serial number limit."                                     |
+| The form's date limit has passed                        | "Form date limit has passed."                                                   |
+| The blueprint reached its entry limit (7.1)             | "Blueprint entry limit reached." It clears on its own once entries are removed. |
 
 Also:
 
@@ -443,7 +463,7 @@ Also:
 
 **Password protected forms**
 
-- The page asks for the password before it shows the form. Its header shows the project and blueprint names, above a **Password** box with an eye icon to show or hide what you type.
+- The page asks for the password before it shows the form. Its header shows the project and blueprint names (or **Password required** when they are not known), above a **Password** box with an eye icon (**Show** / **Hide**) to show or hide what you type.
 - Tap **Unlock**, or press Enter. The right password opens the form. A wrong one shows "Password is incorrect." under the box.
 - The page keeps using the password while it stays open, for file uploads and for submitting.
 - If the password is set or changed while the page is open, the page asks for it again. Anything already typed is kept.
@@ -452,11 +472,13 @@ Also:
 
 **File fields on the public form**
 
-| Field       | Accepts                                            |
-| ----------- | -------------------------------------------------- |
-| `photos`    | JPEG, PNG, WebP or HEIC/HEIF only, up to 10MB each |
-| `documents` | PDF only, up to 100MB each                         |
+| Field         | Accepts                                            |
+| ------------- | -------------------------------------------------- |
+| **Photos**    | JPEG, PNG, WebP or HEIC/HEIF only, up to 10MB each |
+| **Documents** | PDF only, up to 100MB each                         |
 
 This is different from the doer upload in Chapter 4. The public page keeps the two kinds of attachment separate. It does not accept both in one field.
+
+Chosen files stay on the visitor's device until **Submit** is tapped. They are uploaded first, then the response is sent. If an upload fails, the field shows the reason and nothing is submitted.
 
 Doer tooltips dim employees outside their duty hours, on full leave, or affected by a full office closure, holiday, or weekly day off.

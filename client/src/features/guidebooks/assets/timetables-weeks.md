@@ -10,6 +10,7 @@ The Weeks tab defines the standard weekly schedule.
 - Each day is assigned one of three statuses.
 - The seven days are fixed. You can change their status but not add or remove them.
 - A standard setup starts with Saturday and Sunday **Closed** and the other five days **Open**.
+- Each card shows the day's name, its number (for example **Day 2** for Monday) and its current status.
 
 | Status   | Meaning                                       |
 | -------- | --------------------------------------------- |
@@ -19,17 +20,19 @@ The Weeks tab defines the standard weekly schedule.
 
 To change a day's status:
 
-1. Open the options menu on that day's card.
+1. Open the options menu on that day's card. With Read access, the menu is disabled.
 2. Select **Modify**. The **Modify weeks** dialog opens.
 3. Choose the new value in the **Status** field.
-4. Tap **Save**. The button stays disabled until you pick a different status.
+4. Tap **Save**. The button stays disabled until you pick a different status. Tap **Cancel** to close without changes.
 
 What happens next:
 
-- The card updates straight away.
-- A **{{UNDO_SECONDS}}-second undo window** opens. You can tap **Undo** to reverse the change before it is saved.
+- The card updates straight away. A message reads _Week day will be updated_.
+- A **{{UNDO_SECONDS}}-second undo window** opens. Tap **Undo** to reverse the change before it is saved. The **Modify weeks** dialog reopens with the status you picked, so you can adjust it.
 - The change only reaches the server, and everyone else's screen, when the countdown ends or you dismiss the notification.
 - While a change is waiting, that card's options menu is disabled.
+- If saving fails, the card goes back to its old status, a message gives the reason, and the dialog reopens with your choice.
+- If you have moved to another module by then, the app brings you back to Timetables first.
 
 Also good to know:
 
@@ -37,8 +40,9 @@ Also good to know:
 - Setting a day to **Closed** or **Half Day** also cleans up existing leaves and closures that fall on that weekday, from today onwards.
 - Leaves and closures on past dates are always kept.
 - See 6.2 for exactly what is removed or converted.
-- Use the search bar to find a day by name, number or status.
+- Use the search bar to find a day by name, number (such as **Day 3**) or status. Press **Enter** to search.
 - Use the sort arrow to reverse the weekday order.
+- If no day matches your search, the tab reads _Nothing here yet_.
 
 # Chapter 6 — How It All Fits Together
 

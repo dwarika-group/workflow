@@ -10,6 +10,7 @@ Each occurrence of a repeating task has its own card and can become overdue. Com
 - Keep scrolling to load more tasks. The page size is set by your organization.
 - New, restored and temporary cards follow the active list or search order. A matching assignment can appear in an open search as soon as it arrives.
 - When a tab has nothing to show, it reads **Nothing here yet** with the hint "Tap + to create a task".
+- The tasks you have loaded are kept on your device, so you can still view them while offline. If tasks cannot be loaded, a message such as "Failed to load tasks" appears.
 
 **Search**
 
@@ -22,8 +23,10 @@ Type in the search bar at the top and press **Enter**.
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Put words in double quotes to search for them together, as in `"night shift" john`.
 
-- the task name;
-- its priority (High, Medium or Low);
+- the task name or its remark;
+- its priority (High, Medium or Low, or "High priority" and "Medium priority");
+- its frequency label ("Once", or Daily, Weekly and so on for repeating tasks), or "Self assigned" for tasks you gave yourself;
+- the words shown on the card, such as "Overdue", "Due today", "3 days left", "Complete", "Verify", "Verifying" or "Completed";
 - its planned, completed or verified date by weekday, day number, month or year;
 - the name, designation or department of the person assigning or doing the task.
 
@@ -55,7 +58,7 @@ Each card shows an employee, the task, and two labels for the due date and frequ
 | Self-assigned or repeating task | You                        |
 | Delegated task                  | The person doing it        |
 
-The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The three-dot menu in the top row is greyed out when the task has no available actions.
+The top row shows the employee's photo, activity dot, name and designation. The checkbox sits beside the task name. Hover over it to see **Complete**, **Verify**, **Verifying** or **Completed**, depending on the task. The checkbox and the three-dot menu in the top row are greyed out while a change to the task is still being saved.
 
 **Bottom row**
 
@@ -160,7 +163,7 @@ On the Delegated form, the **Doers** field is also outlined in red.
 
 For **Repeating** tasks, the date you pick is the **start date**. It is the first occurrence the rule will create.
 
-- You can start a repeating task on any available date. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
+- You can start a repeating task on any available date. A start date in the past is not blocked by closures or leave, because past occurrences move to the next available day. If a month is too short for the chosen day, the task is due on that month's last day. For example, a monthly task starting on January 31 is due on February 28 or 29, then on March 31.
 - If the start date is today, today's occurrence is created as soon as the rule is saved. It appears in your Repeating tab.
 - If the start date is later, no occurrence or temporary card appears yet. A scheduled job creates the first occurrence when the date arrives (see Chapter 7).
 - Either way, once the rule is saved, it is listed in the **Repeating blueprint** (see Chapter 6).
@@ -186,7 +189,8 @@ Working with rows:
 
 - Press **Enter** after typing a name to move to the next row. This works once the name has at least 10 characters.
 - If you are on the last row, pressing Enter adds a new row.
-- Use the delete button on a row to remove it.
+- Use the **Remove** button on a row to remove it.
+- On the Unplanned and Delegated forms, the same task name cannot appear twice. A repeated row shows "This task is already in the form."
 - The last remaining row cannot be removed.
 
 ## 3.5 Submitting
@@ -194,14 +198,14 @@ Working with rows:
 Tap **Save**.
 
 1. A rule starting today shows a pending card. For a past start date, the app uses its saved Timetables data to preview eligible occurrences. The preview checks closed weekdays, holidays, full-day office closures and the doer’s full-day leave. Occurrences dated before today are already checked. A future start date shows no temporary card.
-2. A **{{UNDO_SECONDS}}-second undo window** opens, with a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
+2. A **{{UNDO_SECONDS}}-second undo window** opens with the message "Task will be created" ("Tasks will be created" for several), a countdown and an **Undo** button. Pending cards have disabled controls until the change saves. Undo removes temporary cards and restores existing cards.
 3. If you tap **Undo**, any previewed cards are removed from the list. The form reopens with your data filled in, so you can change it or discard it. If you have moved to another module by then, the app brings you back to Checklists first.
 4. If you dismiss the notification with its **×** button, the task is sent straight away.
 
 When the window closes, the task is sent to the server.
 
 - A submission is all-or-nothing. If the server rejects any one task, none of the tasks are created.
-- Reasons include the date no longer being available, a doer being on leave that day, or reaching the repeating task limit.
+- Reasons include the date no longer being available, a doer being on leave that day, the same task already existing for that doer on that date ("Task already exists on this date."), or reaching the repeating task limit.
 - If this happens, the pending tasks are removed from the list. A message explains what went wrong. The form reopens with your data so you can try again.
 
 ## 4.1 Repeating
@@ -209,7 +213,7 @@ When the window closes, the task is sent to the server.
 Tap the **checkbox** on a Repeating task card to complete it.
 
 - The task disappears from the list at once.
-- A **{{UNDO_SECONDS}}-second undo window** opens. If you tap **Undo**, the task comes back.
+- A **{{UNDO_SECONDS}}-second undo window** opens ("Task will be completed"). If you tap **Undo**, the task comes back.
 - Repeating tasks are always self-assigned, so completing one finishes it. There is no verification step.
 
 ## 5.1 Repeating Tasks
@@ -219,7 +223,9 @@ Tap the **checkbox** on a Repeating task card to complete it.
 | Remarks  | Add or edit the blueprint’s shared remark, up to 300 characters. |
 | Withdraw | Remove one unfinished occurrence, including an overdue one.      |
 
-**Remarks** is required when opened on its own. Each occurrence shows the same blueprint remark, including completed occurrences in search and future ones as they appear. Edit it from any occurrence. **Undo** reopens your draft.
+In the **Remarks** dialog, the remark cannot be left empty, and **Save** stays disabled until you change it. Each occurrence shows the same blueprint remark, including completed occurrences in search and future ones as they appear. Edit it from any occurrence. After **Save**, an Undo window opens ("Remarks will be updated"). **Undo** reopens your draft.
+
+**Withdraw** first asks "Do you really want to withdraw this task?". Tap **Yes** to start the Undo window ("Task will be withdrawn"). The rule keeps running, so later occurrences still appear.
 
 To stop the schedule, open **Repeating blueprint** and choose **Discontinue**.
 
@@ -237,11 +243,12 @@ The **Repeating blueprint** dialog shows all your active repeating task rules. Y
 
 ## 6.2 Contents
 
-The dialog opens on **Daily**. Choose another frequency tab to see its rules. Scroll the tab bar to reach more frequencies on a narrow screen.
+The dialog has a tab for each frequency that has at least one rule. It opens on **Daily** when you have daily rules, otherwise on the first frequency that has rules. Use the scroll arrows on the tab bar to reach more frequencies on a narrow screen.
 
-- The dialog loads all seven frequencies together. Switching tabs uses the rules already loaded.
-- Rules for the selected frequency appear in start-date order. The task box has room for seven rows on taller screens and scrolls on shorter screens or when there are more rules.
-- An empty tab shows “No repeating tasks.”
+- The dialog loads all your rules together. Switching tabs uses the rules already loaded.
+- While the rules load for the first time, it reads "Loading your tasks...". If loading fails, a message reads "Failed to load blueprint".
+- Rules for the selected frequency appear in start-date order. The task box shows up to five rows at a time and scrolls when there are more rules.
+- If you have no repeating rules at all, the dialog shows "No repeating tasks".
 
 Tap **Close** to leave the dialog.
 
@@ -250,9 +257,9 @@ Tap **Close** to leave the dialog.
 Each task row has a **Discontinue** button on the right.
 
 1. Tap **Discontinue**. A **Confirm action** dialog opens ("Do you really want to discontinue this rule?").
-2. Tap **Yes** to continue.
+2. Tap **Yes** to continue, or **No** to keep the rule.
 3. The rule disappears from the list, and its open occurrences disappear from the Repeating tab.
-4. A **{{UNDO_SECONDS}}-second undo window** opens.
+4. A **{{UNDO_SECONDS}}-second undo window** opens ("Task will be discontinued").
 
 What happens next:
 
@@ -288,7 +295,7 @@ What this means for you:
 - If the same rule is already scheduled to repeat on the next available day, only that day’s regular occurrence is created. For example, a daily task missed over a weekend appears once on the next workday.
 - Rules that belong to a deactivated employee are skipped.
 
-When Undo ends, the app submits the date list in one request. The server checks the list against the current timetable and skips dates that already have the same task. Occurrences before today are saved as completed and verified. The nightly job handles later occurrences.
+For a rule with a past start date, the occurrences from the start date up to today are created when its Undo window ends. Dates that already have the same task are skipped. Occurrences before today are saved as completed and verified. The nightly job handles later occurrences.
 
 So new occurrences of a repeating task appear in your **Repeating** tab automatically at the start of each day.
 
@@ -318,6 +325,6 @@ Your permitted assignments update live. An incoming assignment appears in an ope
 | You withdraw a task                     | It disappears from your list at once, and from the doer's list automatically                                                        |
 | You request a revision                  | The task goes back to awaiting completion in your Delegated tab. It becomes an open task again in the doer's Unplanned tab at once. |
 | A repeating task is discontinued        | The rule and all unfinished occurrences are removed. Completed occurrences stay searchable.                                         |
-| A new repeating task is created         | Its rule is added to the Repeating blueprint. The dialog shows the latest rules the next time you open it.                          |
+| A new repeating task is created         | Its rule is added to the Repeating blueprint, at the top of its frequency tab if the dialog is open.                                |
 | The nightly job creates new occurrences | They appear in your Repeating tab as soon as they are created                                                                       |
 | Your connection drops and comes back    | The lists refresh themselves                                                                                                        |

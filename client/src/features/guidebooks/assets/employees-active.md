@@ -25,6 +25,7 @@ Each employee appears as a card. It shows their photo, name, designation, depart
 - Search both tabs by name, job details, contact information, or the fields in the **General** tab. You can also search by **Online**, **Idle**, or **Offline**, by enabled permission name, or by a phrase such as **3 permissions**. The search also matches the duration shown on the presence tooltip, such as **"5 days"**.
 - Press **Enter** to search. An employee appears if any word or quoted phrase matches. Use double quotes for a phrase such as **"night shift"**. The sort arrow applies to both the list and search results. Employees stay grouped by department name.
 - **online idle** finds employees with either status. Capital letters do not matter.
+- You can also search by date of birth (for example the month name), start time, working hours, break duration, or the year the employee was added.
 - Phone numbers match with or without the country code.
 - If nothing matches, or a tab is empty, the page reads _Nothing here yet_.
 
@@ -49,6 +50,10 @@ To open another employee’s full profile:
 
 The window is called _Preview employee_. Choose **Close** when you finish viewing it.
 
+- A small spinner shows on the menu option while the full profile loads.
+- If the profile cannot be loaded, you see _Failed to load employee details_.
+- Every field is read-only in Preview.
+
 The profile uses the same tabs as the create form (Chapter 3):
 
 - **General** always appears.
@@ -60,7 +65,8 @@ The profile uses the same tabs as the create form (Chapter 3):
 
 - A successful request from the app shows the person as **Online** for five minutes. In-app activity can keep them **Idle** after that. With 15 minutes of inactivity, they show as **Offline**. Hover over the photo for the current status and offline duration when available.
 - **ID Card** appears after **General** in Preview once the employee has a photo, name, designation, phone number, email address and blood group. Select the tab to generate the card. It stays available until you close Preview. Scroll the tab to view the whole card.
-- On the **Records** tab, the eye icon on a row opens that row's PDF in a preview window.
+- The card shows the photo, name, designation, phone number, email address and blood group. If it cannot be built, the tab reads _Could not load the ID card._
+- On the **Records** tab, the eye icon on a row opens that row's PDF in a preview window. Its **Options** button offers **Download**.
 
 **Shortcuts**
 
@@ -91,19 +97,23 @@ On the Records, Account, Members and Address tabs:
 - The first row appears as soon as you open the tab.
 - Press **Enter** in the last row, once it is complete, to add another.
 - Use the red **Remove** icon to delete a row.
+- Removing the only row leaves a fresh blank row in its place.
 - Rows you leave completely blank are dropped when you switch tabs or save.
+- If a row is only partly filled when you tap **Save**, the form switches to that tab and shows a message such as _Record fields are incomplete_.
 
 ## 3.1 General — Profile Photo
 
 Click the avatar to upload a photo. It is optional.
 
-- Allowed types: JPEG or PNG, up to 10 MB.
-- Drag the photo to position it. Zoom with the mouse wheel or a two-finger pinch. Use the circle and grid as guides, then select **Save** to return to the employee form.
+- Allowed types: JPEG or PNG, up to 10 MB. A larger photo is refused straight away with _Photo must be 10 MB or smaller_.
+- A _Profile photo_ window opens. Drag the photo to position it, or use the arrow keys. Zoom with the mouse wheel or a two-finger pinch (up to four times). Use the circle and grid as guides, then select **Save** to return to the employee form. **Cancel** discards the photo.
+- If the photo cannot be opened, the window reads _Could not open this photo._
 - It is uploaded after the employee is saved, which is after the undo window described in 3.11.
-- If the upload fails (for example, the file is too large), you see an error. The employee is still saved. The form reopens with your photo still attached, so you can retry or choose another.
+- If the upload fails, you see an error. The employee is still saved. The form reopens with your photo still attached, so you can retry or choose another.
 
-When you modify an employee who already has a photo, a red **Remove** button appears beside the avatar.
+When you modify an employee who already has a photo, a red **Remove** button appears beside the avatar. It is hidden once you choose a new photo.
 
+- Confirm with **Yes** (_Do you really want to remove this photo?_).
 - After you confirm, a **Photo will be removed** notice appears. It has its own {{UNDO_SECONDS}}-second **Undo**.
 - The removal is applied separately from **Save**.
 
@@ -176,10 +186,10 @@ Blank and partly filled rows:
 
 Files:
 
-- A PDF added to a new row is uploaded after the employee is saved. The retry behaviour is the same as for the photo (3.1).
-- When you modify an employee, choosing a PDF for a row that is already saved uploads it straight away.
-- Opening a saved file's preview offers **Remove** in its **Options** button. After you confirm, a **Record will be removed** notice appears with a {{UNDO_SECONDS}}-second **Undo**.
-- The row's red **Remove** icon deletes the whole row when you save.
+- Only PDF files can be attached.
+- A PDF you attach is uploaded after the employee is saved, which is after the undo window. This applies when creating and when modifying. The retry behaviour is the same as for the photo (3.1).
+- Opening a file's preview offers **Download** and **Remove** in its **Options** button. For a saved file, after you confirm, a **Record will be removed** notice appears with a {{UNDO_SECONDS}}-second **Undo**. For a file you have not saved yet, **Remove** simply detaches it.
+- The row's red **Remove** icon takes the whole row off the form. The row is deleted when you save. If the row was already saved, its attached file is removed straight away, with the same **Record will be removed** notice and **Undo**.
 
 ## 3.6 Members
 
@@ -203,7 +213,7 @@ Blank and partly filled rows:
 
 - A completely blank row is not saved.
 - Once you start filling a row in, every field on it becomes required.
-- **Save** shows _Fill in all family fields._ until the row is complete.
+- If a row is still incomplete when you tap **Save**, the form switches to the Members tab and shows _Family fields are incomplete_.
 
 A member's phone number is what a broadcast sent with **Send to family members** uses to message the family. Their email address is not used for that.
 
@@ -225,7 +235,7 @@ Blank and partly filled rows:
 
 - A completely blank row is not saved.
 - Once you start filling a row in, every field on it becomes required.
-- **Save** shows _Fill in all bank fields._ until the row is complete.
+- If a row is still incomplete when you tap **Save**, the form switches to the Account tab and shows _Bank fields are incomplete_.
 
 Duplicate account numbers:
 
@@ -306,11 +316,12 @@ Also:
 
 Tap **Save**.
 
-1. The phone number and email address are checked first (3.2). If either is taken, the form stays open with that field highlighted.
-2. Otherwise the form closes and the new employee's card appears on the Active tab at once.
-3. A **{{UNDO_SECONDS}}-second undo window** opens (_Employee will be created_).
-4. The employee is saved only when the window closes. Dismiss the notice to save immediately.
-5. While the window is open, **Modify** and **Deactivate** are disabled on the new card.
+1. Rows on the Records, Account, Members and Address tabs are checked. A partly filled row stops the save (see 3.5 to 3.8).
+2. Next, the phone number and email address are checked (3.2). If either is taken, the form stays open with that field highlighted.
+3. Otherwise the form closes and the new employee's card appears on the Active tab at once.
+4. A **{{UNDO_SECONDS}}-second undo window** opens (_Employee will be created_).
+5. The employee is saved only when the window closes. Dismiss the notice to save immediately.
+6. While the window is open, **Modify** and **Deactivate** are disabled on the new card.
 
 If you tap **Undo**, the employee is removed. The form reopens with your data filled in, including any photo or PDFs you chose. If you have moved to another module by then, the app brings you back to Employees first.
 
@@ -354,6 +365,8 @@ When a profile is saved:
 - If you edit your own profile, your top bar and profile menu update at once.
 - Permission changes reach a signed-in employee the same way. Their menu updates by itself, without signing out.
 - The module they have open reloads to match their new access. For example, gaining Write access to Chainlists shows every project straight away.
+
+# Chapter 5 — Deactivating an Employee
 
 ## 5.1 Deactivating
 

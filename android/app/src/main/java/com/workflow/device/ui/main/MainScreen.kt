@@ -115,7 +115,11 @@ fun MainScreen(
 
     val window = LocalActivity.current?.window
     val brightness by animateFloatAsState(
-        targetValue = if (state.faceInView) FULL_BRIGHTNESS else DIM_BRIGHTNESS,
+        targetValue = when {
+            state.faceInView -> SCAN_BRIGHTNESS
+            state.screensaverOn -> SCREENSAVER_BRIGHTNESS
+            else -> CLOCK_BRIGHTNESS
+        },
         animationSpec = tween(ViewfinderDefaults.FADE_MILLIS),
         label = "screen-brightness",
     )
@@ -180,5 +184,6 @@ fun MainScreen(
     }
 }
 
-private const val FULL_BRIGHTNESS = 1f
-private const val DIM_BRIGHTNESS = 0.5f
+private const val SCAN_BRIGHTNESS = 1f
+private const val SCREENSAVER_BRIGHTNESS = 0.75f
+private const val CLOCK_BRIGHTNESS = 0.5f

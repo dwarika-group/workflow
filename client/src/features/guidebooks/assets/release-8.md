@@ -38,6 +38,8 @@
 
 - In Broadcasts, **Scheduled** and **Sent** load, search and scroll their own pages separately.
 - **Modify** menu items in Employees, Devices, Performance, Blueprints, Projects and Timetables have a new icon.
+- Checklists **Assigned** and **Revision** messages are sent only during your duty hours, never on your leave days or when the office is closed, the same as Chainlists and task reminders.
+- Checklists no longer send a message for tasks you assign to yourself, including repeating tasks.
 
 - Previews of documents, text, audio and maps fill the full width. Photos and videos keep their own shape.
 - Downloading from a preview keeps the file's own name, and links inside previewed documents and slides open in a new tab.

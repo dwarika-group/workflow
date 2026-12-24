@@ -45,7 +45,7 @@
 
 - In the **Employees** dialog, **Start Time**, **Working Hours** and **Break Duration** under **Office Timings** sit side by side on tablets and computers.
 - Paired fields in dialogs line up in equal columns and stack one above the other on phones, including the small picker in front of a row, such as task priority in Checklists.
-- Turning off **System Owner** for the last owner shows **Cannot remove last owner.** under the toggle straight away, and **Save** stays disabled.
+- Turning off **System Owner** for the last owner shows **At least one system owner must remain in the app** under the toggle straight away, and **Save** stays disabled.
 - The Employees guidebook explains the **Storage** permission and its **Size** menu.
 
 - Device cards in Attendance **Devices** are as wide as Employees cards. Their chip shows the status, and the country moves next to the time zone, for example "India · Asia/Kolkata".

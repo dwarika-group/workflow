@@ -41,7 +41,7 @@ export class DuplicateFieldError extends ApiError {
     }
 }
 
-const LAST_OWNER_MESSAGE = 'Cannot remove last owner.';
+const LAST_OWNER_MESSAGE = 'At least one system owner must remain in the app';
 
 const FORM_FIELD_LABELS: Partial<Record<keyof EmployeeFormData, string>> = {
     phone: 'phone number',

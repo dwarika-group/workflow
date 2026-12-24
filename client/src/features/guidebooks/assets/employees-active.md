@@ -270,7 +270,7 @@ Anyone with Write access to Employees can change Generate Attendance, Birthday W
 - While it is on, the Permissions section below is locked. You cannot change individual modules.
 - Only a current System Owner can turn it on or off for anyone. If you are not one, the toggle is disabled.
 - A System Owner cannot be deactivated (Chapter 5).
-- There must always be at least one active System Owner. Turning off the last one shows _Cannot remove last owner._ under the toggle straight away, and **Save** stays disabled until you turn it back on.
+- There must always be at least one active System Owner. Turning off the last one shows _At least one system owner must remain in the app_ under the toggle straight away, and **Save** stays disabled until you turn it back on.
 - Turning System Owner off unlocks the Permissions section. Every module starts at Write.
 - Change any of them before you tap **Save**. The new permissions are saved together with System Owner being turned off.
 

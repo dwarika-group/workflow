@@ -151,7 +151,7 @@ const asList = <T>(raw: Record<string, unknown>, field: string, isValid: (e: T) 
     ((raw[field] as T[] | undefined) ?? []).filter(isValid);
 
 const MISSING_EMPLOYEE = 'Employee no longer exists.';
-const LAST_OWNER = 'Cannot remove last owner.';
+const LAST_OWNER = 'At least one system owner must remain in the app';
 
 const throwIfDuplicate = (e: unknown): never => {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {

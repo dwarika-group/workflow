@@ -117,13 +117,13 @@ class MatchFaceUseCaseTest {
 
     @Test
     fun acceptsAtThresholdWithOnePhoto() {
-        val entries = listOf(GalleryEntry("a", "Asha", listOf(vector(similarity(0.66)))))
+        val entries = listOf(GalleryEntry("a", "Asha", listOf(vector(similarity(0.71)))))
         assertTrue(MatchFaceUseCase.decide(listOf(MatchFaceUseCase.score(face(vector(0.0)), entries))) is MatchResult.Match)
     }
 
     @Test
     fun rejectsBelowThresholdWithOnePhoto() {
-        val entries = listOf(GalleryEntry("a", "Asha", listOf(vector(similarity(0.64)))))
+        val entries = listOf(GalleryEntry("a", "Asha", listOf(vector(similarity(0.69)))))
         assertTrue(MatchFaceUseCase.decide(listOf(MatchFaceUseCase.score(face(vector(0.0)), entries))) is MatchResult.NoMatch)
     }
 

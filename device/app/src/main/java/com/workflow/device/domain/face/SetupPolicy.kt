@@ -27,10 +27,11 @@ object SetupPolicy {
     const val CAPTURE_MILLIS = 5_000L
     const val MAX_FRAMES = 150
     const val KEEP = GalleryPolicy.SETUP_PHOTOS
-    const val MIN_CONSISTENCY = 0.60
+    const val MIN_CONSISTENCY = 0.70
+    const val MIN_SAME_PERSON = 0.70
     const val MIN_FRAME_REAL = 0.3f
-    const val MIN_ANCHORS = 5
-    const val MIN_SAVE = 10
+    const val MIN_ANCHOR_SHARE = 0.3
+    const val MIN_SAVE = 20
     const val MAX_DUPLICATE = 0.98
     const val TURN_DEGREES = 10f
     const val MAX_HEAD_ANGLE = 35f
@@ -47,7 +48,7 @@ object SetupPolicy {
         } else {
             candidates.filter { candidate ->
                 candidate in anchors ||
-                    median(anchors.map { MatchFaceUseCase.confidence(candidate.embedding, it.embedding) }) >= MIN_CONSISTENCY
+                    median(anchors.map { MatchFaceUseCase.confidence(candidate.embedding, it.embedding) }) >= MIN_SAME_PERSON
             }
         }
 

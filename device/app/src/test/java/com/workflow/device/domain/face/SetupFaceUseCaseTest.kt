@@ -77,15 +77,15 @@ class SetupFaceUseCaseTest {
 
     @Test
     fun failsWithTooFewGoodFrames() = runBlocking {
-        val result = useCase(entries)("emp-b", (1..8).map { frame(it) })
+        val result = useCase(entries)("emp-b", (1..19).map { frame(it) })
         assertTrue(result is SetupResult.Failed)
         assertTrue(saved.isEmpty())
     }
 
     @Test
     fun savesWhatItHasWhenThereAreFewerThanThirty() = runBlocking {
-        assertEquals(SetupResult.Saved("emp-b", 12), useCase(entries)("emp-b", (1..12).map { frame(it) }))
-        assertEquals(12, saved.getValue("emp-b").size)
+        assertEquals(SetupResult.Saved("emp-b", 24), useCase(entries)("emp-b", (1..24).map { frame(it) }))
+        assertEquals(24, saved.getValue("emp-b").size)
     }
 
     @Test
@@ -102,26 +102,26 @@ class SetupFaceUseCaseTest {
 
     @Test
     fun turnedFramesOfTheVerifiedPersonAreKept() = runBlocking {
-        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it) }
+        val frames = (10..21).map { anchor(it) } + (30..57).map { turned(it) }
         assertEquals(SetupResult.Saved("emp-b", 30), useCase(entries)("emp-b", frames))
     }
 
     @Test
     fun turnedFramesOfSomeoneElseAreRejected() = runBlocking {
-        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it, shared = 2) }
+        val frames = (10..21).map { anchor(it) } + (30..57).map { turned(it, shared = 2) }
         assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
     }
 
     @Test
     fun tooFewFramesMatchingTheServerPhotoFails() = runBlocking {
-        val frames = (10..13).map { anchor(it) } + (20..59).map { turned(it) }
+        val frames = (10..13).map { anchor(it) } + (20..39).map { turned(it) }
         assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
         assertTrue(saved.isEmpty())
     }
 
     @Test
     fun turnedFramesWithLowerRealScoresStillCount() = runBlocking {
-        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it, real = 0.4f) }
+        val frames = (10..21).map { anchor(it) } + (30..57).map { turned(it, real = 0.4f) }
         assertEquals(SetupResult.Saved("emp-b", 30), useCase(entries)("emp-b", frames))
     }
 

@@ -54,7 +54,7 @@ class SetupFaceUseCase @Inject constructor(
                 "${matching.size} same person, ${consistent.size} consistent, ${chosen.size} chosen ${chosen.groupingBy { it.pose }.eachCount()}",
         )
         if (real == null || real < LivenessPolicy.MIN_REAL_SCORE) return fail("not a real face (real ${real ?: "n/a"})")
-        if (anchors.size < SetupPolicy.MIN_ANCHORS) return fail("only ${anchors.size} frames match the server photo")
+        if (anchors.size < frames.size * SetupPolicy.MIN_ANCHOR_SHARE) return fail("only ${anchors.size} of ${frames.size} frames match the server photo")
         if (chosen.size < SetupPolicy.MIN_SAVE) return fail("only ${chosen.size} good frames, ${SetupPolicy.MIN_SAVE} needed")
         store.saveSetup(employeeId, chosen.map { CapturedFace(it.embedding) }, clock.instant())
         return SetupResult.Saved(employeeId, chosen.size)

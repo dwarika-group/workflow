@@ -3,12 +3,12 @@ package com.workflow.device.domain.face
 import kotlin.math.ln
 
 object ThresholdPolicy {
-    const val MIN_THRESHOLD = 0.65
-    const val MAX_THRESHOLD = 0.80
+    const val MIN_THRESHOLD = 0.70
+    const val MAX_THRESHOLD = 0.90
     const val MAX_PHOTOS = 100
     const val MIN_MARGIN = 0.10
     const val LEARN_MARGIN = 0.05
-    const val MAX_LEARN_THRESHOLD = 0.85
+    const val MAX_LEARN_THRESHOLD = 0.95
 
     fun threshold(photos: Int): Double {
         val n = photos.coerceIn(1, MAX_PHOTOS)

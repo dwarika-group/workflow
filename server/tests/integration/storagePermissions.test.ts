@@ -103,7 +103,7 @@ describe('storage permission', () => {
     });
 
     it('validates the size', () => {
-        expect(issues([{ module: 'STORAGE', type: 'WRITE', amount: 3 }])).toEqual([
+        expect(issues([{ module: 'STORAGE', type: 'WRITE', amount: 0 }])).toEqual([
             { message: STORAGE_MESSAGES.amount, path: 'permissions.0.amount' },
         ]);
         expect(issues([{ module: 'STORAGE', type: 'WRITE', amount: CLOUD_STORAGE_MAX + 5 }])).toEqual([

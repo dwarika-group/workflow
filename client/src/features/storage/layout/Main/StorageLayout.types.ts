@@ -1,11 +1,11 @@
 import type { StorageFileData, StorageItemData } from 'features/storage/series/Main/StorageItem.types';
 import type { ShareDialogDraft } from 'features/storage/dialog/Share/ShareDialog.types';
+import type { StorageTabId } from './StorageLayout.model';
 
 export interface SearchState {
     scope: object;
     files: StorageItemData[];
-    page: number;
-    hasNext: boolean;
+    pages: Record<StorageTabId, { page: number; hasNext: boolean }>;
 }
 
 export interface StorageRenameInstance {

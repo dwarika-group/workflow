@@ -1,5 +1,5 @@
 import ViewIcon from '@mui/icons-material/VisibilityTwoTone';
-import EditIcon from '@mui/icons-material/EditTwoTone';
+import ModifyIcon from '@mui/icons-material/ContentCutTwoTone';
 import DeactivateIcon from '@mui/icons-material/PersonOffTwoTone';
 import ReactivateIcon from '@mui/icons-material/HowToRegTwoTone';
 import LeaderboardIcon from '@mui/icons-material/DonutSmallTwoTone';
@@ -15,7 +15,7 @@ export const READ_MENU = [
 
 export const ACTIVE_MENU = [
     ...READ_MENU,
-    { id: 'edit', label: 'Modify', icon: EditIcon },
+    { id: 'edit', label: 'Modify', icon: ModifyIcon },
     { id: 'delete', label: 'Deactivate', icon: DeactivateIcon, color: 'error' as const },
 ];
 

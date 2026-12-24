@@ -1,6 +1,6 @@
 import { useDialog } from 'components';
 import { useCallback, useMemo } from 'react';
-import ModifyIcon from '@mui/icons-material/EditTwoTone';
+import ModifyIcon from '@mui/icons-material/ContentCutTwoTone';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import FormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';

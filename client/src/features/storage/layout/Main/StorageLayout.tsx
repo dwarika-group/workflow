@@ -3,6 +3,7 @@ import { alpha } from '@mui/material/styles';
 import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
+import { BOTTOM_NAV_OFFSET } from 'providers/LayoutProvider/LayoutProvider.model';
 import EmptyVector from 'features/storage/vector/EmptyVector';
 import { RenameDialog } from 'features/storage/dialog/Rename';
 import { ShareDialog } from 'features/storage/dialog/Share';
@@ -48,8 +49,8 @@ export default function StorageLayout() {
                     show: tabFiles.length === 0,
                     vector: <EmptyVector />,
                     title: 'Nothing here yet',
-                    readModeDescription: isHome ? 'Files will appear here' : 'Shared files will appear here',
-                    writeModeDescription: isHome ? 'Tap + or drop files to upload' : 'Shared files will appear here',
+                    readModeDescription: isHome ? 'Files will appear here' : 'Received files will appear here',
+                    writeModeDescription: isHome ? 'Tap + or drop files to upload' : 'Received files will appear here',
                     canWrite,
                 }}
                 fab={{
@@ -67,6 +68,7 @@ export default function StorageLayout() {
                                 sx={(theme) => ({
                                     position: 'absolute',
                                     inset: 0,
+                                    bottom: `calc(${BOTTOM_NAV_OFFSET})`,
                                     zIndex: theme.zIndex.speedDial + 1,
                                     pointerEvents: 'none',
                                     display: 'flex',

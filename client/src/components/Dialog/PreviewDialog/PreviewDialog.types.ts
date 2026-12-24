@@ -5,6 +5,7 @@ export interface PreviewDialogProps {
     isOpen: boolean;
     files: ResolvedPreviewFile[];
     canRemove: boolean;
+    hideOptions: boolean;
     removeDisabled: boolean;
     confirmTarget: ResolvedPreviewFile | null;
     onClose: () => void;

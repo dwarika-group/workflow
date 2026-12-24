@@ -3,7 +3,7 @@ import { useDialog, useRowMenu } from 'components';
 import type { OptionMenuItem } from 'components';
 import { lockWriteActions, useModuleMode } from 'providers/AuthProvider';
 import type { StorageItemData } from 'features/storage/series/Main/StorageItem.types';
-import { isSharedStorageFile } from 'features/storage/layout/Main/StorageLayout.model';
+import { isReceivedStorageFile } from 'features/storage/layout/Main/StorageLayout.model';
 import type { StorageTabId } from 'features/storage/layout/Main/StorageLayout.model';
 import { previewKindOf } from 'providers/PreviewProvider';
 import { DOWNLOAD_ITEM, PREVIEW_ITEM, REMOVE_ITEM, RENAME_ITEM, SHARE_ITEM } from './StorageItemRecord.model';
@@ -30,7 +30,7 @@ export function useStorageItemRecordViewModel(
         const preview: OptionMenuItem[] = previewKindOf(target.name, target.mime)
             ? [{ ...PREVIEW_ITEM, loading: isPreviewing, disabled: isPreviewing }]
             : [];
-        if (isSharedStorageFile(target)) return target.suspended ? [] : [...preview, download];
+        if (isReceivedStorageFile(target)) return target.suspended ? [] : [...preview, download];
         if (tab !== 'HOME') return [];
         const isPending = !!pendingAddIds?.has(target.id);
         const writeItems: OptionMenuItem[] = canWrite

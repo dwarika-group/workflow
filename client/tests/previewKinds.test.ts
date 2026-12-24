@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { downloadFilename, previewErrorText, previewKindOf } from 'providers/PreviewProvider/previewKinds';
+import {
+    codeLanguageOf,
+    downloadFilename,
+    previewErrorText,
+    previewKindOf,
+} from 'providers/PreviewProvider/previewKinds';
 import {
     fillsPreviewWidth,
     pageCounterText,
@@ -26,6 +31,15 @@ describe('previewKindOf', () => {
         ['letter.rtf', 'rtf'],
         ['todo.txt', 'text'],
         ['data.csv', 'text'],
+        ['app.tsx', 'code'],
+        ['config.json', 'code'],
+        ['main.py', 'code'],
+        ['index.html', 'code'],
+        ['analysis.ipynb', 'notebook'],
+        ['Dockerfile', 'code'],
+        ['.gitignore', 'code'],
+        ['App.vue', 'code'],
+        ['lib.rs', 'code'],
         ['song.mp3', 'audio'],
         ['voice.m4a', 'audio'],
         ['clip.webm', 'video'],
@@ -45,7 +59,29 @@ describe('previewKindOf', () => {
     });
 });
 
+describe('codeLanguageOf', () => {
+    it('maps extensions to highlighter languages', () => {
+        expect(codeLanguageOf('server.mts')).toBe('typescript');
+        expect(codeLanguageOf('index.HTM')).toBe('xml');
+        expect(codeLanguageOf('core.cljs')).toBe('clojure');
+        expect(codeLanguageOf('main.go')).toBe('go');
+        expect(codeLanguageOf('docker/Dockerfile')).toBe('dockerfile');
+        expect(codeLanguageOf('Makefile')).toBe('makefile');
+        expect(codeLanguageOf('App.vue')).toBe('xml');
+    });
+
+    it('reads code mime types', () => {
+        expect(previewKindOf('script', 'text/javascript')).toBe('code');
+        expect(previewKindOf('payload', 'application/json')).toBe('code');
+        expect(previewKindOf('notes', 'text/plain')).toBe('text');
+    });
+});
+
 describe('preview labels', () => {
+    it('keeps names of files without an extension', () => {
+        expect(downloadFilename({ label: 'Dockerfile', type: 'code' })).toBe('Dockerfile');
+    });
+
     it('keeps a matching file name for downloads and names the kind on errors', () => {
         expect(downloadFilename({ label: 'deck.pptx', type: 'slides' })).toBe('deck.pptx');
         expect(downloadFilename({ label: 'Photo 1', type: 'photo' })).toMatch(/^\d+\.webp$/);

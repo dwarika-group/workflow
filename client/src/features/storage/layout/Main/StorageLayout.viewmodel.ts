@@ -1,4 +1,3 @@
-import { searchKeywords } from 'utils/searchKeywords';
 import { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import type { ChangeEvent, SetStateAction } from 'react';
 import { storageUploadProblem } from '@shared/storage-limits';
@@ -8,7 +7,6 @@ import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { useIdSet } from 'hooks/useIdSet';
 import { useModuleMode, useAuthContext } from 'providers/AuthProvider';
-import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
@@ -18,6 +16,7 @@ import {
     jsonEqual,
     mergeById,
     replaceByIdStable,
+    resolveAction,
     restoreById,
     settleTempItems,
 } from 'utils/pagination';
@@ -36,8 +35,7 @@ import {
     TABS,
     API_TAB_KEY,
     adjustStorageSummary,
-    isSharedStorageFile,
-    matchesStorageFile,
+    isReceivedStorageFile,
     orderStorageFiles,
 } from './StorageLayout.model';
 import type { StorageTabId } from './StorageLayout.model';
@@ -49,11 +47,8 @@ const EMPTY: StorageItemData[] = [];
 type TabRecord<T> = Record<StorageTabId, T>;
 type LiveChange = { revision: number; item: StorageItemData | null };
 
-const resolveAction = <T>(action: SetStateAction<T>, current: T): T =>
-    typeof action === 'function' ? (action as (value: T) => T)(current) : action;
-
 const isOwnedFile = (item: StorageItemData | undefined): item is StorageFileData =>
-    !!item && !isSharedStorageFile(item);
+    !!item && !isReceivedStorageFile(item);
 
 export function useStorageLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -66,12 +61,11 @@ export function useStorageLayoutViewModel() {
     const { canWrite, writeLocked } = useModuleMode('STORAGE');
     const { user, updateUser } = useAuthContext();
     const employeeId = user?.id ?? null;
-    const { getEmployeeById } = useEmployeeContext();
 
     const homeFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.HOME);
-    const sharedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.SHARED);
-    const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ HOME: 1, SHARED: 1 });
-    const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ HOME: false, SHARED: false });
+    const receivedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.RECEIVED);
+    const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ HOME: 1, RECEIVED: 1 });
+    const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ HOME: false, RECEIVED: false });
     const pendingAdd = useIdSet();
     const pendingChange = useIdSet();
     const employeeIdRef = useRef(employeeId);
@@ -93,17 +87,17 @@ export function useStorageLayoutViewModel() {
         scoped.set(ScopedKey.tab.storage, id);
     };
     const activeTab = TABS.find(({ id }) => id === tab) ?? TABS[0];
-    const fetchedRef = useRef<TabRecord<boolean>>({ HOME: false, SHARED: false });
-    const activeFiltersRef = useRef<TabRecord<{ order: typeof filters.order } | null>>({ HOME: null, SHARED: null });
+    const fetchedRef = useRef<TabRecord<boolean>>({ HOME: false, RECEIVED: false });
+    const activeFiltersRef = useRef<TabRecord<{ order: typeof filters.order } | null>>({ HOME: null, RECEIVED: null });
     const pendingTempIdsRef = useRef<string[]>([]);
     const userRef = useRef(user);
-    const sharedFilesRef = useRef(sharedFiles);
+    const receivedFilesRef = useRef(receivedFiles);
     useEffect(() => {
         userRef.current = user;
-        sharedFilesRef.current = sharedFiles;
-    }, [user, sharedFiles]);
+        receivedFilesRef.current = receivedFiles;
+    }, [user, receivedFiles]);
     const liveRevision = useRef(0);
-    const liveChanges = useRef<TabRecord<Map<string, LiveChange>>>({ HOME: new Map(), SHARED: new Map() });
+    const liveChanges = useRef<TabRecord<Map<string, LiveChange>>>({ HOME: new Map(), RECEIVED: new Map() });
     const rememberChange = (target: StorageTabId, id: string, item: StorageItemData | null) => {
         liveChanges.current[target].set(id, { revision: ++liveRevision.current, item });
     };
@@ -148,8 +142,8 @@ export function useStorageLayoutViewModel() {
     const [submittedSearch, setSubmittedSearch] = useState<{ query: string } | null>(null);
     const searchQuery = submittedSearch?.query ?? '';
     const searchScope = useMemo(
-        () => ({ submittedSearch, tab, filters, employeeId, reconnectTick }),
-        [submittedSearch, tab, filters, employeeId, reconnectTick],
+        () => ({ submittedSearch, filters, employeeId, reconnectTick }),
+        [submittedSearch, filters, employeeId, reconnectTick],
     );
     const searchScopeRef = useRef(searchScope);
     useEffect(() => {
@@ -166,31 +160,41 @@ export function useStorageLayoutViewModel() {
 
     onSearch((q) => setSubmittedSearch(q.trim() ? { query: q.trim() } : null));
 
+    const searchedScopeRef = useRef<object | null>(null);
     useEffect(() => {
         if (!submittedSearch || page !== 'STORAGE') {
+            searchedScopeRef.current = null;
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setSearchResults(null);
             return;
         }
-        let cancelled = false;
+        if (searchedScopeRef.current === searchScope) return;
+        searchedScopeRef.current = searchScope;
+        const isCurrent = () => searchedScopeRef.current === searchScope;
         const revision = liveRevision.current;
-        StorageService.search({ q: submittedSearch.query, page: 1, tab: API_TAB_KEY[tab], ...filters })
-            .then((result) => {
-                if (cancelled) return;
+        const searchTab = (id: StorageTabId) =>
+            StorageService.search({ tab: API_TAB_KEY[id], q: submittedSearch.query, page: 1, ...filters });
+        Promise.all([searchTab('HOME'), searchTab('RECEIVED')])
+            .then(([home, received]) => {
+                if (!isCurrent()) return;
                 setSearchResults({
                     scope: searchScope,
-                    files: reconcileIncoming(tab, result.files, revision, false),
-                    page: result.pagination.current_page,
-                    hasNext: result.pagination.has_next,
+                    files: [
+                        ...reconcileIncoming('HOME', home.files, revision, false),
+                        ...reconcileIncoming('RECEIVED', received.files, revision, false),
+                    ],
+                    pages: {
+                        HOME: { page: home.pagination.current_page, hasNext: home.pagination.has_next },
+                        RECEIVED: { page: received.pagination.current_page, hasNext: received.pagination.has_next },
+                    },
                 });
             })
             .catch((error) => {
-                if (!cancelled) enqueue({ message: failureMessage(error, 'Failed to load search results') });
+                if (!isCurrent()) return;
+                searchedScopeRef.current = null;
+                enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
-        return () => {
-            cancelled = true;
-        };
-    }, [submittedSearch, tab, filters, page, searchScope, enqueue, reconcileIncoming]);
+    }, [submittedSearch, filters, page, searchScope, enqueue, reconcileIncoming]);
 
     useEffect(() => {
         if (!query.trim()) {
@@ -200,8 +204,12 @@ export function useStorageLayoutViewModel() {
         }
     }, [query]);
 
+    const handledTicksRef = useRef({ reconnectTick, reloadTick });
     useEffect(() => {
-        fetchedRef.current = { HOME: false, SHARED: false };
+        const handled = handledTicksRef.current;
+        if (handled.reconnectTick === reconnectTick && handled.reloadTick === reloadTick) return;
+        handledTicksRef.current = { reconnectTick, reloadTick };
+        fetchedRef.current = { HOME: false, RECEIVED: false };
     }, [reconnectTick, reloadTick]);
 
     useEffect(
@@ -215,31 +223,33 @@ export function useStorageLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'STORAGE' || !employeeId) return;
-        const active = activeFiltersRef.current[tab];
-        const filterChanged = active !== null && active.order !== filters.order;
-        if (fetchedRef.current[tab] && !filterChanged) return;
-        fetchedRef.current[tab] = true;
-        const requested = { order: filters.order };
-        activeFiltersRef.current[tab] = requested;
-        const isCurrent = () => employeeIdRef.current === employeeId && activeFiltersRef.current[tab] === requested;
-        const revision = liveRevision.current;
-        StorageService.getList({ tab: API_TAB_KEY[tab], page: 1, ...requested })
-            .then((result) => {
-                if (!isCurrent()) return;
-                const incoming = reconcileIncoming(tab, result.files, revision, true);
-                setFiles(tab, (prev) => [
-                    ...replaceByIdStable(prev, incoming, jsonEqual),
-                    ...prev.filter((item) => pendingTempIdsRef.current.includes(item.id)),
-                ]);
-                setCurrentPage((prev) => ({ ...prev, [tab]: result.pagination.current_page }));
-                setHasNextPage((prev) => ({ ...prev, [tab]: result.pagination.has_next }));
-            })
-            .catch((error) => {
-                if (!isCurrent()) return;
-                fetchedRef.current[tab] = false;
-                enqueue({ message: failureMessage(error, 'Failed to load files') });
-            });
-    }, [page, employeeId, tab, filters, enqueue, reconnectTick, reloadTick, reconcileIncoming, setFiles]);
+        TABS.forEach(({ id }) => {
+            const active = activeFiltersRef.current[id];
+            const filterChanged = active !== null && active.order !== filters.order;
+            if (fetchedRef.current[id] && !filterChanged) return;
+            fetchedRef.current[id] = true;
+            const requested = { order: filters.order };
+            activeFiltersRef.current[id] = requested;
+            const isCurrent = () => employeeIdRef.current === employeeId && activeFiltersRef.current[id] === requested;
+            const revision = liveRevision.current;
+            StorageService.getList({ tab: API_TAB_KEY[id], page: 1, ...requested })
+                .then((result) => {
+                    if (!isCurrent()) return;
+                    const incoming = reconcileIncoming(id, result.files, revision, true);
+                    setFiles(id, (prev) => [
+                        ...replaceByIdStable(prev, incoming, jsonEqual),
+                        ...prev.filter((item) => pendingTempIdsRef.current.includes(item.id)),
+                    ]);
+                    setCurrentPage((prev) => ({ ...prev, [id]: result.pagination.current_page }));
+                    setHasNextPage((prev) => ({ ...prev, [id]: result.pagination.has_next }));
+                })
+                .catch((error) => {
+                    if (!isCurrent()) return;
+                    fetchedRef.current[id] = false;
+                    enqueue({ message: failureMessage(error, 'Failed to load files') });
+                });
+        });
+    }, [page, employeeId, filters, enqueue, reconnectTick, reloadTick, reconcileIncoming, setFiles]);
 
     const handleReachedEnd = useCallback(async () => {
         if (!hasNextPage[tab]) return;
@@ -270,7 +280,9 @@ export function useStorageLayoutViewModel() {
     const applyFileUpdate = (target: StorageTabId, file: StorageItemData) => {
         rememberChange(target, file.id, file);
         setFiles(target, (prev) => mergeById(prev, [file]));
-        setSearchResults((prev) => (prev ? { ...prev, files: prev.files.filter(({ id }) => id !== file.id) } : prev));
+        setSearchResults((prev) =>
+            prev ? { ...prev, files: prev.files.map((item) => (item.id === file.id ? file : item)) } : prev,
+        );
     };
 
     const removeFile = (target: StorageTabId, id: string) => {
@@ -280,7 +292,7 @@ export function useStorageLayoutViewModel() {
     };
 
     const handleEmployeeChange = (id: string) => {
-        if (sharedFilesRef.current.some((file) => file.employee_id === id)) setReloadTick((tick) => tick + 1);
+        if (receivedFilesRef.current.some((file) => file.employee_id === id)) setReloadTick((tick) => tick + 1);
         if (id === userRef.current?.id) void refreshStorage();
     };
 
@@ -301,9 +313,9 @@ export function useStorageLayoutViewModel() {
             },
             'storage:file:modify': ({ file }) => applyFileUpdate('HOME', file),
             'storage:file:remove': ({ id }) => removeFile('HOME', id),
-            'storage:shared:create': ({ file }) => applyFileUpdate('SHARED', file),
-            'storage:shared:modify': ({ file }) => applyFileUpdate('SHARED', file),
-            'storage:shared:remove': ({ id }) => removeFile('SHARED', id),
+            'storage:received:create': ({ file }) => applyFileUpdate('RECEIVED', file),
+            'storage:received:modify': ({ file }) => applyFileUpdate('RECEIVED', file),
+            'storage:received:remove': ({ id }) => removeFile('RECEIVED', id),
             'employees:modify': ({ employee }) => handleEmployeeChange(employee.id),
             'employees:deactivate': ({ id }) => handleEmployeeChange(id),
             'employees:reactivate': ({ id }) => handleEmployeeChange(id),
@@ -312,54 +324,55 @@ export function useStorageLayoutViewModel() {
     );
 
     const handleSearchLoadMore = useCallback(async () => {
-        if (!searchResults?.hasNext) return;
+        const paging = searchResults?.pages[tab];
+        if (!paging?.hasNext) return;
+        const searchedTab = tab;
         const ownerId = employeeIdRef.current;
         const scope = searchScopeRef.current;
         const revision = liveRevision.current;
         const result = await StorageService.search({
+            tab: API_TAB_KEY[searchedTab],
             q: searchQuery,
-            page: searchResults.page + 1,
-            tab: API_TAB_KEY[tab],
+            page: paging.page + 1,
             order: filters.order,
         });
         if (employeeIdRef.current !== ownerId || searchScopeRef.current !== scope) return;
-        const incoming = reconcileIncoming(tab, result.files, revision, false);
+        const incoming = reconcileIncoming(searchedTab, result.files, revision, false);
         setSearchResults((prev) =>
             prev?.scope === scope
                 ? {
                       scope,
                       files: mergeById(prev.files, incoming),
-                      page: result.pagination.current_page,
-                      hasNext: result.pagination.has_next,
+                      pages: {
+                          ...prev.pages,
+                          [searchedTab]: { page: result.pagination.current_page, hasNext: result.pagination.has_next },
+                      },
                   }
                 : null,
         );
     }, [searchResults, searchQuery, tab, filters, reconcileIncoming, setSearchResults]);
 
     const listedFiles = useMemo(
-        () => orderStorageFiles(tab === 'HOME' ? homeFiles : sharedFiles, filters),
-        [tab, homeFiles, sharedFiles, filters],
+        () => orderStorageFiles(tab === 'HOME' ? homeFiles : receivedFiles, filters),
+        [tab, homeFiles, receivedFiles, filters],
     );
-    const pendingSearchHits = usePendingChanges(employeeId, STORAGE_STORE[tab], searchResults?.files ?? EMPTY);
+    const tabSearchHits = useMemo(
+        () => searchResults?.files.filter((file) => isReceivedStorageFile(file) === (tab === 'RECEIVED')) ?? EMPTY,
+        [searchResults, tab],
+    );
+    const pendingSearchHits = usePendingChanges(employeeId, STORAGE_STORE[tab], tabSearchHits);
     const tabFiles = useMemo(() => {
         if (!searchQuery) return listedFiles;
-        const keywords = searchKeywords(searchQuery);
-        return orderStorageFiles(
-            mergeById(
-                pendingSearchHits,
-                listedFiles.filter((item) => matchesStorageFile(item, keywords, getEmployeeById)),
-            ),
-            filters,
-        );
-    }, [pendingSearchHits, listedFiles, searchQuery, getEmployeeById, filters]);
-    const tabHasNext = searchQuery ? (searchResults?.hasNext ?? false) : hasNextPage[tab];
+        return orderStorageFiles(pendingSearchHits, filters);
+    }, [pendingSearchHits, listedFiles, searchQuery, filters]);
+    const tabHasNext = searchQuery ? (searchResults?.pages[tab].hasNext ?? false) : hasNextPage[tab];
 
     useEffect(() => {
         if (page === 'STORAGE' && !searchQuery && tabFiles.length === 0 && hasNextPage[tab]) void handleReachedEnd();
     }, [page, searchQuery, tab, tabFiles.length, hasNextPage, handleReachedEnd]);
 
     const findFile = (id: string): StorageItemData | undefined => {
-        const listed = tab === 'HOME' ? homeFiles : sharedFiles;
+        const listed = tab === 'HOME' ? homeFiles : receivedFiles;
         return listed.find((file) => file.id === id) ?? searchResults?.files.find((file) => file.id === id);
     };
 

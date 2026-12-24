@@ -12,8 +12,8 @@ import {
 import { wake } from './broadcasts.job';
 
 export const list = async (req: Request, res: Response) => {
-    const { page, order } = req.query as unknown as ListQuery;
-    const result = await listBroadcasts(page, order);
+    const { page, tab, order } = req.query as unknown as ListQuery;
+    const result = await listBroadcasts(page, tab, order);
     return sendSuccess(res).data(result).send();
 };
 

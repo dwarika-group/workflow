@@ -10,7 +10,7 @@ interface StorageListPage {
 }
 
 interface GetListParams {
-    tab: 'home' | 'shared';
+    tab: 'home' | 'received';
     page?: number;
     order?: TimeOrder;
     year?: number | 'Throughout';
@@ -34,9 +34,9 @@ export const StorageService = {
         return res.data;
     },
 
-    async search({ q, tab, page = 1, order = 'NEW', year }: GetListParams & { q: string }): Promise<StorageListPage> {
+    async search({ tab, q, page = 1, order = 'NEW', year }: GetListParams & { q: string }): Promise<StorageListPage> {
         const res = await apiCall<StorageListPage>(ApiEndpoint.storage.search, {
-            query: { q, tab, page: String(page), order, ...yearQuery(year) },
+            query: { tab, q, page: String(page), order, ...yearQuery(year) },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;

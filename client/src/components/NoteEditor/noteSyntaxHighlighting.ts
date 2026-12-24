@@ -2,9 +2,8 @@ import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { common, createLowlight } from 'lowlight';
+import { syntaxLowlight as lowlight } from 'utils/syntaxHighlight';
 
-const lowlight = createLowlight(common);
 const AUTO_DETECT_CHARS = 2048;
 
 interface SyntaxToken {

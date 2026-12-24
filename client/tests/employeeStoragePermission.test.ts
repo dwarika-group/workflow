@@ -21,15 +21,17 @@ vi.mock('hooks/useProtectedFile', () => ({ fetchProtectedBlob: vi.fn() }));
 const MAX_GB = 5;
 
 describe('employee storage permission', () => {
-    it('offers 1 GB and every multiple of 5 GB up to the signed-in maximum', () => {
+    it('offers every whole GB from 1 GB up to the signed-in maximum', () => {
         expect(storageMaxGb(MAX_GB * STORAGE_GB)).toBe(MAX_GB);
         expect(storageMaxGb(undefined)).toBe(0);
         expect(storageAmountChoices(MAX_GB)).toEqual([
             { value: 1, label: '1 GB' },
+            { value: 2, label: '2 GB' },
+            { value: 3, label: '3 GB' },
+            { value: 4, label: '4 GB' },
             { value: 5, label: '5 GB' },
         ]);
-        expect(storageAmountChoices(23).map(({ value }) => value)).toEqual([1, 5, 10, 15, 20]);
-        expect(storageAmountChoices(3).map(({ value }) => value)).toEqual([1]);
+        expect(storageAmountChoices(3).map(({ value }) => value)).toEqual([1, 2, 3]);
     });
 
     it('gives System Owners Write everywhere and the largest Storage size', () => {
@@ -55,7 +57,7 @@ describe('employee storage permission', () => {
             ),
         ).toEqual([
             { module: 'CHECKLISTS', type: 'READ' },
-            { module: 'STORAGE', type: 'WRITE', amount: 20 },
+            { module: 'STORAGE', type: 'WRITE', amount: 23 },
         ]);
         expect(normalizePermissionAmounts([{ module: 'STORAGE', type: 'WRITE' }], MAX_GB)).toEqual([
             { module: 'STORAGE', type: 'WRITE', amount: 1 },

@@ -1,14 +1,14 @@
 import { emitToUsers } from 'core/emitter';
 import logger from 'util/logger.util';
-import type { ShapedSharedStorageFile, ShapedStorageFile } from './storage.types';
+import type { ShapedReceivedStorageFile, ShapedStorageFile } from './storage.types';
 
 type StorageEvents = {
     'storage:file:create': { file: ShapedStorageFile };
     'storage:file:modify': { file: ShapedStorageFile };
     'storage:file:remove': { id: string };
-    'storage:shared:create': { file: ShapedSharedStorageFile };
-    'storage:shared:modify': { file: ShapedSharedStorageFile };
-    'storage:shared:remove': { id: string };
+    'storage:received:create': { file: ShapedReceivedStorageFile };
+    'storage:received:modify': { file: ShapedReceivedStorageFile };
+    'storage:received:remove': { id: string };
 };
 
 export function emitStorageEvent<Event extends keyof StorageEvents>(

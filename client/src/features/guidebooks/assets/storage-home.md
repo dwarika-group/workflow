@@ -1,11 +1,11 @@
 # Chapter 1 — Overview
 
-The Storage section has two tabs: **Home** and **Shared**.
+The Storage section has two tabs: **Home** and **Received**.
 
-| Tab        | What it shows                                                      |
-| ---------- | ------------------------------------------------------------------ |
-| **Home**   | The files you uploaded. Only you can rename, share or remove them. |
-| **Shared** | Files that colleagues have shared with you.                        |
+| Tab          | What it shows                                                      |
+| ------------ | ------------------------------------------------------------------ |
+| **Home**     | The files you uploaded. Only you can rename, share or remove them. |
+| **Received** | Files that colleagues have shared with you.                        |
 
 The list waits for current data on first load, so old or duplicate cards do not appear briefly. More cards load as you scroll down.
 
@@ -15,7 +15,7 @@ Each card shows:
 - the file name;
 - the file size;
 - the **date chip**, with the day the file was uploaded;
-- the **status chip**, which reads _Private_ when nobody else can open the file and _Shared_ once you share it with a colleague or turn on its public link.
+- the **status chip**, which reads _Private_ when nobody else can open the file, _Shared_ once you share it with a colleague, and _Public_ while its public link is on.
 
 **Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not.
 
@@ -96,7 +96,7 @@ Select **Share** to open the **Share file** form.
 - Pick colleagues in the **Shared with** field. Only active employees who have Storage switched on are listed.
 - Remove a colleague from the field to stop sharing with them.
 - People you share with can only view and download the file. They cannot rename, share or remove it, and they cannot see who else it is shared with or its public link.
-- Shared files do not count towards their storage.
+- Files they receive do not count towards their storage.
 
 Tap **Save**. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File sharing will be updated_.
 
@@ -120,7 +120,7 @@ Storage can be switched off for an employee in Employees (3.10), and an employee
 
 - Nothing is deleted. Files, their names and their sharing settings are all kept.
 - The owner's Storage module is hidden.
-- Colleagues still see the owner's files in their **Shared** tab, but the cards are greyed out and marked **Unavailable**. They cannot be downloaded.
+- Colleagues still see the owner's files in their **Received** tab, but the cards are greyed out and marked **Unavailable**. They cannot be downloaded.
 - Public links stop working.
 
 When Storage is switched back on, everything works again exactly as before, including shares and public links.
@@ -131,6 +131,6 @@ Type up to 50 characters in **Search files…** and press **Enter**. The results
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"quarterly report" pdf**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 
-Search by file name, file type, upload date or people. On **Home**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private** or **Shared** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
+Search by file name, file type, upload date or people. On **Home**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private**, **Shared** or **Public** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
 
 Use the arrow in the search bar to switch between **Newest** and **Oldest** for the list and search results. The app remembers your choice. Files are ordered by the date they were uploaded.

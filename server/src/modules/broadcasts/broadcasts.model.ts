@@ -3,7 +3,7 @@ import { prisma } from 'config/database.config';
 import { LIST_SELECT } from './broadcasts.constants';
 import { anySearchTermSql, searchIndexedDateSql } from 'util/searchSql';
 import { TIMEZONE } from 'config/env.config';
-import type { CreateBody, ListQuery, SearchQuery } from './broadcasts.validation';
+import type { CreateBody, ListQuery } from './broadcasts.validation';
 
 export type BroadcastRow = Prisma.BroadcastMessageGetPayload<{ select: typeof LIST_SELECT }>;
 const dateMatches = (column: Prisma.Sql, term: string, pattern: string) =>
@@ -34,16 +34,12 @@ function matchesTerm(term: string, pattern: string) {
 
 export async function findOrderedBroadcastIds(
     order: ListQuery['order'],
-    tab: SearchQuery['tab'] = 'all',
+    tab: ListQuery['tab'],
     terms?: readonly string[],
 ): Promise<string[]> {
     const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const scope =
-        tab === 'scheduled'
-            ? Prisma.sql`message.executed_at IS NULL`
-            : tab === 'sent'
-              ? Prisma.sql`message.executed_at IS NOT NULL`
-              : Prisma.sql`TRUE`;
+        tab === 'scheduled' ? Prisma.sql`message.executed_at IS NULL` : Prisma.sql`message.executed_at IS NOT NULL`;
     const rows = await prisma.$queryRaw<{ id: string }[]>`
         SELECT message.id FROM "BroadcastMessage" message
         WHERE ${scope}

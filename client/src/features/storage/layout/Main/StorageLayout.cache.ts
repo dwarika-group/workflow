@@ -5,7 +5,7 @@ import type { StorageTabId } from './StorageLayout.model';
 
 export const STORAGE_STORE: Record<StorageTabId, IndexedDbStore> = {
     HOME: 'ListStorageHome',
-    SHARED: 'ListStorageShared',
+    RECEIVED: 'ListStorageReceived',
 };
 
 export const updateStorageFiles = (

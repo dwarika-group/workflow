@@ -2,7 +2,7 @@ import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { WheelEvent } from 'react';
 import { downloadProtectedFile } from 'hooks/useProtectedFile';
 import type { ResolvedPreviewFile } from './PreviewProvider.types';
-import { downloadFilename } from './PreviewProvider.model';
+import { downloadFilename } from './previewKinds';
 import {
     followPublishedSource,
     followWithdrawnSource,
@@ -144,6 +144,7 @@ export default function PreviewInstance({
             files={files}
             canRemove={!!source.onRemove}
             removeDisabled={!!source.removeDisabled}
+            hideOptions={!!source.hideOptions}
             confirmTarget={confirmTarget}
             onClose={close}
             onWheel={handleWheel}

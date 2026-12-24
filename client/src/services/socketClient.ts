@@ -63,7 +63,7 @@ interface SocketStorageFile {
     updated_at: string;
 }
 
-interface SocketSharedStorageFile {
+interface SocketReceivedStorageFile {
     id: string;
     employee_id: string;
     name: string;
@@ -328,9 +328,9 @@ export interface ServerToClientEvents {
     'storage:file:create': (data: { file: SocketStorageFile }) => void;
     'storage:file:modify': (data: { file: SocketStorageFile }) => void;
     'storage:file:remove': (data: { id: string }) => void;
-    'storage:shared:create': (data: { file: SocketSharedStorageFile }) => void;
-    'storage:shared:modify': (data: { file: SocketSharedStorageFile }) => void;
-    'storage:shared:remove': (data: { id: string }) => void;
+    'storage:received:create': (data: { file: SocketReceivedStorageFile }) => void;
+    'storage:received:modify': (data: { file: SocketReceivedStorageFile }) => void;
+    'storage:received:remove': (data: { id: string }) => void;
     'checklists:create': (data: { task: SocketTask }) => void;
     'checklists:complete': (data: { id: string; isSelf?: boolean; completed_at?: string }) => void;
     'checklists:verify': (data: { id: string; completed_at?: string; verified_at?: string }) => void;

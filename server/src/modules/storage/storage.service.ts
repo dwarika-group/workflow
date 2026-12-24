@@ -17,7 +17,7 @@ import {
     updateStorageFileRow,
     type StorageAccessRow,
 } from './storage.model';
-import { shapeSharedStorageFile, shapeStorageFile, storageSummary } from './storage.view';
+import { shapeReceivedStorageFile, shapeStorageFile, storageSummary } from './storage.view';
 import {
     cacheStorageFiles,
     dropStorageFileCache,
@@ -28,7 +28,7 @@ import { claimStorageUploads, queueStorageFileDeletions, saveStorageFiles } from
 import type {
     ListQuery,
     ModifyBody,
-    ShapedSharedStorageFile,
+    ShapedReceivedStorageFile,
     ShapedStorageFile,
     StorageListResult,
     StorageSummary,
@@ -42,9 +42,9 @@ export const readStorageSummary = async (employeeId: string): Promise<StorageSum
     return storageSummary(quota, used);
 };
 
-const withSuspension = async (items: ShapedStorageFile[]): Promise<ShapedSharedStorageFile[]> => {
+const withSuspension = async (items: ShapedStorageFile[]): Promise<ShapedReceivedStorageFile[]> => {
     const suspended = await findSuspendedOwnerIds([...new Set(items.map((item) => item.employee_id))]);
-    return items.map((item) => shapeSharedStorageFile(item, suspended.has(item.employee_id)));
+    return items.map((item) => shapeReceivedStorageFile(item, suspended.has(item.employee_id)));
 };
 
 const loadStorageFiles = async (
@@ -65,7 +65,7 @@ const loadStorageFiles = async (
         fetchMissing: findStorageFilesByIds,
         shape: shapeStorageFile,
     });
-    return { files: tab === 'shared' ? await withSuspension(items) : items, pagination };
+    return { files: tab === 'received' ? await withSuspension(items) : items, pagination };
 };
 
 export const listStorageFiles = (
@@ -141,8 +141,8 @@ export const modifyStorageFile = async (
     await Promise.all([
         cacheStorageFiles([saved.row]),
         invalidateStorageSearches('home', [employeeId]),
-        invalidateStorageSearches('shared', [...saved.before, ...saved.after]),
-        invalidateStorageLists('shared', [...added, ...removed]),
+        invalidateStorageSearches('received', [...saved.before, ...saved.after]),
+        invalidateStorageLists('received', [...added, ...removed]),
     ]);
     return { file: shapeStorageFile(saved.row), added, removed, kept };
 };
@@ -161,7 +161,7 @@ export const removeStorageFile = async (
         queueStorageFileDeletions(employeeId, [removed.data]),
         dropStorageFileCache(id),
         invalidateStorageLists('home', [employeeId]),
-        invalidateStorageLists('shared', removed.shared_ids),
+        invalidateStorageLists('received', removed.shared_ids),
     ]);
     return { id, shared_ids: removed.shared_ids };
 };
@@ -176,10 +176,10 @@ export const authorizeStorageFile = async (id: string, viewerId: string | null):
 export const readStorageFile = async (
     file: StorageAccessRow,
     viewerId: string | null,
-): Promise<ShapedStorageFile | ShapedSharedStorageFile> => {
+): Promise<ShapedStorageFile | ShapedReceivedStorageFile> => {
     const shaped = (await readCachedItems(STORAGE_ITEM_KEY, [file.id], findStorageFilesByIds, shapeStorageFile)).get(
         file.id,
     );
     if (!shaped) throw err(MISSING_FILE, 404);
-    return file.employee_id === viewerId ? shaped : shapeSharedStorageFile(shaped, false);
+    return file.employee_id === viewerId ? shaped : shapeReceivedStorageFile(shaped, false);
 };

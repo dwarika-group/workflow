@@ -48,7 +48,7 @@ afterEach(async () => {
         scope.employeeIds.some((id) => key.startsWith(`storage/${id}/`)),
     );
     if (jobs.length) await Promise.all([redis.hdel(DELETION_JOBS, ...jobs), redis.zrem(DELETION_QUEUE, ...jobs)]);
-    await Promise.all(['v1:storage:home:*', 'v1:storage:shared:*', 'v1:storage:item:*'].map(dropByPattern));
+    await Promise.all(['v1:storage:home:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
     await Promise.all(scope.employeeIds.map(invalidatePermissions));
     await scope.cleanup();
     scope = createScope();
@@ -83,7 +83,7 @@ const multerFile = (name: string, bytes = 'cache-bytes'): Express.Multer.File =>
 const upload = async (ownerId: string, name: string) => (await createStorageFiles(ownerId, [multerFile(name)]))[0]!;
 
 const homeKey = (id: string) => STORAGE_LIST_KEY('home', id, undefined, 'NEW');
-const sharedKey = (id: string) => STORAGE_LIST_KEY('shared', id, undefined, 'NEW');
+const receivedKey = (id: string) => STORAGE_LIST_KEY('received', id, undefined, 'NEW');
 
 describe('storage cache', () => {
     it('caches the home list, drops it on create and refreshes renamed items in place', async () => {
@@ -112,15 +112,15 @@ describe('storage cache', () => {
         const recipient = await storageEmployee('cache share recipient');
         const file = await upload(owner.id, 'shared.pdf');
 
-        expect((await listStorageFiles(recipient.id, 'shared')).files).toEqual([]);
-        expect(await redis.exists(sharedKey(recipient.id))).toBe(1);
+        expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([]);
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(1);
         await modifyStorageFile(file.id, owner.id, { shared_ids: [recipient.id] });
-        expect(await redis.exists(sharedKey(recipient.id))).toBe(0);
-        expect((await listStorageFiles(recipient.id, 'shared')).files.map(({ id }) => id)).toEqual([file.id]);
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
+        expect((await listStorageFiles(recipient.id, 'received')).files.map(({ id }) => id)).toEqual([file.id]);
 
         await modifyStorageFile(file.id, owner.id, { shared_ids: [] });
-        expect(await redis.exists(sharedKey(recipient.id))).toBe(0);
-        expect((await listStorageFiles(recipient.id, 'shared')).files).toEqual([]);
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
+        expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([]);
     });
 
     it('shows a public toggle at once and computes suspension live', async () => {
@@ -137,12 +137,12 @@ describe('storage cache', () => {
             shared_ids: [recipient.id],
         });
 
-        expect((await listStorageFiles(recipient.id, 'shared')).files).toEqual([
+        expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([
             expect.objectContaining({ id: file.id, suspended: false }),
         ]);
         await prisma.employeePermission.deleteMany({ where: { employee_id: owner.id, name: 'STORAGE' } });
-        expect(await redis.exists(sharedKey(recipient.id))).toBe(1);
-        expect((await listStorageFiles(recipient.id, 'shared')).files).toEqual([
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(1);
+        expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([
             expect.objectContaining({ id: file.id, suspended: true }),
         ]);
         await expect(authorizeStorageFile(file.id, recipient.id)).rejects.toMatchObject({ code: 404 });
@@ -154,12 +154,12 @@ describe('storage cache', () => {
         const file = await upload(owner.id, 'remove.pdf');
         await modifyStorageFile(file.id, owner.id, { shared_ids: [recipient.id] });
         await listStorageFiles(owner.id);
-        await listStorageFiles(recipient.id, 'shared');
+        await listStorageFiles(recipient.id, 'received');
 
         expect(await removeStorageFile(file.id, owner.id)).toEqual({ id: file.id, shared_ids: [recipient.id] });
         expect(await redis.exists(STORAGE_ITEM_KEY(file.id))).toBe(0);
         expect(await redis.exists(homeKey(owner.id))).toBe(0);
-        expect(await redis.exists(sharedKey(recipient.id))).toBe(0);
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
         expect(await removeStorageFile(file.id, owner.id)).toBeNull();
     });
 
@@ -178,8 +178,8 @@ describe('storage cache', () => {
         await Promise.all([
             invalidateAllStorageSearches(),
             invalidateStorageLists('home', [owner.id]),
-            invalidateStorageLists('shared', [owner.id]),
-            invalidateStorageSearches('shared', [owner.id]),
+            invalidateStorageLists('received', [owner.id]),
+            invalidateStorageSearches('received', [owner.id]),
         ]);
         expect(await redis.exists(DELETIONS)).toBe(1);
     });

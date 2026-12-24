@@ -26,11 +26,11 @@ const ALREADY_SENT = 'Broadcast has already been sent.';
 const loadBroadcasts = async (
     page: number,
     order: ListQuery['order'],
-    tab: SearchQuery['tab'],
+    tab: ListQuery['tab'],
     terms?: readonly string[],
 ): Promise<BroadcastListResult> => {
     const { items, pagination } = await cacheAsideList({
-        idsKey: terms ? BROADCASTS_SEARCH_KEY(tab, order, terms) : BROADCASTS_LIST_KEY(order),
+        idsKey: terms ? BROADCASTS_SEARCH_KEY(tab, order, terms) : BROADCASTS_LIST_KEY(tab, order),
         itemKey: BROADCAST_ITEM_KEY,
         page,
         rebuild: async () => ({ ids: await findOrderedBroadcastIds(order, tab, terms), rows: [] }),
@@ -40,7 +40,8 @@ const loadBroadcasts = async (
     return { broadcasts: items, pagination };
 };
 
-export const listBroadcasts = (page = 1, order: ListQuery['order'] = 'NEW') => loadBroadcasts(page, order, 'all');
+export const listBroadcasts = (page = 1, tab: ListQuery['tab'] = 'scheduled', order: ListQuery['order'] = 'NEW') =>
+    loadBroadcasts(page, order, tab);
 
 export const markBroadcastChanged = async (id: string): Promise<void> => {
     await Promise.all([invalidateBroadcastLists(), refreshBroadcastCache(id)]);
@@ -79,7 +80,7 @@ export const discontinueBroadcast = async (id: string): Promise<ShapedBroadcast>
 export const searchBroadcasts = async (
     q: string,
     page = 1,
-    tab: SearchQuery['tab'] = 'all',
+    tab: SearchQuery['tab'] = 'scheduled',
     order: SearchQuery['order'] = 'NEW',
 ): Promise<BroadcastListResult> => {
     const terms = searchKeywords(q);

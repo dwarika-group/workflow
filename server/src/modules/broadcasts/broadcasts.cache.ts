@@ -3,6 +3,7 @@ import { refreshCachedItems, storeCachedItems } from 'util/cacheItems.util';
 import {
     BROADCAST_ITEM_KEY,
     BROADCAST_ORDERS,
+    BROADCAST_TABS,
     BROADCASTS_LIST_KEY,
     BROADCASTS_SCHEDULE_KEY,
     BROADCASTS_SEARCH_PATTERN,
@@ -17,9 +18,10 @@ export const invalidateBroadcastSearches = (): Promise<void> => dropCachedPatter
 export const invalidateBroadcastSchedule = (): Promise<void> => dropCached([BROADCASTS_SCHEDULE_KEY]);
 
 export const invalidateBroadcastLists = (): Promise<void> =>
-    dropCached([...BROADCAST_ORDERS.map(BROADCASTS_LIST_KEY), BROADCASTS_SCHEDULE_KEY]).then(
-        invalidateBroadcastSearches,
-    );
+    dropCached([
+        ...BROADCAST_TABS.flatMap((tab) => BROADCAST_ORDERS.map((order) => BROADCASTS_LIST_KEY(tab, order))),
+        BROADCASTS_SCHEDULE_KEY,
+    ]).then(invalidateBroadcastSearches);
 
 export const refreshBroadcastCache = async (id: string): Promise<void> => {
     await refreshCachedItems(BROADCAST_ITEM_KEY, [id], findByIds, shapeBroadcast);

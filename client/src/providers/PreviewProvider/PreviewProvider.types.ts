@@ -7,7 +7,18 @@ export interface PreviewLocation {
 }
 
 export type PreviewKind =
-    'photo' | 'document' | 'video' | 'audio' | 'text' | 'markdown' | 'rtf' | 'word' | 'sheet' | 'slides';
+    | 'photo'
+    | 'document'
+    | 'video'
+    | 'audio'
+    | 'text'
+    | 'code'
+    | 'notebook'
+    | 'markdown'
+    | 'rtf'
+    | 'word'
+    | 'sheet'
+    | 'slides';
 
 export interface PreviewFile {
     url?: string;

@@ -14,7 +14,7 @@ export const shapeStorageFile = (row: StorageFileRow) => ({
     updated_at: row.updated_at,
 });
 
-export const shapeSharedStorageFile = (file: ReturnType<typeof shapeStorageFile>, suspended: boolean) => ({
+export const shapeReceivedStorageFile = (file: ReturnType<typeof shapeStorageFile>, suspended: boolean) => ({
     id: file.id,
     employee_id: file.employee_id,
     name: file.name,

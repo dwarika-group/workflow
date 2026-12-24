@@ -54,6 +54,9 @@ export function jsonEqual<T>(a: T, b: T): boolean {
     return JSON.stringify(a) === JSON.stringify(b);
 }
 
+export const resolveAction = <T>(action: SetStateAction<T>, current: T): T =>
+    typeof action === 'function' ? (action as (value: T) => T)(current) : action;
+
 export function applyPageResult<T extends { id: string }>(
     setItems: Dispatch<SetStateAction<T[]>>,
     setPage: Dispatch<SetStateAction<number>>,

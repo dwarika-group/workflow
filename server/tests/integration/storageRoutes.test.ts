@@ -79,7 +79,7 @@ afterEach(async () => {
         scope.employeeIds.some((id) => key.startsWith(`storage/${id}/`)),
     );
     if (jobs.length) await Promise.all([redis.hdel(DELETION_JOBS, ...jobs), redis.zrem(DELETION_QUEUE, ...jobs)]);
-    await Promise.all(['v1:storage:home:*', 'v1:storage:shared:*', 'v1:storage:item:*'].map(dropByPattern));
+    await Promise.all(['v1:storage:home:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
     await Promise.all(scope.employeeIds.flatMap((id) => [invalidatePermissions(id), invalidateUser(id)]));
     await scope.cleanup();
     scope = createScope();
@@ -241,7 +241,7 @@ describe('storage uploads', () => {
 });
 
 describe('storage lists and search', () => {
-    it('lists own files on home and shared files on shared, in both orders and by year', async () => {
+    it('lists own files on home and received files on received, in both orders and by year', async () => {
         const owner = await signin('storage list owner');
         const recipient = await signin('storage list recipient');
         const first = await uploadOne(owner, 'first.pdf');
@@ -256,27 +256,38 @@ describe('storage lists and search', () => {
         expect(ids((await listOf(owner, `year=${new Date().getUTCFullYear()}`)).files)).toEqual([second.id, first.id]);
         expect((await listOf(owner, 'year=2000')).files).toEqual([]);
 
-        const shared = await listOf(recipient, 'tab=shared');
-        expect(ids(shared.files)).toEqual([first.id]);
-        expect(shared.files[0]).toMatchObject({ id: first.id, employee_id: owner.employee.id, suspended: false });
-        expect(shared.files[0]).not.toHaveProperty('public');
-        expect(shared.files[0]).not.toHaveProperty('shared_ids');
+        const received = await listOf(recipient, 'tab=received');
+        expect(ids(received.files)).toEqual([first.id]);
+        expect(received.files[0]).toMatchObject({ id: first.id, employee_id: owner.employee.id, suspended: false });
+        expect(received.files[0]).not.toHaveProperty('public');
+        expect(received.files[0]).not.toHaveProperty('shared_ids');
         expect(ids((await listOf(recipient, 'tab=home')).files)).toEqual([foreign.id]);
     });
 
-    it('searches names on home, owners on shared and the private and shared labels', async () => {
+    it('searches names on home, owners on received and the status labels', async () => {
         const owner = await signin('storage search owner');
         const recipient = await signin('storage search recipient');
         const quarterly = await uploadOne(owner, 'quarterly-ledger.pdf');
         const holiday = await uploadOne(owner, 'holiday-plan.pdf');
+        const brochure = await uploadOne(owner, 'brochure.pdf');
         await share(owner, holiday.id, [recipient.employee.id]);
+        await owner.call('PUT', `/${brochure.id}/modify`, { public: true, shared_ids: [recipient.employee.id] });
 
         expect(await searchOf(owner, 'tab=home&q=quarterly')).toEqual([quarterly.id]);
         expect(await searchOf(owner, 'tab=home&q=private')).toEqual([quarterly.id]);
         expect(await searchOf(owner, 'tab=home&q=shared')).toEqual([holiday.id]);
-        expect(await searchOf(owner, `tab=home&q="${recipient.employee.name.toLowerCase()}"`)).toEqual([holiday.id]);
-        expect(await searchOf(recipient, `tab=shared&q="${owner.employee.name.toLowerCase()}"`)).toEqual([holiday.id]);
-        expect(await searchOf(recipient, 'tab=shared&q=quarterly')).toEqual([]);
+        expect(await searchOf(owner, 'tab=home&q=public')).toEqual([brochure.id]);
+        expect(await searchOf(owner, `tab=home&q="${recipient.employee.name.toLowerCase()}"`)).toEqual([
+            brochure.id,
+            holiday.id,
+        ]);
+        expect(await searchOf(recipient, `tab=received&q="${owner.employee.name.toLowerCase()}"`)).toEqual([
+            brochure.id,
+            holiday.id,
+        ]);
+        expect(await searchOf(recipient, 'tab=received&q=quarterly')).toEqual([]);
+        expect(await searchOf(recipient, 'tab=received&q=received')).toEqual([brochure.id, holiday.id]);
+        expect(await searchOf(recipient, 'tab=received&q=shared')).toEqual([]);
     });
 });
 
@@ -376,8 +387,8 @@ describe('storage modify and show', () => {
 
 describe('storage suspension', () => {
     const expectSuspended = async (owner: Session, recipient: Session, id: string, ownerStatus: number) => {
-        const shared = await listOf(recipient, 'tab=shared');
-        expect(shared.files).toEqual([expect.objectContaining({ id, suspended: true })]);
+        const received = await listOf(recipient, 'tab=received');
+        expect(received.files).toEqual([expect.objectContaining({ id, suspended: true })]);
         expect((await recipient.call('GET', `/${id}/show`)).status).toBe(404);
         expect((await recipient.call('GET', `/${id}/show?download=1`)).status).toBe(404);
         expect((await anonymous(`/${id}/show`)).status).toBe(404);
@@ -385,8 +396,8 @@ describe('storage suspension', () => {
     };
 
     const expectRestored = async (owner: Session, recipient: Session, id: string) => {
-        const shared = await listOf(recipient, 'tab=shared');
-        expect(shared.files).toEqual([expect.objectContaining({ id, suspended: false })]);
+        const received = await listOf(recipient, 'tab=received');
+        expect(received.files).toEqual([expect.objectContaining({ id, suspended: false })]);
         expect((await recipient.call('GET', `/${id}/show`)).status).toBe(200);
         const download = await recipient.call('GET', `/${id}/show?download=1`);
         expect(download.status).toBe(200);
@@ -443,7 +454,7 @@ describe('storage remove', () => {
         emitToUsers.mockClear();
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
         expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:file:remove', { id: file.id });
-        expect(emitToUsers).toHaveBeenCalledWith([recipient.employee.id], 'storage:shared:remove', { id: file.id });
+        expect(emitToUsers).toHaveBeenCalledWith([recipient.employee.id], 'storage:received:remove', { id: file.id });
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
         expect((await readStorageSummary(owner.employee.id)).used).toBe(0);
 
@@ -468,15 +479,15 @@ describe('storage sockets', () => {
             name: 'socket renamed.pdf',
             shared_ids: [kept.employee.id, added.employee.id],
         });
-        const shared = expect.objectContaining({ id: file.id, name: 'socket renamed.pdf', suspended: false });
+        const received = expect.objectContaining({ id: file.id, name: 'socket renamed.pdf', suspended: false });
         expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:file:modify', {
             file: expect.objectContaining({ id: file.id, shared_ids: [kept.employee.id, added.employee.id] }),
         });
-        expect(emitToUsers).toHaveBeenCalledWith([added.employee.id], 'storage:shared:create', { file: shared });
-        expect(emitToUsers).toHaveBeenCalledWith([kept.employee.id], 'storage:shared:modify', { file: shared });
-        expect(emitToUsers).toHaveBeenCalledWith([dropped.employee.id], 'storage:shared:remove', { id: file.id });
+        expect(emitToUsers).toHaveBeenCalledWith([added.employee.id], 'storage:received:create', { file: received });
+        expect(emitToUsers).toHaveBeenCalledWith([kept.employee.id], 'storage:received:modify', { file: received });
+        expect(emitToUsers).toHaveBeenCalledWith([dropped.employee.id], 'storage:received:remove', { id: file.id });
         for (const [, event, payload] of emitToUsers.mock.calls as [string[], string, { file?: object }][]) {
-            if (event.startsWith('storage:shared:') && payload.file) {
+            if (event.startsWith('storage:received:') && payload.file) {
                 expect(payload.file).not.toHaveProperty('public');
                 expect(payload.file).not.toHaveProperty('shared_ids');
             }

@@ -1,6 +1,6 @@
 import { useDialog } from 'components';
 import { useMemo } from 'react';
-import ModifyIcon from '@mui/icons-material/EditTwoTone';
+import ModifyIcon from '@mui/icons-material/ContentCutTwoTone';
 import DeviceHubIcon from '@mui/icons-material/DeviceHubTwoTone';
 import DynamicFormIcon from '@mui/icons-material/DynamicFormTwoTone';
 import type { PipelineProjectData } from 'features/pipelines/projects/series/ProjectItem.types';

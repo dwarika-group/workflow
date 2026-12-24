@@ -11,7 +11,7 @@ import TextIcon from '@mui/icons-material/DescriptionTwoTone';
 import FileIcon from '@mui/icons-material/InsertDriveFileTwoTone';
 import { adjustStorageSummary, storageStatusLabel } from 'features/storage/layout/Main/StorageLayout.model';
 import { storageMimeIcon } from 'features/storage/series/Main/StorageItem.model';
-import type { SharedStorageFileData, StorageFileData } from 'features/storage/series/Main/StorageItem.types';
+import type { ReceivedStorageFileData, StorageFileData } from 'features/storage/series/Main/StorageItem.types';
 import { storageFileUrl } from 'utils/attachmentUrl';
 
 const owned: StorageFileData = {
@@ -26,8 +26,8 @@ const owned: StorageFileData = {
     updated_at: '2026-01-01T00:00:00Z',
 };
 
-const shared: SharedStorageFileData = {
-    id: 'shared',
+const received: ReceivedStorageFileData = {
+    id: 'received',
     employee_id: 'owner',
     name: 'Notes.txt',
     size: 10,
@@ -40,10 +40,11 @@ const shared: SharedStorageFileData = {
 describe('storage model', () => {
     it('labels each file by who can open it', () => {
         expect(storageStatusLabel(owned)).toBe('Private');
-        expect(storageStatusLabel({ ...owned, public: true })).toBe('Shared');
+        expect(storageStatusLabel({ ...owned, public: true })).toBe('Public');
+        expect(storageStatusLabel({ ...owned, public: true, shared_ids: ['recipient'] })).toBe('Public');
         expect(storageStatusLabel({ ...owned, shared_ids: ['recipient'] })).toBe('Shared');
-        expect(storageStatusLabel(shared)).toBe('Shared');
-        expect(storageStatusLabel({ ...shared, suspended: true })).toBe('Unavailable');
+        expect(storageStatusLabel(received)).toBe('Received');
+        expect(storageStatusLabel({ ...received, suspended: true })).toBe('Unavailable');
     });
 
     it('adjusts the storage block and clamps used and left at zero', () => {

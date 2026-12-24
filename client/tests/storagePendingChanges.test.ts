@@ -82,12 +82,12 @@ describe('storage undo holds', () => {
         expect(stored?.name).toBe('New.txt');
     });
 
-    it('keeps Home and Shared lists in separate stores', async () => {
+    it('keeps Home and Received lists in separate stores', async () => {
         const owner = 'storage-stores';
         await updateStorageFiles(owner, 'HOME', () => [item('mine')]);
-        await updateStorageFiles(owner, 'SHARED', () => [{ ...item('theirs'), suspended: true } as StorageItemData]);
+        await updateStorageFiles(owner, 'RECEIVED', () => [{ ...item('theirs'), suspended: true } as StorageItemData]);
         expect(await ids(owner)).toEqual(['mine']);
-        expect((await readStoredList<StorageItemData>(owner, STORAGE_STORE.SHARED)).map(({ id }) => id)).toEqual([
+        expect((await readStoredList<StorageItemData>(owner, STORAGE_STORE.RECEIVED)).map(({ id }) => id)).toEqual([
             'theirs',
         ]);
     });

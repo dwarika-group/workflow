@@ -8,6 +8,7 @@ import { canJoin, Mapping } from '@tiptap/pm/transform';
 import type { MapResult } from '@tiptap/pm/transform';
 import { CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import { PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
+import { SYNTAX_COLORS_SX } from 'utils/syntaxHighlight';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
@@ -474,13 +475,7 @@ export const noteEditorSx = {
             mb: 0.5,
         },
         '& pre code': { bgcolor: 'transparent', px: 0 },
-        '& code :is(.hljs-comment, .hljs-quote, .hljs-meta)': { color: 'text.secondary' },
-        '& code :is(.hljs-tag, .hljs-name, .hljs-type, .hljs-built_in)': { color: 'info.main' },
-        '& code :is(.hljs-keyword, .hljs-selector-tag, .hljs-attr, .hljs-attribute)': { color: 'warning.main' },
-        '& code :is(.hljs-string, .hljs-regexp, .hljs-addition)': { color: 'success.main' },
-        '& code :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-variable)': { color: 'secondary.main' },
-        '& code :is(.hljs-title, .hljs-function, .hljs-selector-class)': { color: 'primary.main' },
-        '& code :is(.hljs-deletion, .hljs-invalid)': { color: 'error.main' },
+        ...SYNTAX_COLORS_SX,
         '& blockquote': {
             borderInlineStart: '3px solid',
             borderColor: 'divider',

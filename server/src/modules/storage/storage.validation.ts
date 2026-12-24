@@ -9,7 +9,7 @@ export const iFileParam: ValidationSchema = { schema: paramSchema, type: 'params
 const listSchema = z
     .object({
         page: z.coerce.number().int().min(1).default(1),
-        tab: z.enum(['home', 'shared']).default('home'),
+        tab: z.enum(['home', 'received']).default('home'),
         order: z.enum(['NEW', 'OLD']).default('NEW'),
         year: optionalListYear,
     })

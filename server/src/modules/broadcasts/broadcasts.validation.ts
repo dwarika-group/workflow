@@ -5,9 +5,12 @@ import { REPEAT_START_DAY_MESSAGE, isAllowedRepeatStart } from 'util/repeating.u
 const paramSchema = z.object({ broadcast_id: z.string().cuid() });
 export const iBroadcastParam: ValidationSchema = { schema: paramSchema, type: 'params' };
 
+const tabEnum = z.enum(['scheduled', 'sent']);
+
 const listSchema = z
     .object({
         page: z.coerce.number().int().min(1).default(1),
+        tab: tabEnum.default('scheduled'),
         order: z.enum(['NEW', 'OLD']).default('NEW'),
     })
     .strict();
@@ -41,7 +44,7 @@ const searchSchema = z
     .object({
         q: z.string().min(1).max(50),
         page: z.coerce.number().int().min(1).default(1),
-        tab: z.enum(['scheduled', 'sent', 'all']).default('all'),
+        tab: tabEnum.default('scheduled'),
         order: z.enum(['NEW', 'OLD']).default('NEW'),
     })
     .strict();

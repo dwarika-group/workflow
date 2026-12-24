@@ -1,4 +1,5 @@
 import type { BroadcastItemData } from 'features/broadcasts/series/Main/BroadcastItem.types';
+import type { BroadcastTabId } from './BroadcastLayout.model';
 import type {
     BroadcastDialogPayload,
     BroadcastViewRecord,
@@ -9,8 +10,7 @@ export type DialogMode = 'compose' | 'view';
 export interface SearchState {
     scope: object;
     broadcasts: BroadcastItemData[];
-    page: number;
-    hasNext: boolean;
+    pages: Record<BroadcastTabId, { page: number; hasNext: boolean }>;
 }
 
 export interface BroadcastDialogInstance {

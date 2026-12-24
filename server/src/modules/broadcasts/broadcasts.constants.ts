@@ -1,12 +1,14 @@
 import { encodeSearchCacheTerm } from 'util/search.util';
-import type { ListQuery, SearchQuery } from './broadcasts.validation';
+import type { ListQuery } from './broadcasts.validation';
 
 type Order = ListQuery['order'];
+type Tab = ListQuery['tab'];
 
 export const BROADCAST_ORDERS = ['NEW', 'OLD'] as const satisfies readonly Order[];
+export const BROADCAST_TABS = ['scheduled', 'sent'] as const satisfies readonly Tab[];
 
-export const BROADCASTS_LIST_KEY = (order: Order): string => `v1:broadcasts:list:${order}`;
-export const BROADCASTS_SEARCH_KEY = (tab: SearchQuery['tab'], order: Order, terms: readonly string[]): string =>
+export const BROADCASTS_LIST_KEY = (tab: Tab, order: Order): string => `v1:broadcasts:list:${tab}:${order}`;
+export const BROADCASTS_SEARCH_KEY = (tab: Tab, order: Order, terms: readonly string[]): string =>
     `v1:broadcasts:search:${tab}:${order}:${encodeSearchCacheTerm(JSON.stringify(terms))}`;
 export const BROADCASTS_SEARCH_PATTERN = 'v1:broadcasts:search:*';
 export const BROADCAST_ITEM_KEY = (id: string): string => `v1:broadcasts:item:${id}`;

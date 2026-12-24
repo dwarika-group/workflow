@@ -10,23 +10,23 @@ import {
 } from 'util/storageLimits';
 
 describe('storage size options', () => {
-    it('offers 1 GB and then every multiple of 5 up to the maximum', () => {
+    it('offers every whole GB from 1 up to the maximum', () => {
+        expect(storageAmountOptions(0)).toEqual([1]);
         expect(storageAmountOptions(1)).toEqual([1]);
-        expect(storageAmountOptions(3)).toEqual([1]);
-        expect(storageAmountOptions(5)).toEqual([1, 5]);
-        expect(storageAmountOptions(23)).toEqual([1, 5, 10, 15, 20]);
-        expect(storageAmountOptions(25)).toEqual([1, 5, 10, 15, 20, 25]);
+        expect(storageAmountOptions(3)).toEqual([1, 2, 3]);
+        expect(storageAmountOptions(5)).toEqual([1, 2, 3, 4, 5]);
     });
 
     it('explains why a size is not allowed', () => {
         expect(storageAmountProblem(6, 5)).toBe('Storage cannot exceed 5 GB.');
-        expect(storageAmountProblem(3, 10)).toBe(STORAGE_MESSAGES.amount);
+        expect(storageAmountProblem(0, 10)).toBe(STORAGE_MESSAGES.amount);
+        expect(storageAmountProblem(3, 10)).toBeNull();
         expect(storageAmountProblem(5, 5)).toBeNull();
     });
 
     it('rounds a size down to the nearest option', () => {
-        expect(normalizeStorageAmount(7, 23)).toBe(5);
-        expect(normalizeStorageAmount(30, 23)).toBe(20);
+        expect(normalizeStorageAmount(7, 23)).toBe(7);
+        expect(normalizeStorageAmount(30, 23)).toBe(23);
         expect(normalizeStorageAmount(0, 5)).toBe(1);
     });
 });

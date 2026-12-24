@@ -17,6 +17,7 @@ import {
     jsonEqual,
     mergeById,
     replaceByIdStable,
+    resolveAction,
     restoreById,
     settleTempItems,
 } from 'utils/pagination';
@@ -33,6 +34,7 @@ import { BroadcastService } from 'features/broadcasts/service/BroadcastService';
 import { serverFieldErrorsOf, useDialog } from 'components';
 import { readTabId } from 'utils/tabs';
 import { TABS, API_TAB_KEY, matchesBroadcast, orderBroadcasts } from './BroadcastLayout.model';
+import type { BroadcastTabId } from './BroadcastLayout.model';
 import type { BroadcastDialogInstance, SearchState } from './BroadcastLayout.types';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
 
@@ -42,6 +44,11 @@ const withoutFrequency = (item: BroadcastItemData): BroadcastItemData => {
 };
 
 const EMPTY: BroadcastItemData[] = [];
+
+type TabRecord<T> = Record<BroadcastTabId, T>;
+
+const isInTab = (item: BroadcastItemData, tab: BroadcastTabId): boolean =>
+    item.broadcast.is_scheduled === (tab === 'SCHEDULED');
 
 export function useBroadcastLayoutViewModel() {
     const { enqueue } = useToastContext();
@@ -56,8 +63,8 @@ export function useBroadcastLayoutViewModel() {
     const { getEmployeeById } = useEmployeeContext();
 
     const broadcasts = useStoredList<BroadcastItemData>(employeeId, BROADCASTS_STORE);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [hasNextPage, setHasNextPage] = useState(false);
+    const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ SCHEDULED: 1, SENT: 1 });
+    const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ SCHEDULED: false, SENT: false });
     const pendingAdd = useIdSet();
     const pendingChange = useIdSet();
     const employeeIdRef = useRef(employeeId);
@@ -77,8 +84,11 @@ export function useBroadcastLayoutViewModel() {
         startTransition(() => setTabState(id));
         scoped.set(ScopedKey.tab.broadcast, id);
     };
-    const fetchedRef = useRef(false);
-    const activeFiltersRef = useRef<{ order: typeof filters.order } | null>(null);
+    const fetchedRef = useRef<TabRecord<boolean>>({ SCHEDULED: false, SENT: false });
+    const activeFiltersRef = useRef<TabRecord<{ order: typeof filters.order } | null>>({
+        SCHEDULED: null,
+        SENT: null,
+    });
     const pendingTempIdsRef = useRef<string[]>([]);
     const userRef = useRef(user);
     useEffect(() => {
@@ -107,8 +117,8 @@ export function useBroadcastLayoutViewModel() {
     const [submittedSearch, setSubmittedSearch] = useState<{ query: string } | null>(null);
     const searchQuery = submittedSearch?.query ?? '';
     const searchScope = useMemo(
-        () => ({ submittedSearch, tab, filters, employeeId, reconnectTick }),
-        [submittedSearch, tab, filters, employeeId, reconnectTick],
+        () => ({ submittedSearch, filters, employeeId, reconnectTick }),
+        [submittedSearch, filters, employeeId, reconnectTick],
     );
     const searchScopeRef = useRef(searchScope);
     useEffect(() => {
@@ -120,31 +130,41 @@ export function useBroadcastLayoutViewModel() {
 
     onSearch((q) => setSubmittedSearch(q.trim() ? { query: q.trim() } : null));
 
+    const searchedScopeRef = useRef<object | null>(null);
     useEffect(() => {
         if (!submittedSearch || page !== 'BROADCASTS') {
+            searchedScopeRef.current = null;
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setSearchResults(null);
             return;
         }
-        let cancelled = false;
+        if (searchedScopeRef.current === searchScope) return;
+        searchedScopeRef.current = searchScope;
+        const isCurrent = () => searchedScopeRef.current === searchScope;
         const revision = liveRevision.current;
-        BroadcastService.searchBroadcasts({ q: submittedSearch.query, page: 1, tab: API_TAB_KEY[tab], ...filters })
-            .then((result) => {
-                if (cancelled) return;
+        const searchTab = (id: BroadcastTabId) =>
+            BroadcastService.searchBroadcasts({ tab: API_TAB_KEY[id], q: submittedSearch.query, page: 1, ...filters });
+        Promise.all([searchTab('SCHEDULED'), searchTab('SENT')])
+            .then(([scheduled, sent]) => {
+                if (!isCurrent()) return;
                 setSearchResults({
                     scope: searchScope,
-                    broadcasts: reconcileIncoming(result.broadcasts, revision, false),
-                    page: result.pagination.current_page,
-                    hasNext: result.pagination.has_next,
+                    broadcasts: reconcileIncoming(mergeById(scheduled.broadcasts, sent.broadcasts), revision, false),
+                    pages: {
+                        SCHEDULED: {
+                            page: scheduled.pagination.current_page,
+                            hasNext: scheduled.pagination.has_next,
+                        },
+                        SENT: { page: sent.pagination.current_page, hasNext: sent.pagination.has_next },
+                    },
                 });
             })
             .catch((error) => {
-                if (!cancelled) enqueue({ message: failureMessage(error, 'Failed to load search results') });
+                if (!isCurrent()) return;
+                searchedScopeRef.current = null;
+                enqueue({ message: failureMessage(error, 'Failed to load search results') });
             });
-        return () => {
-            cancelled = true;
-        };
-    }, [submittedSearch, tab, filters, page, searchScope, enqueue, reconcileIncoming]);
+    }, [submittedSearch, filters, page, searchScope, enqueue, reconcileIncoming]);
 
     useEffect(() => {
         if (!query.trim()) {
@@ -154,8 +174,12 @@ export function useBroadcastLayoutViewModel() {
         }
     }, [query]);
 
+    const handledTicksRef = useRef({ reconnectTick, reloadTick });
     useEffect(() => {
-        fetchedRef.current = false;
+        const handled = handledTicksRef.current;
+        if (handled.reconnectTick === reconnectTick && handled.reloadTick === reloadTick) return;
+        handledTicksRef.current = { reconnectTick, reloadTick };
+        fetchedRef.current = { SCHEDULED: false, SENT: false };
     }, [reconnectTick, reloadTick]);
 
     useEffect(
@@ -184,48 +208,66 @@ export function useBroadcastLayoutViewModel() {
 
     useEffect(() => {
         if (page !== 'BROADCASTS' || !employeeId) return;
-        const filterChanged = activeFiltersRef.current !== null && activeFiltersRef.current.order !== filters.order;
-        if (fetchedRef.current && !filterChanged) return;
-        fetchedRef.current = true;
-        const requested = { order: filters.order };
-        activeFiltersRef.current = requested;
-        const isCurrent = () => employeeIdRef.current === employeeId && activeFiltersRef.current === requested;
-        const revision = liveRevision.current;
-        BroadcastService.getList({ page: 1, ...requested })
-            .then((result) => {
-                if (!isCurrent()) return;
-                const incoming = reconcileIncoming(result.broadcasts, revision, true);
-                setBroadcasts((prev) => [
-                    ...replaceByIdStable(prev, incoming, jsonEqual),
-                    ...prev.filter((item) => pendingTempIdsRef.current.includes(item.id)),
-                ]);
-                setCurrentPage(result.pagination.current_page);
-                setHasNextPage(result.pagination.has_next);
-            })
-            .catch((error) => {
-                if (!isCurrent()) return;
-                fetchedRef.current = false;
-                enqueue({ message: failureMessage(error, 'Failed to load broadcasts') });
-            });
+        TABS.forEach(({ id }) => {
+            const active = activeFiltersRef.current[id];
+            const filterChanged = active !== null && active.order !== filters.order;
+            if (fetchedRef.current[id] && !filterChanged) return;
+            fetchedRef.current[id] = true;
+            const requested = { order: filters.order };
+            activeFiltersRef.current[id] = requested;
+            const isCurrent = () => employeeIdRef.current === employeeId && activeFiltersRef.current[id] === requested;
+            const revision = liveRevision.current;
+            BroadcastService.getList({ tab: API_TAB_KEY[id], page: 1, ...requested })
+                .then((result) => {
+                    if (!isCurrent()) return;
+                    const incoming = reconcileIncoming(result.broadcasts, revision, true);
+                    const incomingIds = new Set(incoming.map((item) => item.id));
+                    setBroadcasts((prev) => {
+                        const temps = prev.filter((item) => pendingTempIdsRef.current.includes(item.id));
+                        const listed = prev.filter((item) => !temps.includes(item));
+                        const inTab = listed.filter((item) => isInTab(item, id));
+                        const others = listed.filter((item) => !isInTab(item, id) && !incomingIds.has(item.id));
+                        return [...replaceByIdStable(inTab, incoming, jsonEqual), ...others, ...temps];
+                    });
+                    setCurrentPage((prev) => ({ ...prev, [id]: result.pagination.current_page }));
+                    setHasNextPage((prev) => ({ ...prev, [id]: result.pagination.has_next }));
+                })
+                .catch((error) => {
+                    if (!isCurrent()) return;
+                    fetchedRef.current[id] = false;
+                    enqueue({ message: failureMessage(error, 'Failed to load broadcasts') });
+                });
+        });
     }, [page, employeeId, filters, enqueue, reconnectTick, reloadTick, reconcileIncoming, setBroadcasts]);
 
     const handleReachedEnd = useCallback(async () => {
-        if (!hasNextPage) return;
-        const requested = activeFiltersRef.current;
+        if (!hasNextPage[tab]) return;
+        const loadedTab = tab;
+        const requested = activeFiltersRef.current[loadedTab];
         if (!requested || requested.order !== filters.order) return;
         const revision = liveRevision.current;
         try {
             const result = await BroadcastService.getList({
-                page: currentPage + 1,
+                tab: API_TAB_KEY[loadedTab],
+                page: currentPage[loadedTab] + 1,
                 order: filters.order,
             });
-            if (activeFiltersRef.current !== requested) return;
+            if (activeFiltersRef.current[loadedTab] !== requested) return;
             const incoming = reconcileIncoming(result.broadcasts, revision, true);
-            applyPageResult(setBroadcasts, setCurrentPage, setHasNextPage, incoming, result.pagination, 'bootstrap');
+            applyPageResult(
+                setBroadcasts,
+                (action) =>
+                    setCurrentPage((prev) => ({ ...prev, [loadedTab]: resolveAction(action, prev[loadedTab]) })),
+                (action) =>
+                    setHasNextPage((prev) => ({ ...prev, [loadedTab]: resolveAction(action, prev[loadedTab]) })),
+                incoming,
+                result.pagination,
+                'bootstrap',
+            );
         } catch (error) {
             enqueue({ message: failureMessage(error, 'Failed to load more broadcasts') });
         }
-    }, [hasNextPage, currentPage, filters, enqueue, reconcileIncoming, setBroadcasts]);
+    }, [hasNextPage, currentPage, tab, filters, enqueue, reconcileIncoming, setBroadcasts]);
 
     const applyBroadcastUpdate = (broadcast: BroadcastItemData) => {
         rememberChange(broadcast.id, broadcast);
@@ -267,15 +309,16 @@ export function useBroadcastLayoutViewModel() {
     );
 
     const handleSearchLoadMore = useCallback(async () => {
-        if (!searchResults?.hasNext) return;
-        const tabStr = API_TAB_KEY[tab];
+        const paging = searchResults?.pages[tab];
+        if (!paging?.hasNext) return;
+        const searchedTab = tab;
         const ownerId = employeeIdRef.current;
         const scope = searchScopeRef.current;
         const revision = liveRevision.current;
         const result = await BroadcastService.searchBroadcasts({
+            tab: API_TAB_KEY[searchedTab],
             q: searchQuery,
-            page: searchResults.page + 1,
-            tab: tabStr,
+            page: paging.page + 1,
             order: filters.order,
         });
         if (employeeIdRef.current !== ownerId || searchScopeRef.current !== scope) return;
@@ -284,8 +327,10 @@ export function useBroadcastLayoutViewModel() {
                 ? {
                       scope,
                       broadcasts: mergeById(prev.broadcasts, reconcileIncoming(result.broadcasts, revision, false)),
-                      page: result.pagination.current_page,
-                      hasNext: result.pagination.has_next,
+                      pages: {
+                          ...prev.pages,
+                          [searchedTab]: { page: result.pagination.current_page, hasNext: result.pagination.has_next },
+                      },
                   }
                 : null,
         );
@@ -313,11 +358,12 @@ export function useBroadcastLayoutViewModel() {
             filters,
         );
     }, [pendingSearchHits, listedBroadcasts, searchQuery, getEmployeeById, tab, filters, pendingChange.ids]);
-    const tabHasNext = searchQuery ? (searchResults?.hasNext ?? false) : hasNextPage;
+    const tabHasNext = searchQuery ? (searchResults?.pages[tab].hasNext ?? false) : hasNextPage[tab];
 
     useEffect(() => {
-        if (page === 'BROADCASTS' && !searchQuery && tabBroadcasts.length === 0 && hasNextPage) void handleReachedEnd();
-    }, [page, searchQuery, tabBroadcasts.length, hasNextPage, handleReachedEnd]);
+        if (page === 'BROADCASTS' && !searchQuery && tabBroadcasts.length === 0 && hasNextPage[tab])
+            void handleReachedEnd();
+    }, [page, searchQuery, tabBroadcasts.length, hasNextPage, tab, handleReachedEnd]);
 
     const buildOptimisticBroadcast = useCallback(
         (tempId: string, payload: BroadcastDialogPayload): BroadcastItemData => {

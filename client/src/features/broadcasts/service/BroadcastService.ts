@@ -17,14 +17,15 @@ interface CreateBroadcastPayload {
 }
 
 interface GetListParams {
+    tab?: 'scheduled' | 'sent';
     page?: number;
     order?: TimeOrder;
 }
 
 export const BroadcastService = {
-    async getList({ page = 1, order = 'NEW' }: GetListParams = {}): Promise<BroadcastListPage> {
+    async getList({ tab = 'scheduled', page = 1, order = 'NEW' }: GetListParams = {}): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.getList, {
-            query: { page: String(page), order },
+            query: { tab, page: String(page), order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load broadcasts');
         return res.data;
@@ -43,18 +44,13 @@ export const BroadcastService = {
     },
 
     async searchBroadcasts({
+        tab = 'scheduled',
         q,
         page = 1,
-        tab = 'all',
         order = 'NEW',
-    }: {
-        q: string;
-        page?: number;
-        tab?: 'scheduled' | 'sent' | 'all';
-        order?: TimeOrder;
-    }): Promise<BroadcastListPage> {
+    }: GetListParams & { q: string }): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.search, {
-            query: { q, page: String(page), tab, order },
+            query: { tab, q, page: String(page), order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;

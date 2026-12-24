@@ -54,15 +54,16 @@ const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) =
             : Prisma.sql`file.employee_id IN (
                 SELECT employee.id FROM "Employee" employee WHERE ${searchPersonSql(Prisma.sql`employee`, pattern)}
             )`;
-    const shared = Prisma.sql`(file.public OR EXISTS (SELECT 1 FROM "StorageFileShare" share WHERE share.file_id = file.id))`;
+    const hasShares = Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileShare" share WHERE share.file_id = file.id)`;
     return Prisma.sql`(
         lower(file.name) LIKE ${pattern}
         OR lower(file.mime) LIKE ${pattern}
         OR ${dateMatches(Prisma.sql`file.created_at`, term, pattern)}
         OR ${people}
-        ${tab === 'home' && 'private'.includes(term) ? Prisma.sql`OR NOT ${shared}` : Prisma.empty}
-        ${tab === 'home' && 'shared'.includes(term) ? Prisma.sql`OR ${shared}` : Prisma.empty}
-        ${tab === 'shared' && 'shared'.includes(term) ? Prisma.sql`OR TRUE` : Prisma.empty}
+        ${tab === 'home' && 'public'.includes(term) ? Prisma.sql`OR file.public` : Prisma.empty}
+        ${tab === 'home' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasShares})` : Prisma.empty}
+        ${tab === 'home' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasShares})` : Prisma.empty}
+        ${tab === 'received' && 'received'.includes(term) ? Prisma.sql`OR TRUE` : Prisma.empty}
     )`;
 };
 

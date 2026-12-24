@@ -19,6 +19,8 @@ import type { PreviewDialogProps } from './PreviewDialog.types';
 import { PreviewError } from './viewers/PreviewError';
 import { PreviewImage } from './viewers/PreviewImage';
 import { PreviewMap } from './viewers/PreviewMap';
+import { PreviewCode } from './viewers/PreviewCode';
+import { PreviewNotebook } from './viewers/PreviewNotebook';
 import { PreviewMarkdown } from './viewers/PreviewMarkdown';
 import { PreviewMedia } from './viewers/PreviewMedia';
 import { PreviewPdf } from './viewers/PreviewPdf';
@@ -49,6 +51,10 @@ function PreviewBody({
             return <PreviewMedia file={file} kind="audio" />;
         case 'text':
             return <PreviewText file={file} />;
+        case 'code':
+            return <PreviewCode file={file} />;
+        case 'notebook':
+            return <PreviewNotebook file={file} />;
         case 'markdown':
             return <PreviewMarkdown file={file} />;
         case 'rtf':

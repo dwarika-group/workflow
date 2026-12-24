@@ -10,7 +10,7 @@ export interface StorageFileData {
     updated_at: string;
 }
 
-export interface SharedStorageFileData {
+export interface ReceivedStorageFileData {
     id: string;
     employee_id: string;
     name: string;
@@ -21,7 +21,7 @@ export interface SharedStorageFileData {
     suspended: boolean;
 }
 
-export type StorageItemData = StorageFileData | SharedStorageFileData;
+export type StorageItemData = StorageFileData | ReceivedStorageFileData;
 
 export interface StorageItemProps {
     record: StorageItemData;

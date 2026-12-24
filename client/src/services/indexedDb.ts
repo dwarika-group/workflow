@@ -33,7 +33,7 @@ export type IndexedDbStore =
     | 'ListTimetableClosures'
     | 'ListTimetableLeaves'
     | 'ListStorageHome'
-    | 'ListStorageShared'
+    | 'ListStorageReceived'
     | 'ListAttendanceRecords';
 
 const STORES: IndexedDbStore[] = [
@@ -69,7 +69,7 @@ const STORES: IndexedDbStore[] = [
     'ListTimetableClosures',
     'ListTimetableLeaves',
     'ListStorageHome',
-    'ListStorageShared',
+    'ListStorageReceived',
     'ListAttendanceRecords',
 ];
 

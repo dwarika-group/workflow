@@ -1,5 +1,4 @@
 export const STORAGE_GB = 1024 ** 3;
-export const STORAGE_AMOUNT_STEP = 5;
 export const STORAGE_FILES_MAX = 10;
 export const STORAGE_FILE_SIZE_MAX = STORAGE_GB;
 export const STORAGE_NAME_MAX = 100;
@@ -22,15 +21,13 @@ export const STORAGE_MESSAGES = {
     count: `Up to ${STORAGE_FILES_MAX} files can be uploaded at once.`,
     size: `File exceeds ${formatStorageBytes(STORAGE_FILE_SIZE_MAX)}.`,
     full: 'Storage is full.',
-    amount: `Storage must be 1 GB or a multiple of ${STORAGE_AMOUNT_STEP} GB.`,
+    amount: 'Storage must be at least 1 GB.',
 } as const;
 
 export const storageBytes = (gb: number): number => gb * STORAGE_GB;
 
-export const storageAmountOptions = (max: number): number[] => [
-    1,
-    ...Array.from({ length: Math.floor(max / STORAGE_AMOUNT_STEP) }, (_, index) => (index + 1) * STORAGE_AMOUNT_STEP),
-];
+export const storageAmountOptions = (max: number): number[] =>
+    Array.from({ length: Math.max(Math.floor(max), 1) }, (_, index) => index + 1);
 
 export const storageAmountProblem = (amount: number, max: number): string | null => {
     if (amount > max) return `Storage cannot exceed ${max} GB.`;

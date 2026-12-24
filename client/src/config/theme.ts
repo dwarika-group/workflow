@@ -285,7 +285,10 @@ export const dark = createTheme({
 export const globalCss = (theme: Theme) =>
     ({
         '*': { userSelect: 'none', scrollbarWidth: 'none' },
-        'input, textarea, [contenteditable="true"]': { userSelect: 'text', WebkitUserSelect: 'text' },
+        'input, textarea, [contenteditable="true"], .MuiPickersSectionList-root, .MuiPickersSectionList-root *': {
+            userSelect: 'text',
+            WebkitUserSelect: 'text',
+        },
         'input::placeholder, textarea::placeholder': inputPlaceholder,
         '.MuiPickersSectionList-sectionContent[aria-valuetext="Empty"]': { color: INPUT_HINT_COLOR },
         '*::-webkit-scrollbar': { display: 'none' },

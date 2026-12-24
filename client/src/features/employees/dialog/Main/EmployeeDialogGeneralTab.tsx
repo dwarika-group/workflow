@@ -364,6 +364,9 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                                                 overflow: 'hidden',
                                                                 textOverflow: 'ellipsis',
                                                                 whiteSpace: 'nowrap',
+                                                                pointerEvents: 'auto',
+                                                                userSelect: 'text',
+                                                                WebkitUserSelect: 'text',
                                                             }}
                                                         >
                                                             {TIMEZONE}

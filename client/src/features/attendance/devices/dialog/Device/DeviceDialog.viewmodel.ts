@@ -26,6 +26,8 @@ import {
     screensaverRowServerErrors,
     readScreensaverDimensions,
     screensaverPreviewKey,
+    DEVICE_DISABLED_MESSAGE,
+    DEVICE_STATUS_OPTIONS,
 } from './DeviceDialog.model';
 import { useDeviceScreensavers } from './useDeviceScreensavers';
 import {
@@ -35,8 +37,15 @@ import {
     screensaverFileProblem,
 } from '@shared/device-screensavers';
 import type { DeviceDialogProps, DeviceInitialForm, DeviceScreensaverEntry } from './DeviceDialog.types';
+import type { AttendanceDeviceStatus } from 'features/attendance/shared/service/AttendanceService';
 
-const EMPTY_FORM: DeviceInitialForm = { deviceName: '', country: '', timezone: '', screensavers: [] };
+const EMPTY_FORM: DeviceInitialForm = {
+    deviceName: '',
+    status: 'ENABLED',
+    country: '',
+    timezone: '',
+    screensavers: [],
+};
 
 const NO_PENDING: number[] = [];
 
@@ -69,6 +78,7 @@ export function useDeviceDialogViewModel({
     const isView = frozenMode === 'view';
 
     const [deviceName, setDeviceName] = useState('');
+    const [status, setStatus] = useState<AttendanceDeviceStatus>('ENABLED');
     const [country, setCountry] = useState('');
     const [timezone, setTimezone] = useState('');
 
@@ -134,6 +144,7 @@ export function useDeviceDialogViewModel({
 
     const applyForm = (form: DeviceInitialForm, view = isView) => {
         setDeviceName(form.deviceName);
+        setStatus(form.status);
         setCountry(form.country);
         setTimezone(form.timezone);
         const rows = screensaverRowsFor(form.screensavers, view);
@@ -152,7 +163,7 @@ export function useDeviceDialogViewModel({
         isDirty: () =>
             !isView &&
             (pendingScreensaverIndexes.size > 0 ||
-                JSON.stringify({ deviceName, country, timezone, screensavers: currentScreensavers }) !==
+                JSON.stringify({ deviceName, status, country, timezone, screensavers: currentScreensavers }) !==
                     JSON.stringify(initialFormRef.current)),
         onChange: (incoming, previous) => {
             if (!incoming || !previous) return;
@@ -160,7 +171,7 @@ export function useDeviceDialogViewModel({
                 applyForm(incoming);
                 return;
             }
-            const draft = { deviceName, country, timezone, screensavers: currentScreensavers };
+            const draft = { deviceName, status, country, timezone, screensavers: currentScreensavers };
             const rebased = rebaseDeviceForm(draft, previous, incoming);
             if (rebased.screensavers !== draft.screensavers) {
                 const moved: Record<number, File> = {};
@@ -206,7 +217,8 @@ export function useDeviceDialogViewModel({
     }, [isOpen, isPreviewOpen]);
 
     const qrDeviceId = isView && initialData && !isTempDeviceId(initialData.id) ? initialData.id : null;
-    const pairingDeviceId = isOpen ? qrDeviceId : null;
+    const isDeviceDisabled = initialData?.status === 'DISABLED';
+    const pairingDeviceId = isOpen && !isDeviceDisabled ? qrDeviceId : null;
 
     useEffect(() => {
         if (!pairingDeviceId) return;
@@ -249,8 +261,8 @@ export function useDeviceDialogViewModel({
     }, [pairingDeviceId]);
 
     const shownQrCode = qrCode && qrCode.deviceId === qrDeviceId ? qrCode : null;
-    const qrCodeSrc = shownQrCode?.src ?? null;
-    const qrCodeError = shownQrCode?.error ?? null;
+    const qrCodeSrc = isDeviceDisabled ? null : (shownQrCode?.src ?? null);
+    const qrCodeError = isDeviceDisabled ? DEVICE_DISABLED_MESSAGE : (shownQrCode?.error ?? null);
     const showQrCode = qrDeviceId !== null;
 
     const handleDownloadApp = async () => {
@@ -471,11 +483,11 @@ export function useDeviceDialogViewModel({
             const file = pendingScreensaverFilesRef.current[oldIndex];
             if (file) screensaverFiles[newIndex] = file;
         });
-        const form = { deviceName: deviceName.trim(), country, timezone, screensavers };
+        const form = { deviceName: deviceName.trim(), status, country, timezone, screensavers };
         onConfirm?.({
             form,
             previousScreensavers: initialFormRef.current.screensavers,
-            data: { name: form.deviceName, timezone: form.timezone },
+            data: { name: form.deviceName, timezone: form.timezone, status: form.status },
             screensaverFiles: Object.keys(screensaverFiles).length ? screensaverFiles : undefined,
         });
     };
@@ -488,6 +500,9 @@ export function useDeviceDialogViewModel({
         isView,
         deviceName,
         setDeviceName,
+        status,
+        setStatus,
+        statusOptions: DEVICE_STATUS_OPTIONS,
         country,
         timezone,
         countryOptions,

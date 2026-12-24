@@ -353,7 +353,10 @@ export function useAttendanceDevices({
         item && !forceEnable ? (findDevice(item.id) ?? item) : (item ?? null);
 
     const reportDeviceOptions = useMemo<AttendanceDeviceOption[]>(
-        () => devices.filter(({ id }) => !isTempDeviceId(id)).map(({ id, name, timezone }) => ({ id, name, timezone })),
+        () =>
+            devices
+                .filter(({ id }) => !isTempDeviceId(id))
+                .map(({ id, name, timezone, status }) => ({ id, name, timezone, status })),
         [devices],
     );
 

@@ -411,7 +411,7 @@ async function seedSystemDevice(timezone: string): Promise<void> {
     const device = await prisma.attendanceDevice.upsert({
         where: { id: SYSTEM_DEVICE_ID },
         update: {},
-        create: { id: SYSTEM_DEVICE_ID, name: 'System', timezone },
+        create: { id: SYSTEM_DEVICE_ID, name: 'System', timezone, status: 'ENABLED' },
     });
     console.log(`[Seed] System device upserted: ${device.id}`);
 }

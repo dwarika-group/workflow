@@ -31,6 +31,7 @@ function matchesTerm(term: string, pattern: string) {
         OR lower(device.timezone) LIKE ${pattern}
         OR lower(replace(replace(device.timezone, '_', ' '), '/', ' ')) LIKE ${pattern}
         ${zones.length ? Prisma.sql`OR device.timezone IN (${Prisma.join(zones)})` : Prisma.empty}
+        OR lower(device.status::text) LIKE ${pattern}
         OR ${searchIndexedDateSql(Prisma.sql`device.created_at`, term, pattern, TIMEZONE)}
     )`;
 }

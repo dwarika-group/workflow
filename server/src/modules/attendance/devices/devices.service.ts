@@ -46,7 +46,7 @@ import { generateDeviceTokens, revokeDeviceTokens, type DeviceTokens } from './d
 import { disconnectDeviceSockets } from './devices.socket';
 
 export const fetchDeviceOptions = async () =>
-    (await loadDevices('ASC')).map(({ id, name, timezone }) => ({ id, name, timezone }));
+    (await loadDevices('ASC')).map(({ id, name, timezone, status }) => ({ id, name, timezone, status }));
 
 export const fetchDevices = (page = 1, order: DeviceOrder = 'ASC'): Promise<DeviceListResult> =>
     loadDevicePage(page, order);
@@ -60,9 +60,14 @@ export const registerDevice = async (data: DeviceFormBody): Promise<ShapedDevice
     storeDevice(await createDeviceRow(data));
 
 export const modifyDevice = async (id: string, data: DeviceFormBody): Promise<ShapedDevice> => {
+    if (id === SYSTEM_DEVICE_ID && data.status === 'DISABLED') throw err('Cannot disable system device.', 409);
     const row = await updateDeviceRow(id, data);
     if (!row) throw err('Device no longer exists.', 404);
     const [device] = await Promise.all([storeDevice(row), invalidateAllAttendanceCaches()]);
+    if (device.status === 'DISABLED') {
+        await revokeDeviceTokens(id);
+        await disconnectDeviceSockets(id);
+    }
     return device;
 };
 
@@ -157,6 +162,7 @@ const findPairableDevice = async (id: string): Promise<ShapedDevice> => {
     const device = await fetchCachedDevice(id);
     if (!device) throw err('Device no longer exists.', 404);
     if (id === SYSTEM_DEVICE_ID) throw err('Cannot pair system device.', 409);
+    if (device.status === 'DISABLED') throw err('Device is disabled.', 409);
     return device;
 };
 
@@ -171,9 +177,10 @@ export const pairDevice = async (id: string, code: string): Promise<{ device: Sh
     const { pairingId, auth } = await generateDeviceTokens(id);
     await disconnectDeviceSockets(id, pairingId);
     const device = await fetchCachedDevice(id);
-    if (!device) {
+    if (!device || device.status === 'DISABLED') {
         await revokeDeviceTokens(id);
-        throw err('Device no longer exists.', 404);
+        await disconnectDeviceSockets(id);
+        throw device ? err('Device is disabled.', 409) : err('Device no longer exists.', 404);
     }
     return { device, auth };
 };

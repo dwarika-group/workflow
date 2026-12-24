@@ -17,6 +17,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         isView,
         deviceName,
         setDeviceName,
+        status,
+        setStatus,
+        statusOptions,
         country,
         timezone,
         countryOptions,
@@ -56,9 +59,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
             <ContentDialogState
                 valid={
                     !screensaversLoading &&
-                    isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, country, timezone])
+                    isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, status, country, timezone])
                 }
-                current={{ deviceName, country, timezone, screensavers: currentScreensavers }}
+                current={{ deviceName, status, country, timezone, screensavers: currentScreensavers }}
                 initialRef={initialFormRef}
             />
             <ContentDialogState
@@ -68,20 +71,35 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                 initialRef={noPendingRef}
             />
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING }}>
-                <TextField
-                    fullWidth
-                    required={!isView}
-                    disabled={isView}
-                    label="Name"
-                    placeholder="eg. Front Gate Scanner"
-                    value={deviceName}
-                    onChange={(e) => {
-                        setDeviceName(e.target.value);
-                        clearFieldError('name');
-                    }}
-                    {...fieldErrorProps(fieldErrors, 'name', false, '')}
-                    slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
-                />
+                <FieldRow>
+                    <TextField
+                        fullWidth
+                        required={!isView}
+                        disabled={isView}
+                        label="Name"
+                        placeholder="eg. Front Gate Scanner"
+                        value={deviceName}
+                        onChange={(e) => {
+                            setDeviceName(e.target.value);
+                            clearFieldError('name');
+                        }}
+                        {...fieldErrorProps(fieldErrors, 'name', false, '')}
+                        slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
+                    />
+                    <OptionPicker
+                        fullWidth
+                        required={!isView}
+                        disabled={isView}
+                        label="Status"
+                        options={statusOptions}
+                        value={status}
+                        onChange={(value) => {
+                            setStatus(value as typeof status);
+                            clearFieldError('status');
+                        }}
+                        {...fieldErrorProps(fieldErrors, 'status', false, '')}
+                    />
+                </FieldRow>
                 <FieldRow>
                     <OptionPicker
                         fullWidth

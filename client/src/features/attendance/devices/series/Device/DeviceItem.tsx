@@ -5,7 +5,7 @@ import { formatShortDate } from 'components';
 import { ContentCard } from 'components';
 import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
-import { countryChip } from './DeviceItem.model';
+import { deviceDescription, deviceStatusChip } from './DeviceItem.model';
 
 export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMenuOpen }: DeviceItemProps) {
     const dateLabel = item.created_at ? formatShortDate(item.created_at) : '—';
@@ -18,12 +18,12 @@ export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMe
             index={index}
             leading={{ kind: 'avatar', icon: <RouterIcon fontSize="small" /> }}
             primaryText={item.name}
-            secondaryText={item.timezone || '—'}
+            secondaryText={deviceDescription(country?.name, item.timezone)}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={!hasMenuOptions || !!pending}
             leftChip={{ label: dateLabel }}
-            rightChip={country ? countryChip(country.name) : undefined}
+            rightChip={deviceStatusChip(item.status)}
         />
     );
 });

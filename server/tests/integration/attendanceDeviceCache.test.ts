@@ -83,14 +83,16 @@ it('keeps the v1 list and item keys in step with every device change', async () 
 });
 
 it('answers missing, system and recorded devices with their own statuses', async () => {
-    await expect(modifyDevice('cmissingdevice00000000000', { name: 'Gone', timezone: 'UTC' })).rejects.toMatchObject({
+    await expect(
+        modifyDevice('cmissingdevice00000000000', { name: 'Gone', timezone: 'UTC', status: 'ENABLED' }),
+    ).rejects.toMatchObject({
         code: 404,
         message: 'Device no longer exists.',
     });
     await expect(deleteDevice('cmissingdevice00000000000')).resolves.toBe(false);
     await expect(deleteDevice(SYSTEM_DEVICE_ID)).rejects.toMatchObject({ code: 409 });
 
-    const device = await registerDevice({ name: 'Test recorded device', timezone: 'Asia/Kolkata' });
+    const device = await registerDevice({ name: 'Test recorded device', timezone: 'Asia/Kolkata', status: 'ENABLED' });
     deviceIds.push(device.id);
     const scope = createScope();
     let employeeId: string | undefined;
@@ -118,7 +120,7 @@ it('never lets parallel creates pass the device limit', async () => {
     const room = DEVICE_MAX - existing;
     const results = await Promise.allSettled(
         Array.from({ length: room + 3 }, (_, index) =>
-            registerDevice({ name: `Test limit device ${index}`, timezone: 'UTC' }),
+            registerDevice({ name: `Test limit device ${index}`, timezone: 'UTC', status: 'ENABLED' }),
         ),
     );
     results.forEach((result) => {

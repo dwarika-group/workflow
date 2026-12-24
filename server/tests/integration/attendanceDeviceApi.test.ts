@@ -141,7 +141,7 @@ const call = async (method: string, route: string, { bearer, body, admin, certif
 };
 
 const newDevice = async (timezone = 'Asia/Kolkata') => {
-    const device = await registerDevice({ name: `Test api device ${deviceIds.length}`, timezone });
+    const device = await registerDevice({ name: `Test api device ${deviceIds.length}`, timezone, status: 'ENABLED' });
     deviceIds.push(device.id);
     return device;
 };
@@ -656,6 +656,7 @@ describe('device limit', () => {
             data: Array.from({ length: DEVICE_MAX - existing }, (_, index) => ({
                 name: `Test api limit ${index}`,
                 timezone: 'UTC',
+                status: 'ENABLED' as const,
             })),
             select: { id: true },
         });

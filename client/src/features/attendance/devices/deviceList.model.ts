@@ -16,6 +16,7 @@ export const matchesDevice = (device: AttendanceDevice, terms: readonly string[]
         device.timezone,
         device.timezone.replaceAll('_', ' ').replaceAll('/', ' '),
         findCountryForTimezone(device.timezone)?.name,
+        device.status,
         chainlistDateSearchFields(device.created_at, TIMEZONE),
     ]);
 

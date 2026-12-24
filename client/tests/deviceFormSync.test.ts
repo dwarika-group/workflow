@@ -29,7 +29,7 @@ const usa = findCountryByName('United States')!;
 const canada = findCountryByName('Canada')!;
 const timezone = usa.timezones[1]!.name;
 
-const device = { id: 'd1', name: 'Front Gate', timezone };
+const device = { id: 'd1', name: 'Front Gate', timezone, status: 'ENABLED' as const };
 
 describe('device countries', () => {
     it('lists every time zone under exactly one country', () => {
@@ -64,6 +64,7 @@ describe('deviceFormFromDevice', () => {
     it('maps a device to the dialog form with the country resolved from the timezone', () => {
         expect(deviceFormFromDevice(device)).toEqual({
             deviceName: 'Front Gate',
+            status: 'ENABLED',
             country: 'United States',
             timezone,
             screensavers: [],
@@ -73,6 +74,7 @@ describe('deviceFormFromDevice', () => {
     it('keeps the key order the dirty check serializes', () => {
         expect(Object.keys(deviceFormFromDevice(device))).toEqual([
             'deviceName',
+            'status',
             'country',
             'timezone',
             'screensavers',
@@ -94,6 +96,7 @@ describe('rebaseDeviceForm', () => {
     const previous = deviceFormFromDevice(device);
     const incoming = {
         deviceName: 'Back Gate',
+        status: 'ENABLED' as const,
         country: 'Canada',
         timezone: canada.timezones[0]!.name,
         screensavers: [{ id: 'v1', name: 'Welcome', data: null }],
@@ -113,6 +116,7 @@ describe('rebaseDeviceForm', () => {
         expect(rebaseDeviceForm(draft, previous, incoming)).toEqual({
             ...draft,
             deviceName: 'Back Gate',
+            status: 'ENABLED' as const,
             screensavers: incoming.screensavers,
         });
     });

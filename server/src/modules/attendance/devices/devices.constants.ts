@@ -28,6 +28,7 @@ export const DEVICE_SELECT = {
     id: true,
     name: true,
     timezone: true,
+    status: true,
     created_at: true,
 };
 

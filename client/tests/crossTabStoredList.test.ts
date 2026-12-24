@@ -38,7 +38,11 @@ describe('applyListUpdate', () => {
     it('keeps one record per id, the last one winning', () => {
         const first = { id: 'p1', name: 'First', blueprint: 'b1' };
         const second = { id: 'p1', name: 'Second', blueprint: 'b1' };
-        const result = applyListUpdate<Project>([], () => [first, second], () => false);
+        const result = applyListUpdate<Project>(
+            [],
+            () => [first, second],
+            () => false,
+        );
         expect(result.next).toEqual([second]);
         expect(result.changed).toEqual([second]);
     });
@@ -46,7 +50,11 @@ describe('applyListUpdate', () => {
     it('reports only new or replaced records as changed', () => {
         const kept = { id: 'a', name: 'A', blueprint: 'b1' };
         const added = { id: 'b', name: 'B', blueprint: 'b1' };
-        const result = applyListUpdate<Project>([kept], (records) => [...records, added], () => false);
+        const result = applyListUpdate<Project>(
+            [kept],
+            (records) => [...records, added],
+            () => false,
+        );
         expect(result.changed).toEqual([added]);
         expect(result.removedIds).toEqual([]);
     });
@@ -68,7 +76,11 @@ describe('stored lists shared by two tabs', () => {
         expect(await tabB.readStoredList<Project>(owner, store)).toEqual([]);
 
         const real = { id: 'p1', name: 'Tower', blueprint: 'b1' };
-        await tabB.updateStoredList<Project>(owner, store, settleOrInsert(real, () => false));
+        await tabB.updateStoredList<Project>(
+            owner,
+            store,
+            settleOrInsert(real, () => false),
+        );
         expect((await tabB.readStoredList<Project>(owner, store)).map(({ id }) => id)).toEqual(['p1']);
 
         await tabA.updateStoredList<Project>(owner, store, (prev) =>
@@ -89,10 +101,7 @@ describe('stored lists shared by two tabs', () => {
         await tabA.updateStoredList<Project>(owner, store, (prev) => [temp, ...prev]);
         await tabB.updateStoredList<Project>(owner, store, () => [{ id: 'p0', name: 'Old', blueprint: 'b1' }]);
 
-        expect((await tabA.readStoredList<Project>(owner, store)).map(({ id }) => id).sort()).toEqual([
-            'p0',
-            temp.id,
-        ]);
+        expect((await tabA.readStoredList<Project>(owner, store)).map(({ id }) => id).sort()).toEqual(['p0', temp.id]);
         expect((await tabB.readStoredList<Project>(owner, store)).map(({ id }) => id)).toEqual(['p0']);
     });
 

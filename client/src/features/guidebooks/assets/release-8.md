@@ -1,11 +1,11 @@
 ### Added
 
 - A new **Storage** module gives each employee their own space for files, with a **Home** tab for your own files and a **Received** tab for files colleagues shared with you.
-- Tap **+** to pick files, or drag them onto **Home** where a **Drop files to upload** frame shows. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
+- Tap **+** to pick files, or drag them onto **Home** where a **Drop files to upload** frame shows. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
 - An upload that is too big or needs more space than you have left is refused with a message, and nothing is uploaded.
 - Uploaded files appear on **Home** straight away, with their options greyed out until the upload finishes.
 - Each file card shows a file-type icon, the name, the size, the upload date and a **Private**, **Shared** or **Public** chip.
-- On **Home**, each card's menu has **Preview**, **Rename**, **Download**, **Share** and **Remove**. **Rename**, **Share** and **Remove** can be undone for a few seconds.
+- On **Home**, each card's menu has **Preview**, **Rename**, **Download**, **Share** and **Remove**. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
 - In **Share file**, pick active colleagues with Storage switched on. They can preview and download the file, and it doesn't count against their space.
 - Turn on **Public Link** in **Share file** to get a **File Link** anyone can download from without logging in. Turning it off stops the link, and turning it back on brings back the same link.
 - Cards on **Received** show the owner's name and a **Received** chip, and offer **Preview** and **Download**.

@@ -397,17 +397,19 @@ export function useStorageLayoutViewModel() {
             tempIds.forEach((id) => pendingAdd.remove(id));
             pendingTempIdsRef.current = pendingTempIdsRef.current.filter((id) => !tempIds.includes(id));
         };
-        StorageService.create(files)
-            .then((created) => {
+        enqueueUndoable(enqueue, {
+            message: 'Files will be uploaded',
+            failure: 'Failed to upload files',
+            commit: () => StorageService.create(files),
+            onSuccess: (created) => {
                 created.forEach((file) => rememberChange('HOME', file.id, file));
                 setFiles('HOME', (prev) => settleTempItems(prev, tempIds, created));
                 adjustStorage(created.reduce((sum, file) => sum + file.size, 0));
-            })
-            .catch((error) => {
-                setFiles('HOME', (prev) => prev.filter((file) => !tempIds.includes(file.id)));
-                enqueue({ message: failureMessage(error, 'Failed to upload files'), immediate: true });
-            })
-            .finally(settle);
+            },
+            revert: () => setFiles('HOME', (prev) => prev.filter((file) => !tempIds.includes(file.id))),
+            pending: [{ employeeId, store: STORAGE_STORE.HOME, ids: tempIds }],
+            settle,
+        });
     };
 
     const fileInputRef = useRef<HTMLInputElement>(null);

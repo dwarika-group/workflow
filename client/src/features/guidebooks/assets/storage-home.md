@@ -19,7 +19,7 @@ Each card shows:
 
 **Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not.
 
-The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Home** tab reads **Nothing here yet** and _Tap + to upload a file_.
+The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Home** tab reads **Nothing here yet** and _Tap + or drop files to upload_.
 
 Each card on **Home** has an options menu:
 
@@ -40,34 +40,28 @@ Who can do what:
 
 # Chapter 2 — Uploading Files
 
-Tap the **+** button (_Upload files_) to open the **Upload files** form.
-
 ## 2.1 Choosing Files
 
-Tap **Browse** in the **Files** field and pick one or more files.
+Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Home** tab. A **Drop files to upload** frame shows while you drag. Folders cannot be dropped.
 
-- You can pick up to **10 files** at once.
+- You can upload up to **10 files** at once.
 - Each file can be up to **1 GB**.
 - Any type of file can be uploaded. It is stored exactly as it is, with no compression.
-- The field shows the file name, or the number of files and their total size, such as _3 files · 12.4 MB_.
 
 ## 2.2 Storage Limit
 
-Under the **Files** field you see how much space you have left, such as _2.1 GB left_.
+If the files need more space than you have left, nothing is uploaded and a notice explains why:
 
-If the files you picked need more space than you have, the upload is blocked before anything is sent:
-
-- The field turns red and reads, for example, _Only 2.1 GB left._
-- When no space is left at all, it reads _Storage is full._
-- The same message appears as a notice.
+- for example, _Only 2.1 GB left._
+- when no space is left at all, _Storage is full._
 
 The server checks your space again when the files arrive. If it is full by then, the upload is refused with the same message and nothing is saved.
 
-## 2.3 Submitting
+## 2.3 Undo
 
-Tap **Upload**. The form closes and each file appears at once in the **Home** tab while it uploads. Its options stay greyed out until the upload finishes.
+Each file appears at once in the **Home** tab, with its options greyed out. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Files will be uploaded_. Tap **Undo** to cancel, and the cards disappear.
 
-- Uploads are not undoable and need an internet connection.
+- When the window closes, the files upload. Uploads need an internet connection.
 - If the upload fails, the cards disappear and an error message appears.
 - Your space left updates as soon as the upload finishes.
 

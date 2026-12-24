@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 
-const carriesFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
+const carriesFiles = (event: DragEvent) =>
+    Array.from(event.dataTransfer.items).some((item) => item.kind === 'file' && item.type !== '');
 
 const droppedFiles = (event: DragEvent): File[] =>
     Array.from(event.dataTransfer.items)

@@ -8,8 +8,6 @@ export interface SearchState {
     hasNext: boolean;
 }
 
-export type StorageUploadInstance = Record<string, never>;
-
 export interface StorageRenameInstance {
     fileId: string;
     name: string;

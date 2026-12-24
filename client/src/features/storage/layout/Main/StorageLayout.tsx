@@ -1,8 +1,9 @@
+import { Box, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
 import { PageLayout } from 'layouts/PageLayout';
 import EmptyVector from 'features/storage/vector/EmptyVector';
-import { UploadDialog } from 'features/storage/dialog/Upload';
 import { RenameDialog } from 'features/storage/dialog/Rename';
 import { ShareDialog } from 'features/storage/dialog/Share';
 import { StorageItemRecord } from 'features/storage/record/Main';
@@ -17,100 +18,116 @@ export default function StorageLayout() {
         setTab,
         tabFiles,
         tabHasNext,
-        storageLeft,
-        uploadDialog,
+        fileInputRef,
+        openFilePicker,
+        handlePick,
+        isDropping,
+        dropHandlers,
         renameDialog,
         shareDialog,
         renameNameOf,
         shareFileOf,
         pendingAddIds,
-        handleUpload,
         handleRename,
         handleRenameSave,
         handleShare,
         handleShareSave,
         handleRemove,
         handleDownload,
+        handlePreview,
         handleReachedEnd,
     } = useStorageLayoutViewModel();
 
     const isHome = tab === 'HOME';
 
     return (
-        <PageLayout
-            disableScroll
-            placeholder={{
-                show: tabFiles.length === 0,
-                vector: <EmptyVector />,
-                title: 'Nothing here yet',
-                readModeDescription: isHome ? 'Files will appear here' : 'Shared files will appear here',
-                writeModeDescription: isHome ? 'Tap + to upload a file' : 'Shared files will appear here',
-                canWrite,
-            }}
-            fab={{
-                show: canWrite && isHome,
-                disabled: writeLocked,
-                tooltip: 'Upload files',
-                onClick: () => uploadDialog.open({}),
-            }}
-            nav={{ tabs: TABS, value: tab, onChange: setTab }}
-            overlay={
-                <>
-                    <DialogInstances of={uploadDialog}>
-                        {(_instance, { isOpen, close }) => (
-                            <UploadDialog
-                                isOpen={isOpen}
-                                left={storageLeft}
-                                onUpload={(files) => handleUpload(files, close)}
-                                onCancel={close}
-                            />
+        <Box sx={{ display: 'contents' }} {...dropHandlers}>
+            <PageLayout
+                disableScroll
+                placeholder={{
+                    show: tabFiles.length === 0,
+                    vector: <EmptyVector />,
+                    title: 'Nothing here yet',
+                    readModeDescription: isHome ? 'Files will appear here' : 'Shared files will appear here',
+                    writeModeDescription: isHome ? 'Tap + or drop files to upload' : 'Shared files will appear here',
+                    canWrite,
+                }}
+                fab={{
+                    show: canWrite && isHome,
+                    disabled: writeLocked,
+                    tooltip: 'Upload files',
+                    onClick: openFilePicker,
+                }}
+                nav={{ tabs: TABS, value: tab, onChange: setTab }}
+                overlay={
+                    <>
+                        <input ref={fileInputRef} type="file" multiple hidden onChange={handlePick} />
+                        {isDropping && (
+                            <Box
+                                sx={(theme) => ({
+                                    position: 'absolute',
+                                    inset: 0,
+                                    zIndex: theme.zIndex.speedDial + 1,
+                                    pointerEvents: 'none',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    border: `2px dashed ${theme.palette.primary.main}`,
+                                    bgcolor: alpha(theme.palette.primary.main, 0.08),
+                                })}
+                            >
+                                <Typography variant="h6" color="primary">
+                                    Drop files to upload
+                                </Typography>
+                            </Box>
                         )}
-                    </DialogInstances>
-                    <DialogInstances of={renameDialog} live={renameNameOf}>
-                        {(instance, { isOpen, close, live }) => (
-                            <DialogItemScope present={tabFiles.some(({ id }) => id === instance.fileId)}>
-                                <RenameDialog
-                                    isOpen={isOpen}
-                                    initialName={live}
-                                    forceEnable={instance.restored}
-                                    serverFieldErrors={instance.serverErrors}
-                                    onSave={(name) => handleRenameSave(instance, name, close)}
-                                    onCancel={close}
-                                />
-                            </DialogItemScope>
-                        )}
-                    </DialogInstances>
-                    <DialogInstances of={shareDialog} live={shareFileOf}>
-                        {(instance, { isOpen, close, live }) => (
-                            <DialogItemScope present={tabFiles.some(({ id }) => id === instance.fileId)}>
-                                <ShareDialog
-                                    isOpen={isOpen}
-                                    file={live}
-                                    initialData={instance.draft}
-                                    forceEnable={instance.draft !== null}
-                                    serverFieldErrors={instance.serverErrors}
-                                    onSave={(payload) => handleShareSave(instance, payload, close)}
-                                    onCancel={close}
-                                />
-                            </DialogItemScope>
-                        )}
-                    </DialogInstances>
-                </>
-            }
-        >
-            <StorageItemRecord
-                key={tab}
-                tab={tab}
-                items={tabFiles}
-                canWrite={canWrite}
-                onRename={handleRename}
-                onDownload={handleDownload}
-                onShare={handleShare}
-                onRemove={handleRemove}
-                hasNextPage={tabHasNext}
-                onReachedEnd={handleReachedEnd}
-                pendingAddIds={pendingAddIds}
-            />
-        </PageLayout>
+                        <DialogInstances of={renameDialog} live={renameNameOf}>
+                            {(instance, { isOpen, close, live }) => (
+                                <DialogItemScope present={tabFiles.some(({ id }) => id === instance.fileId)}>
+                                    <RenameDialog
+                                        isOpen={isOpen}
+                                        initialName={live}
+                                        forceEnable={instance.restored}
+                                        serverFieldErrors={instance.serverErrors}
+                                        onSave={(name) => handleRenameSave(instance, name, close)}
+                                        onCancel={close}
+                                    />
+                                </DialogItemScope>
+                            )}
+                        </DialogInstances>
+                        <DialogInstances of={shareDialog} live={shareFileOf}>
+                            {(instance, { isOpen, close, live }) => (
+                                <DialogItemScope present={tabFiles.some(({ id }) => id === instance.fileId)}>
+                                    <ShareDialog
+                                        isOpen={isOpen}
+                                        file={live}
+                                        initialData={instance.draft}
+                                        forceEnable={instance.draft !== null}
+                                        serverFieldErrors={instance.serverErrors}
+                                        onSave={(payload) => handleShareSave(instance, payload, close)}
+                                        onCancel={close}
+                                    />
+                                </DialogItemScope>
+                            )}
+                        </DialogInstances>
+                    </>
+                }
+            >
+                <StorageItemRecord
+                    key={tab}
+                    tab={tab}
+                    items={tabFiles}
+                    canWrite={canWrite}
+                    onPreview={handlePreview}
+                    onRename={handleRename}
+                    onDownload={handleDownload}
+                    onShare={handleShare}
+                    onRemove={handleRemove}
+                    hasNextPage={tabHasNext}
+                    onReachedEnd={handleReachedEnd}
+                    pendingAddIds={pendingAddIds}
+                />
+            </PageLayout>
+        </Box>
     );
 }

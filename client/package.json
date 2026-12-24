@@ -33,11 +33,14 @@
         "@tiptap/react": "^3.34.0",
         "@tiptap/starter-kit": "^3.34.0",
         "dayjs": "^1.11.20",
+        "docx-preview": "^0.4.1",
         "hast-util-to-jsx-runtime": "^2.3.6",
         "html-url-attributes": "^3.0.1",
+        "jszip": "^3.10.2",
         "leaflet": "^1.9.4",
         "lowlight": "^3.3.0",
         "pdfjs-dist": "^6.1.200",
+        "pptx-preview": "^1.0.7",
         "qrcode": "^1.5.4",
         "react": "^19.2.4",
         "react-dom": "^19.2.4",
@@ -48,8 +51,10 @@
         "remark-gfm": "^4.0.1",
         "remark-parse": "^11.0.0",
         "remark-rehype": "^11.1.2",
+        "rtf.js": "^3.0.9",
         "socket.io-client": "^4.8.3",
-        "unified": "^11.0.5"
+        "unified": "^11.0.5",
+        "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
     },
     "devDependencies": {
         "@eslint/js": "^9.39.4",

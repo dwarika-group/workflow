@@ -1,6 +1,7 @@
 import { searchKeywords } from 'utils/searchKeywords';
 import { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
-import type { SetStateAction } from 'react';
+import type { ChangeEvent, SetStateAction } from 'react';
+import { storageUploadProblem } from '@shared/storage-limits';
 import { ScopedKey } from 'hooks/useLocalStorage';
 import { useScopedStorage } from 'hooks/useScopedStorage';
 import { useSocketReconnectTick } from 'hooks/useSocketReconnectTick';
@@ -11,6 +12,7 @@ import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useAppBar, useTimeFilters } from 'providers/LayoutProvider';
 import { enqueueUndoable, useToastContext } from 'providers/ToastProvider';
 import { useNavigationContext } from 'routes/NavigationContext';
+import { previewKindOf, usePreviewContext } from 'providers/PreviewProvider';
 import {
     applyPageResult,
     jsonEqual,
@@ -39,12 +41,8 @@ import {
     orderStorageFiles,
 } from './StorageLayout.model';
 import type { StorageTabId } from './StorageLayout.model';
-import type {
-    SearchState,
-    StorageRenameInstance,
-    StorageShareInstance,
-    StorageUploadInstance,
-} from './StorageLayout.types';
+import type { SearchState, StorageRenameInstance, StorageShareInstance } from './StorageLayout.types';
+import { useFileDrop } from './useFileDrop';
 
 const EMPTY: StorageItemData[] = [];
 
@@ -59,6 +57,7 @@ const isOwnedFile = (item: StorageItemData | undefined): item is StorageFileData
 
 export function useStorageLayoutViewModel() {
     const { enqueue } = useToastContext();
+    const { open: openPreview } = usePreviewContext();
     const appBar = useAppBar('STORAGE');
     const { query, filters: searchFilters, register, setHintText, onSearch } = appBar.search;
     const filters = useTimeFilters(searchFilters);
@@ -83,7 +82,6 @@ export function useStorageLayoutViewModel() {
         void updateStorageFiles(owner, target, (current) => (typeof action === 'function' ? action(current) : action));
     }, []);
 
-    const uploadDialog = useDialog<StorageUploadInstance>();
     const renameDialog = useDialog<StorageRenameInstance>();
     const shareDialog = useDialog<StorageShareInstance>();
 
@@ -375,10 +373,14 @@ export function useStorageLayoutViewModel() {
         setSearchResults((prev) => (prev ? { ...prev, files: update(prev.files) } : prev));
     };
 
-    const handleUpload = (files: File[], close: () => void) => {
+    const handleUpload = (files: File[]) => {
         const owner = userRef.current?.id;
-        if (!owner) return;
-        close();
+        if (!owner || !canWrite || writeLocked) return;
+        const problem = storageUploadProblem(files, userRef.current?.storage?.left ?? 0);
+        if (problem) {
+            enqueue({ message: problem, immediate: true });
+            return;
+        }
         const createdAt = new Date().toISOString();
         const tempIds = files.map((_, index) => `temp_${Date.now()}_${index}`);
         const optimistic: StorageFileData[] = files.map((file, index) => ({
@@ -411,6 +413,15 @@ export function useStorageLayoutViewModel() {
             })
             .finally(settle);
     };
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const openFilePicker = () => fileInputRef.current?.click();
+    const handlePick = (event: ChangeEvent<HTMLInputElement>) => {
+        const picked = Array.from(event.target.files ?? []);
+        event.target.value = '';
+        if (picked.length) handleUpload(picked);
+    };
+    const { isDropping, dropHandlers } = useFileDrop(tab === 'HOME' && canWrite && !writeLocked, handleUpload);
 
     const commitModify = (
         id: string,
@@ -532,6 +543,18 @@ export function useStorageLayoutViewModel() {
         setTimeout(() => URL.revokeObjectURL(url), 0);
     };
 
+    const handlePreview = async (id: string): Promise<void> => {
+        const target = findFile(id);
+        const kind = target ? previewKindOf(target.name, target.mime) : null;
+        if (!target || !kind) return;
+        const blob = await StorageService.download(id);
+        if (!blob) {
+            enqueue({ message: 'Failed to load file', immediate: true });
+            return;
+        }
+        await openPreview({ files: [{ blob, label: target.name, type: kind }], hideOptions: true });
+    };
+
     const renameNameOf = ({ fileId, name, restored }: StorageRenameInstance) =>
         restored ? name : (findOwnedFile(fileId)?.name ?? name);
     const shareFileOf = ({ fileId, file }: StorageShareInstance) => findOwnedFile(fileId) ?? file;
@@ -548,20 +571,23 @@ export function useStorageLayoutViewModel() {
         setTab,
         tabFiles,
         tabHasNext,
-        storageLeft: user?.storage?.left ?? 0,
-        uploadDialog,
+        fileInputRef,
+        openFilePicker,
+        handlePick,
+        isDropping,
+        dropHandlers,
         renameDialog,
         shareDialog,
         renameNameOf,
         shareFileOf,
         pendingAddIds: lockedIds,
-        handleUpload,
         handleRename,
         handleRenameSave,
         handleShare,
         handleShareSave,
         handleRemove,
         handleDownload,
+        handlePreview,
         handleReachedEnd: searchQuery ? handleSearchLoadMore : handleReachedEnd,
     };
 }

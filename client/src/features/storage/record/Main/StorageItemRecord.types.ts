@@ -5,6 +5,7 @@ export interface StorageItemRecordProps {
     tab: StorageTabId;
     items: StorageItemData[];
     canWrite?: boolean;
+    onPreview: (id: string) => Promise<void>;
     onRename: (id: string) => void;
     onDownload: (id: string) => Promise<void>;
     onShare: (id: string) => void;

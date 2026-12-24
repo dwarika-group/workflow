@@ -6,12 +6,15 @@ export interface PreviewLocation {
     lng: number;
 }
 
+export type PreviewKind =
+    'photo' | 'document' | 'video' | 'audio' | 'text' | 'markdown' | 'rtf' | 'word' | 'sheet' | 'slides';
+
 export interface PreviewFile {
     url?: string;
     blob?: Blob;
     label?: string;
     location?: PreviewLocation;
-    type?: 'photo' | 'document' | 'video';
+    type?: PreviewKind;
 }
 
 export interface ResolvedPreviewFile extends PreviewFile {
@@ -26,6 +29,7 @@ export interface PreviewActions {
     itemBinding?: DialogItemBinding;
     onRemove?: (file: PreviewFile) => void;
     removeDisabled?: boolean;
+    hideOptions?: boolean;
 }
 
 export interface PreviewSource extends PreviewActions {

@@ -2,13 +2,21 @@ import { OptionMenu, ConfirmDialog, DialogInstances } from 'components';
 import { VirtualizedGrid } from 'layouts';
 import { StorageItem } from 'features/storage/series/Main';
 import type { StorageItemRecordProps } from './StorageItemRecord.types';
-import { DOWNLOAD_ITEM, REMOVE_ITEM, RENAME_ITEM, SHARE_ITEM, STORAGE_ITEM_GRID_MIN } from './StorageItemRecord.model';
+import {
+    DOWNLOAD_ITEM,
+    PREVIEW_ITEM,
+    REMOVE_ITEM,
+    RENAME_ITEM,
+    SHARE_ITEM,
+    STORAGE_ITEM_GRID_MIN,
+} from './StorageItemRecord.model';
 import { useStorageItemRecordViewModel } from './StorageItemRecord.viewmodel';
 
 export default function StorageItemRecord({
     tab,
     items,
     canWrite = true,
+    onPreview,
     onRename,
     onDownload,
     onShare,
@@ -17,7 +25,7 @@ export default function StorageItemRecord({
     onReachedEnd,
     pendingAddIds,
 }: StorageItemRecordProps) {
-    const { menu, setMenu, setAnchor, setDownloadingId, confirm, menuItems, handleMenuOpen } =
+    const { menu, setMenu, setAnchor, setDownloadingId, setPreviewingId, confirm, menuItems, handleMenuOpen } =
         useStorageItemRecordViewModel(tab, items, canWrite, pendingAddIds);
 
     return (
@@ -43,6 +51,13 @@ export default function StorageItemRecord({
                 onClick={(item) => {
                     if (!menu) return;
                     const id = menu.id;
+                    if (item.id === PREVIEW_ITEM.id) {
+                        setPreviewingId(id);
+                        return onPreview(id).finally(() => {
+                            setPreviewingId(null);
+                            setMenu(null);
+                        });
+                    }
                     if (item.id === DOWNLOAD_ITEM.id) {
                         setDownloadingId(id);
                         return onDownload(id).finally(() => {

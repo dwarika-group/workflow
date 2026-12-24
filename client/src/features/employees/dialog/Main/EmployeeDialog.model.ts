@@ -23,14 +23,15 @@ export const storageAmountChoices = (maxGb: number) =>
 
 export const STORAGE_DEFAULT_AMOUNT = storageAmountOptions(0)[0]!;
 
-export const storageOwnerAmount = (maxGb: number): number => storageAmountOptions(maxGb).at(-1)!;
-
-export const ownerPermissions = (maxGb: number): Permission[] =>
-    MODULE_ORDER.map((module) =>
-        module === 'STORAGE'
-            ? { module, type: 'WRITE' as const, amount: storageOwnerAmount(maxGb) }
-            : { module, type: 'WRITE' as const },
+export const ownerPermissions = (maxGb: number, current: Permission[]): Permission[] => {
+    const amount = normalizeStorageAmount(
+        current.find((p) => p.module === 'STORAGE')?.amount ?? STORAGE_DEFAULT_AMOUNT,
+        maxGb,
     );
+    return MODULE_ORDER.map((module) =>
+        module === 'STORAGE' ? { module, type: 'WRITE' as const, amount } : { module, type: 'WRITE' as const },
+    );
+};
 
 export const storagePermission = (maxGb: number, amount?: number): Permission => ({
     module: 'STORAGE',
@@ -89,6 +90,7 @@ export const TABS: { id: TabId; label: string }[] = [
 ];
 
 const FIELD_TAB_MAP: Record<string, TabId> = {
+    is_owner: 'general',
     name: 'general',
     phone: 'general',
     gender: 'general',
@@ -122,6 +124,7 @@ const FIELD_SCROLL_ORDER = [
     'nationality',
     'religion',
     'birth_date',
+    'is_owner',
 ] as const;
 
 const ARRAY_FIELD_TAB: Record<string, TabId> = {

@@ -8,6 +8,7 @@ export function SettingToggleRow({
     disabled,
     label,
     description,
+    error,
     trailing,
 }: SettingToggleRowProps) {
     const Control = control === 'checkbox' ? Checkbox : Switch;
@@ -20,8 +21,14 @@ export function SettingToggleRow({
                     <Typography variant="body1" noWrap>
                         {label}
                     </Typography>
-                    <Typography variant="caption" component="p" noWrap sx={{ m: 0 }} color="text.secondary">
-                        {description}
+                    <Typography
+                        variant="caption"
+                        component="p"
+                        noWrap
+                        sx={{ m: 0 }}
+                        color={error ? 'error' : 'text.secondary'}
+                    >
+                        {error ?? description}
                     </Typography>
                 </Box>
             </Box>

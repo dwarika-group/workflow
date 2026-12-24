@@ -41,6 +41,8 @@ export class DuplicateFieldError extends ApiError {
     }
 }
 
+const LAST_OWNER_MESSAGE = 'Cannot remove last owner.';
+
 const FORM_FIELD_LABELS: Partial<Record<keyof EmployeeFormData, string>> = {
     phone: 'phone number',
     email: 'email address',
@@ -433,12 +435,22 @@ export const EmployeeService = {
         return removeRecordFile(id, 'document', filename);
     },
 
+    async checkOwnerRemoval(employeeId: string): Promise<string | null> {
+        const res = await apiCall<{ conflicts: string[] }>(ApiEndpoint.employee.checkUnique, {
+            body: { is_owner: false, exclude_id: employeeId },
+        });
+        return res.success && res.data?.conflicts.includes('is_owner') ? LAST_OWNER_MESSAGE : null;
+    },
+
     async checkUnique(form: EmployeeFormData, excludeId?: string): Promise<ServerFieldErrors> {
-        const body: Record<string, string | null> = {
+        const body: Record<string, string | boolean | null> = {
             phone: form.phone || null,
             email: form.email || null,
         };
-        if (excludeId) body.exclude_id = excludeId;
+        if (excludeId) {
+            body.exclude_id = excludeId;
+            body.is_owner = form.is_owner;
+        }
 
         const res = await apiCall<{ conflicts: string[] }>(ApiEndpoint.employee.checkUnique, { body });
         if (!res.success || !res.data) return {};
@@ -446,6 +458,10 @@ export const EmployeeService = {
         const errors: ServerFieldErrors = {};
         for (const f of res.data.conflicts) {
             const key = f as keyof EmployeeFormData;
+            if (key === 'is_owner') {
+                errors.is_owner = LAST_OWNER_MESSAGE;
+                continue;
+            }
             const label = FORM_FIELD_LABELS[key];
             if (label) errors[key] = `This ${label} cannot be used.`;
         }

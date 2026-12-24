@@ -391,6 +391,20 @@ export function useEmployeeDialogViewModel({
             return next;
         });
 
+    const ownerCheckRef = useRef(0);
+    const setOwner = (isOwner: boolean) => {
+        set('is_owner', isOwner);
+        clearDupError('is_owner');
+        const request = ++ownerCheckRef.current;
+        if (isOwner || !employeeId) return;
+        void EmployeeService.checkOwnerRemoval(employeeId)
+            .then((message) => {
+                if (message && ownerCheckRef.current === request)
+                    setDupErrors((prev) => ({ ...prev, is_owner: message }));
+            })
+            .catch(() => undefined);
+    };
+
     const clearRowServerError = (tab: TabId, index: number) =>
         setRowServerErrors((prev) => {
             const tabRows = prev[tab];
@@ -808,6 +822,7 @@ export function useEmployeeDialogViewModel({
         clearError,
         dupErrors,
         clearDupError,
+        setOwner,
         rowServerErrors,
         clearRowServerError,
         checking,

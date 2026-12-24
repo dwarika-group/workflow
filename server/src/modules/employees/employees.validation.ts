@@ -350,6 +350,7 @@ export const iNote: ValidationSchema = { schema: noteSchema, type: 'body' };
 const checkSchema = z.object({
     phone: z.string().nullish(),
     email: z.string().nullish(),
+    is_owner: z.boolean().nullish(),
     exclude_id: z.string().nullish(),
 });
 export const iCheck: ValidationSchema = { schema: checkSchema, type: 'body' };

@@ -17,7 +17,9 @@ import {
 import { invalidateBroadcastSearches } from 'modules/broadcasts/broadcasts.cache';
 import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
-import { STORAGE_OWNER_AMOUNT } from 'modules/storage/storage.constants';
+import { STORAGE_DEFAULT_AMOUNT } from 'modules/storage/storage.constants';
+import { CLOUD_STORAGE_MAX } from 'config/env.config';
+import { normalizeStorageAmount } from 'util/storageLimits';
 import { invalidateAllStorageSearches } from 'modules/storage/storage.cache';
 import { readStorageSummary } from 'modules/storage/storage.service';
 import { invalidateSchedule } from 'util/office.util';
@@ -89,11 +91,17 @@ const buildPermissions = (permissions: PermissionInput[] | undefined): Permissio
         amount: p.module === 'STORAGE' ? p.amount! : null,
     }));
 
-const ownerPermissions = (): PermissionRowInput[] =>
+const ownerStorageAmount = (permissions: PermissionInput[] | undefined, current?: number | null): number =>
+    normalizeStorageAmount(
+        permissions?.find((p) => p.module === 'STORAGE')?.amount ?? current ?? STORAGE_DEFAULT_AMOUNT,
+        CLOUD_STORAGE_MAX,
+    );
+
+const ownerPermissions = (storage: number): PermissionRowInput[] =>
     MODULES.map((module) => ({
         name: module,
         status: 'WRITE' as const,
-        amount: module === 'STORAGE' ? STORAGE_OWNER_AMOUNT : null,
+        amount: module === 'STORAGE' ? storage : null,
     }));
 
 const storageAmountOf = (rows: PermissionRowInput[]): number | undefined =>
@@ -143,6 +151,7 @@ const asList = <T>(raw: Record<string, unknown>, field: string, isValid: (e: T) 
     ((raw[field] as T[] | undefined) ?? []).filter(isValid);
 
 const MISSING_EMPLOYEE = 'Employee no longer exists.';
+const LAST_OWNER = 'Cannot remove last owner.';
 
 const throwIfDuplicate = (e: unknown): never => {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -210,7 +219,9 @@ export const createEmployee = async (
     const wantsOwner = (settingRaw.is_owner as boolean | undefined) ?? false;
     if (wantsOwner && !actingIsOwner) throw err('Only owners can change ownership.', 403);
 
-    const permissionRows = wantsOwner ? ownerPermissions() : buildPermissions(permissions);
+    const permissionRows = wantsOwner
+        ? ownerPermissions(ownerStorageAmount(permissions))
+        : buildPermissions(permissions);
     const storage = storageAmountOf(permissionRows);
 
     try {
@@ -266,10 +277,7 @@ export const updateEmployee = async (
         nextIsOwner = settingRaw.is_owner as boolean;
         if (nextIsOwner !== existingIsOwner) {
             if (!actingIsOwner) throw err('Only owners can change ownership.', 403);
-            if (existingIsOwner && !nextIsOwner) {
-                const otherOwners = await countOtherOwners(id);
-                if (otherOwners === 0) throw err('Cannot remove last owner.', 409);
-            }
+            if (existingIsOwner && !nextIsOwner && (await countOtherOwners(id)) === 0) throw err(LAST_OWNER, 409);
         }
     }
 
@@ -294,7 +302,11 @@ export const updateEmployee = async (
     }
     if ('is_owner' in settingRaw) settingUpserts.push({ name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: nextIsOwner });
 
-    const permissionRows = nextIsOwner ? ownerPermissions() : permissions ? buildPermissions(permissions) : undefined;
+    const permissionRows = nextIsOwner
+        ? ownerPermissions(ownerStorageAmount(permissions, exists.storage))
+        : permissions
+          ? buildPermissions(permissions)
+          : undefined;
     const permissionsUpdate = permissionRows ? { deleteMany: {}, create: permissionRows } : undefined;
     const storage = permissionRows ? storageAmountOf(permissionRows) : undefined;
 
@@ -449,13 +461,18 @@ export const updateEmployeeNote = async (employeeId: string, content: string): P
 
 const CHECKABLE_FIELDS = ['phone', 'email'] as const;
 
-export const checkEmployee = async (fields: CheckBody, excludeId: string | null): Promise<CheckResult> => {
+const isLastOwner = async (id: string): Promise<boolean> => {
+    const existing = await findForUpdateCheck(id);
+    if (!existing || !readSetting(existing.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER)) return false;
+    return (await countOtherOwners(id)) === 0;
+};
+
+const findUniqueConflicts = async (fields: CheckBody, excludeId: string | null): Promise<string[]> => {
     const toCheck = CHECKABLE_FIELDS.filter((f) => {
         const v = fields[f];
         return v && typeof v === 'string' && v.trim();
     });
-
-    if (toCheck.length === 0) return { conflicts: [] };
+    if (toCheck.length === 0) return [];
 
     const found = await findConflicts(
         {
@@ -464,10 +481,15 @@ export const checkEmployee = async (fields: CheckBody, excludeId: string | null)
         },
         Object.fromEntries(toCheck.map((f) => [f, true])) as Prisma.EmployeeSelect,
     );
+    return toCheck.filter((f) => found.some((e) => e[f] === fields[f]!.trim()));
+};
 
-    const conflicts: string[] = toCheck.filter((f) => found.some((e) => e[f] === fields[f]!.trim()));
-
-    return { conflicts };
+export const checkEmployee = async (fields: CheckBody, excludeId: string | null): Promise<CheckResult> => {
+    const [conflicts, lastOwner] = await Promise.all([
+        findUniqueConflicts(fields, excludeId),
+        fields.is_owner === false && excludeId ? isLastOwner(excludeId) : false,
+    ]);
+    return { conflicts: lastOwner ? [...conflicts, 'is_owner'] : conflicts };
 };
 
 const documentRecordsOf = async (employeeId: string) => documentRecords(await findDocumentRecordsForShape(employeeId));

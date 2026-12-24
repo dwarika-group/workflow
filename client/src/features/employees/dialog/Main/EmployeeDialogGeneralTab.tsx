@@ -42,6 +42,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         clearError,
         dupErrors,
         clearDupError,
+        setOwner,
         fileInputRef,
         hasPendingFile,
         handleAvatarChange,
@@ -58,8 +59,8 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         systemOwner: {
             checked: form.is_owner,
             onChange: (v) => {
-                set('is_owner', v);
-                if (v) set('permissions', ownerPermissions(maxStorageGb));
+                setOwner(v);
+                if (v) set('permissions', ownerPermissions(maxStorageGb, form.permissions));
             },
         },
         generateAttendance: {
@@ -486,15 +487,17 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                     <SectionLabel>Settings</SectionLabel>
                     <Stack spacing={APP_SPACING}>
                         {EMPLOYEE_SETTINGS.map((setting) => (
-                            <SettingToggleRow
-                                key={setting.key}
-                                checked={bindings[setting.key].checked}
-                                disabled={setting.key === 'systemOwner' && !actingIsOwner}
-                                onChange={bindings[setting.key].onChange}
-                                label={setting.name}
-                                description={setting.description}
-                                trailing={hiddenPermissionTypePicker}
-                            />
+                            <Box key={setting.key} data-field={setting.key === 'systemOwner' ? 'is_owner' : undefined}>
+                                <SettingToggleRow
+                                    checked={bindings[setting.key].checked}
+                                    disabled={setting.key === 'systemOwner' && !actingIsOwner}
+                                    onChange={bindings[setting.key].onChange}
+                                    label={setting.name}
+                                    description={setting.description}
+                                    error={setting.key === 'systemOwner' ? dupErrors.is_owner : undefined}
+                                    trailing={hiddenPermissionTypePicker}
+                                />
+                            </Box>
                         ))}
                     </Stack>
                 </Box>

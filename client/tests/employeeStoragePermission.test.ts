@@ -34,14 +34,15 @@ describe('employee storage permission', () => {
         expect(storageAmountChoices(3).map(({ value }) => value)).toEqual([1, 2, 3]);
     });
 
-    it('gives System Owners Write everywhere and the largest Storage size', () => {
-        const permissions = ownerPermissions(MAX_GB);
+    it('gives System Owners Write everywhere and keeps the current Storage size', () => {
+        expect(ownerPermissions(MAX_GB, []).find(({ module }) => module === 'STORAGE')?.amount).toBe(1);
+        const permissions = ownerPermissions(MAX_GB, [{ module: 'STORAGE', type: 'WRITE', amount: 2 }]);
         expect(permissions.map(({ module }) => module)).toEqual(MODULE_ORDER);
         expect(permissions.every(({ type }) => type === 'WRITE')).toBe(true);
         expect(permissions.find(({ module }) => module === 'STORAGE')).toEqual({
             module: 'STORAGE',
             type: 'WRITE',
-            amount: MAX_GB,
+            amount: 2,
         });
         expect(permissions.filter(({ amount }) => amount !== undefined)).toHaveLength(1);
     });

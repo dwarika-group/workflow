@@ -12,7 +12,7 @@
 - If the owner's Storage is switched off or the owner is deactivated, their shared files turn grey, show **Unavailable** and their public links stop working. Nothing is deleted, and it all works again when Storage is switched back on.
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
-- In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. **System Owner** gets the largest size.
+- In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. Turning on **System Owner** keeps the size already chosen.
 - New **Storage** guidebook chapters cover the **Home** and **Received** tabs.
 
 - File previews open Word documents page by page and PowerPoint presentations slide by slide.
@@ -46,6 +46,7 @@
 
 - In the **Employees** dialog, **Start Time**, **Working Hours** and **Break Duration** under **Office Timings** sit side by side on tablets and computers.
 - Paired fields in dialogs line up in equal columns and stack one above the other on phones, including the small picker in front of a row, such as task priority in Checklists.
+- Turning off **System Owner** for the last owner shows **Cannot remove last owner.** under the toggle straight away, and **Save** stays disabled.
 - The Employees guidebook explains the **Storage** permission and its **Size** menu.
 
 - Device cards in Attendance **Devices** are as wide as Employees cards. Their chip shows the status, and the country moves next to the time zone, for example "India · Asia/Kolkata".

@@ -13,7 +13,6 @@ import {
     updateEmployee,
 } from 'modules/employees/employees.service';
 import { iUpdate, type CreateBody, type UpdateBody } from 'modules/employees/employees.validation';
-import { STORAGE_OWNER_AMOUNT } from 'modules/storage/storage.constants';
 import { createEmployee, createScope } from '../fixtures';
 
 let scope = createScope();
@@ -66,17 +65,18 @@ describe('storage permission', () => {
         expect(await storageOf(employee.id)).toEqual({ permission: null, storage: 1 });
     });
 
-    it('gives a System Owner the largest size, on update and on create', async () => {
+    it('keeps the Storage size when System Owner is turned on, on update and on create', async () => {
         const employee = await createEmployee(scope, 'storage owner');
         await prisma.employeeSetting.create({
             data: { employee_id: employee.id, name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: false },
         });
+        await save(employee.id, { permissions: [{ module: 'STORAGE', type: 'WRITE', amount: 2 }] });
 
         await save(employee.id, { is_owner: true });
-        expect(await storageOf(employee.id)).toEqual({
-            permission: { status: 'WRITE', amount: STORAGE_OWNER_AMOUNT },
-            storage: STORAGE_OWNER_AMOUNT,
-        });
+        expect(await storageOf(employee.id)).toEqual({ permission: { status: 'WRITE', amount: 2 }, storage: 2 });
+
+        await save(employee.id, { is_owner: true, permissions: [{ module: 'STORAGE', type: 'WRITE', amount: 3 }] });
+        expect(await storageOf(employee.id)).toEqual({ permission: { status: 'WRITE', amount: 3 }, storage: 3 });
 
         const tag = Math.random().toString(36).slice(2, 10);
         const { employee: created } = await createEmployeeRecord(

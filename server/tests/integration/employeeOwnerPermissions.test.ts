@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { prisma } from 'config/database.config';
-import { updateEmployee } from 'modules/employees/employees.service';
+import { checkEmployee, updateEmployee } from 'modules/employees/employees.service';
+import { countOtherOwners } from 'modules/employees/employees.model';
 import type { UpdateBody } from 'modules/employees/employees.validation';
 import { EMPLOYEE_SETTING_TYPE, MODULES } from 'util/types.util';
-import { STORAGE_OWNER_AMOUNT } from 'modules/storage/storage.constants';
 import { createScope, createEmployee } from '../fixtures';
 
 let scope = createScope();
@@ -26,7 +26,7 @@ const withAccess = async (label: string, owner: boolean, permissions: [string, '
             employee_id: employee.id,
             name: name as never,
             status,
-            amount: name === 'STORAGE' ? STORAGE_OWNER_AMOUNT : null,
+            amount: name === 'STORAGE' ? 1 : null,
         })),
     });
     return employee.id;
@@ -83,5 +83,18 @@ describe('saving an employee from the edit dialog', () => {
         await save(employee, { is_owner: true, permissions: [{ module: 'CHAINLISTS', type: 'READ' }] });
 
         expect(await accessOf(employee)).toEqual({ owner: true, permissions: ALL_WRITE });
+    });
+
+    it('flags turning off the last System Owner in the check, before any save', async () => {
+        const owner = await withAccess('check owner', true, allWrite());
+        const member = await withAccess('check member', false, [['CHAINLISTS', 'READ']]);
+
+        const lastOwner = (await countOtherOwners(owner)) === 0;
+        expect((await checkEmployee({ is_owner: false }, owner)).conflicts).toEqual(lastOwner ? ['is_owner'] : []);
+        expect((await checkEmployee({ is_owner: true }, owner)).conflicts).toEqual([]);
+        expect((await checkEmployee({ is_owner: false }, member)).conflicts).toEqual([]);
+
+        await withAccess('check second owner', true, allWrite());
+        expect((await checkEmployee({ is_owner: false }, owner)).conflicts).toEqual([]);
     });
 });

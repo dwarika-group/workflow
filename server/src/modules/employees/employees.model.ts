@@ -53,6 +53,7 @@ export const findForUpdateCheck = (id: string) =>
             department: true,
             phone: true,
             email: true,
+            storage: true,
             settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
         },
     });

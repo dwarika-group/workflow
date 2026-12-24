@@ -270,7 +270,7 @@ Anyone with Write access to Employees can change Generate Attendance, Birthday W
 - While it is on, the Permissions section below is locked. You cannot change individual modules.
 - Only a current System Owner can turn it on or off for anyone. If you are not one, the toggle is disabled.
 - A System Owner cannot be deactivated (Chapter 5).
-- There must always be at least one active System Owner. Turning off the last one is refused (_Cannot remove last owner._).
+- There must always be at least one active System Owner. Turning off the last one shows _Cannot remove last owner._ under the toggle straight away, and **Save** stays disabled until you turn it back on.
 - Turning System Owner off unlocks the Permissions section. Every module starts at Write.
 - Change any of them before you tap **Save**. The new permissions are saved together with System Owner being turned off.
 
@@ -278,7 +278,7 @@ Anyone with Write access to Employees can change Generate Attendance, Birthday W
 
 An employee's access to modules is controlled through permissions. For each module you can grant **Read** or **Write** access.
 
-If **System Owner** (3.9) is on, every module is locked to Write. You cannot change them one by one. System Owner also gives **Storage** the largest size on offer.
+If **System Owner** (3.9) is on, every module is locked to Write. You cannot change them one by one. Turning System Owner on keeps the **Storage** size already chosen.
 
 How to set permissions:
 

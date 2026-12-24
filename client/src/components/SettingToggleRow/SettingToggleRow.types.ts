@@ -13,5 +13,6 @@ export interface SettingToggleRowProps {
     disabled?: boolean;
     label: string;
     description: string;
+    error?: string;
     trailing?: ReactNode;
 }

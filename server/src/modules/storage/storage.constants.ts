@@ -8,7 +8,7 @@ type Order = ListQuery['order'];
 type Year = ListQuery['year'];
 
 export const STORAGE_AMOUNTS = storageAmountOptions(CLOUD_STORAGE_MAX);
-export const STORAGE_OWNER_AMOUNT = STORAGE_AMOUNTS[STORAGE_AMOUNTS.length - 1]!;
+export const STORAGE_DEFAULT_AMOUNT = STORAGE_AMOUNTS[0]!;
 
 export const STORAGE_FILE = /^\d{26}\.[a-z0-9]{1,10}$/;
 export const STORAGE_MIME = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;

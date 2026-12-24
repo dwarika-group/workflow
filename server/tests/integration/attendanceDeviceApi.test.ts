@@ -663,7 +663,7 @@ describe('device limit', () => {
         deviceIds.push(...filled.map(({ id }) => id));
         const refused = await call('POST', '/attendance/devices/create', {
             admin: true,
-            body: { name: 'Test api one too many', timezone: 'UTC' },
+            body: { name: 'Test api one too many', timezone: 'UTC', status: 'ENABLED' },
         });
         expect(refused.status).toBe(409);
         expect(refused.json!.message).toBe('Device limit reached.');

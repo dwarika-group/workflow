@@ -305,17 +305,18 @@ describe('web screensaver routes', () => {
     it('keeps screensavers out of the device shape', async () => {
         const res = await call('POST', '/attendance/devices/create', {
             admin: true,
-            body: { name: 'Test screensaver form', timezone: 'Asia/Kolkata' },
+            body: { name: 'Test screensaver form', timezone: 'Asia/Kolkata', status: 'ENABLED' },
         });
         expect(res.status).toBe(201);
         const id = res.json!.data.id;
         deviceIds.push(id);
-        expect(Object.keys(res.json!.data).sort()).toEqual(['created_at', 'id', 'name', 'timezone']);
+        expect(Object.keys(res.json!.data).sort()).toEqual(['created_at', 'id', 'name', 'status', 'timezone']);
         await create(id, 'Loop');
         expect(Object.keys(await cachedValue(DEVICE_ITEM_KEY(id))).sort()).toEqual([
             'created_at',
             'id',
             'name',
+            'status',
             'timezone',
         ]);
         expect(webEvents().some(({ event }) => event.startsWith('attendance:device:modify'))).toBe(false);

@@ -85,6 +85,7 @@ it('blocks READ users from Devices and Delegated management routes', async () =>
         id: SYSTEM_DEVICE_ID,
         name: 'System',
         timezone: expect.any(String),
+        status: 'ENABLED',
     });
 });
 

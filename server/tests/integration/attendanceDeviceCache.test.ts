@@ -45,7 +45,7 @@ it('keeps the v1 list and item keys in step with every device change', async () 
     for (const order of DEVICE_ORDERS) expect(await redis.get(DEVICES_LIST_KEY(order))).not.toBeNull();
 
     const created = response();
-    const input = { name: 'Test cached device', timezone: 'Asia/Kolkata' };
+    const input = { name: 'Test cached device', timezone: 'Asia/Kolkata', status: 'ENABLED' };
     await createDevice({ body: input } as Request, created as unknown as Response);
     expect(created.status).toHaveBeenCalledWith(201);
     const device = created.json.mock.lastCall![0].data as ShapedDevice;

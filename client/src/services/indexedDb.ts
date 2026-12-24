@@ -32,7 +32,7 @@ export type IndexedDbStore =
     | 'ListTimetableHolidays'
     | 'ListTimetableClosures'
     | 'ListTimetableLeaves'
-    | 'ListStorageHome'
+    | 'ListStorageOwned'
     | 'ListStorageReceived'
     | 'ListAttendanceRecords';
 
@@ -68,7 +68,7 @@ const STORES: IndexedDbStore[] = [
     'ListTimetableHolidays',
     'ListTimetableClosures',
     'ListTimetableLeaves',
-    'ListStorageHome',
+    'ListStorageOwned',
     'ListStorageReceived',
     'ListAttendanceRecords',
 ];
@@ -234,10 +234,15 @@ const purgeTempRecords = (db: IDBDatabase) => {
     return transactionDone(tx).then(() => db);
 };
 
+const isKnownStore = (store: string): boolean => (STORES as readonly string[]).includes(store);
+
 function openAtVersion(employeeId: string, version?: number): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(`${STORAGE_KEY_PREFIX}:${employeeId}`, version);
         request.onupgradeneeded = () => {
+            Array.from(request.result.objectStoreNames)
+                .filter((store) => !isKnownStore(store))
+                .forEach((store) => request.result.deleteObjectStore(store));
             STORES.forEach((store) => {
                 if (!request.result.objectStoreNames.contains(store)) {
                     request.result.createObjectStore(store, { keyPath: 'id' });
@@ -314,7 +319,8 @@ function openDatabase(employeeId: string): Promise<IDBDatabase> {
     const opened = openAtVersion(employeeId)
         .then((db) => {
             const missingStore = STORES.some((store) => !db.objectStoreNames.contains(store));
-            if (!missingStore) return db;
+            const staleStore = Array.from(db.objectStoreNames).some((store) => !isKnownStore(store));
+            if (!missingStore && !staleStore) return db;
             const nextVersion = db.version + 1;
             db.close();
             return openAtVersion(employeeId, nextVersion);

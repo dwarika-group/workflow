@@ -61,10 +61,10 @@ export function useStorageLayoutViewModel() {
     const { user, updateUser } = useAuthContext();
     const employeeId = user?.id ?? null;
 
-    const homeFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.HOME);
+    const ownedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.OWNED);
     const receivedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.RECEIVED);
-    const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ HOME: 1, RECEIVED: 1 });
-    const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ HOME: false, RECEIVED: false });
+    const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ OWNED: 1, RECEIVED: 1 });
+    const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ OWNED: false, RECEIVED: false });
     const pendingAdd = useIdSet();
     const pendingChange = useIdSet();
     const employeeIdRef = useRef(employeeId);
@@ -86,8 +86,8 @@ export function useStorageLayoutViewModel() {
         scoped.set(ScopedKey.tab.storage, id);
     };
     const activeTab = TABS.find(({ id }) => id === tab) ?? TABS[0];
-    const fetchedRef = useRef<TabRecord<boolean>>({ HOME: false, RECEIVED: false });
-    const activeFiltersRef = useRef<TabRecord<{ order: typeof filters.order } | null>>({ HOME: null, RECEIVED: null });
+    const fetchedRef = useRef<TabRecord<boolean>>({ OWNED: false, RECEIVED: false });
+    const activeFiltersRef = useRef<TabRecord<{ order: typeof filters.order } | null>>({ OWNED: null, RECEIVED: null });
     const pendingTempIdsRef = useRef<string[]>([]);
     const userRef = useRef(user);
     const receivedFilesRef = useRef(receivedFiles);
@@ -96,7 +96,7 @@ export function useStorageLayoutViewModel() {
         receivedFilesRef.current = receivedFiles;
     }, [user, receivedFiles]);
     const liveRevision = useRef(0);
-    const liveChanges = useRef<TabRecord<Map<string, LiveChange>>>({ HOME: new Map(), RECEIVED: new Map() });
+    const liveChanges = useRef<TabRecord<Map<string, LiveChange>>>({ OWNED: new Map(), RECEIVED: new Map() });
     const rememberChange = (target: StorageTabId, id: string, item: StorageItemData | null) => {
         liveChanges.current[target].set(id, { revision: ++liveRevision.current, item });
     };
@@ -158,17 +158,17 @@ export function useStorageLayoutViewModel() {
         const revision = liveRevision.current;
         const searchTab = (id: StorageTabId) =>
             StorageService.search({ tab: API_TAB_KEY[id], q: submittedSearch.query, page: 1, ...filters });
-        Promise.all([searchTab('HOME'), searchTab('RECEIVED')])
-            .then(([home, received]) => {
+        Promise.all([searchTab('OWNED'), searchTab('RECEIVED')])
+            .then(([owned, received]) => {
                 if (!isCurrent()) return;
                 setSearchResults({
                     scope: searchScope,
                     files: [
-                        ...reconcileIncoming('HOME', home.files, revision, false),
+                        ...reconcileIncoming('OWNED', owned.files, revision, false),
                         ...reconcileIncoming('RECEIVED', received.files, revision, false),
                     ],
                     pages: {
-                        HOME: { page: home.pagination.current_page, hasNext: home.pagination.has_next },
+                        OWNED: { page: owned.pagination.current_page, hasNext: owned.pagination.has_next },
                         RECEIVED: { page: received.pagination.current_page, hasNext: received.pagination.has_next },
                     },
                 });
@@ -193,7 +193,7 @@ export function useStorageLayoutViewModel() {
         const handled = handledTicksRef.current;
         if (handled.reconnectTick === reconnectTick && handled.reloadTick === reloadTick) return;
         handledTicksRef.current = { reconnectTick, reloadTick };
-        fetchedRef.current = { HOME: false, RECEIVED: false };
+        fetchedRef.current = { OWNED: false, RECEIVED: false };
     }, [reconnectTick, reloadTick]);
 
     useEffect(
@@ -281,10 +281,10 @@ export function useStorageLayoutViewModel() {
 
     useSocketEvents(
         {
-            'storage:file:create': ({ file }) => {
-                rememberChange('HOME', file.id, file);
+            'storage:owned:create': ({ file }) => {
+                rememberChange('OWNED', file.id, file);
                 const pendingTempIds = pendingTempIdsRef.current;
-                setFiles('HOME', (prev) => {
+                setFiles('OWNED', (prev) => {
                     if (prev.some(({ id }) => id === file.id)) return prev;
                     const temp = prev.find(
                         (item) =>
@@ -294,8 +294,8 @@ export function useStorageLayoutViewModel() {
                     return [...prev, file];
                 });
             },
-            'storage:file:modify': ({ file }) => applyFileUpdate('HOME', file),
-            'storage:file:remove': ({ id }) => removeFile('HOME', id),
+            'storage:owned:modify': ({ file }) => applyFileUpdate('OWNED', file),
+            'storage:owned:remove': ({ id }) => removeFile('OWNED', id),
             'storage:received:create': ({ file }) => applyFileUpdate('RECEIVED', file),
             'storage:received:modify': ({ file }) => applyFileUpdate('RECEIVED', file),
             'storage:received:remove': ({ id }) => removeFile('RECEIVED', id),
@@ -336,8 +336,8 @@ export function useStorageLayoutViewModel() {
     }, [searchResults, searchQuery, tab, filters, reconcileIncoming, setSearchResults]);
 
     const listedFiles = useMemo(
-        () => orderStorageFiles(tab === 'HOME' ? homeFiles : receivedFiles, filters),
-        [tab, homeFiles, receivedFiles, filters],
+        () => orderStorageFiles(tab === 'OWNED' ? ownedFiles : receivedFiles, filters),
+        [tab, ownedFiles, receivedFiles, filters],
     );
     const tabSearchHits = useMemo(
         () => searchResults?.files.filter((file) => isReceivedStorageFile(file) === (tab === 'RECEIVED')) ?? EMPTY,
@@ -355,17 +355,17 @@ export function useStorageLayoutViewModel() {
     }, [page, searchQuery, tab, tabFiles.length, hasNextPage, handleReachedEnd]);
 
     const findFile = (id: string): StorageItemData | undefined => {
-        const listed = tab === 'HOME' ? homeFiles : receivedFiles;
+        const listed = tab === 'OWNED' ? ownedFiles : receivedFiles;
         return listed.find((file) => file.id === id) ?? searchResults?.files.find((file) => file.id === id);
     };
 
     const findOwnedFile = (id: string): StorageFileData | undefined => {
-        const file = homeFiles.find((item) => item.id === id) ?? searchResults?.files.find((item) => item.id === id);
+        const file = ownedFiles.find((item) => item.id === id) ?? searchResults?.files.find((item) => item.id === id);
         return isOwnedFile(file) ? file : undefined;
     };
 
     const updateEverywhere = (update: (list: StorageItemData[]) => StorageItemData[]) => {
-        setFiles('HOME', update);
+        setFiles('OWNED', update);
         setSearchResults((prev) => (prev ? { ...prev, files: update(prev.files) } : prev));
     };
 
@@ -390,7 +390,7 @@ export function useStorageLayoutViewModel() {
             created_at: createdAt,
             updated_at: createdAt,
         }));
-        setFiles('HOME', (prev) => (filters.order === 'NEW' ? [...optimistic, ...prev] : [...prev, ...optimistic]));
+        setFiles('OWNED', (prev) => (filters.order === 'NEW' ? [...optimistic, ...prev] : [...prev, ...optimistic]));
         tempIds.forEach((id) => pendingAdd.add(id));
         pendingTempIdsRef.current.push(...tempIds);
         const settle = () => {
@@ -402,12 +402,12 @@ export function useStorageLayoutViewModel() {
             failure: 'Failed to upload files',
             commit: () => StorageService.create(files),
             onSuccess: (created) => {
-                created.forEach((file) => rememberChange('HOME', file.id, file));
-                setFiles('HOME', (prev) => settleTempItems(prev, tempIds, created));
+                created.forEach((file) => rememberChange('OWNED', file.id, file));
+                setFiles('OWNED', (prev) => settleTempItems(prev, tempIds, created));
                 adjustStorage(created.reduce((sum, file) => sum + file.size, 0));
             },
-            revert: () => setFiles('HOME', (prev) => prev.filter((file) => !tempIds.includes(file.id))),
-            pending: [{ employeeId, store: STORAGE_STORE.HOME, ids: tempIds }],
+            revert: () => setFiles('OWNED', (prev) => prev.filter((file) => !tempIds.includes(file.id))),
+            pending: [{ employeeId, store: STORAGE_STORE.OWNED, ids: tempIds }],
             settle,
         });
     };
@@ -419,7 +419,7 @@ export function useStorageLayoutViewModel() {
         event.target.value = '';
         if (picked.length) handleUpload(picked);
     };
-    const { isDropping, dropHandlers } = useFileDrop(tab === 'HOME' && canWrite && !writeLocked, handleUpload);
+    const { isDropping, dropHandlers } = useFileDrop(tab === 'OWNED' && canWrite && !writeLocked, handleUpload);
 
     const commitModify = (
         id: string,
@@ -438,12 +438,12 @@ export function useStorageLayoutViewModel() {
             commit: () => StorageService.modify(id, payload),
             onSuccess: (file) => {
                 if (file === undefined) return;
-                if (file) applyFileUpdate('HOME', file);
-                else removeFile('HOME', id);
+                if (file) applyFileUpdate('OWNED', file);
+                else removeFile('OWNED', id);
             },
             revert: () => updateEverywhere((list) => list.map(restore)),
-            pending: homeFiles.some((file) => file.id === id)
-                ? [{ employeeId, store: STORAGE_STORE.HOME, ids: [id] }]
+            pending: ownedFiles.some((file) => file.id === id)
+                ? [{ employeeId, store: STORAGE_STORE.OWNED, ids: [id] }]
                 : [],
             settle: () => pendingChange.remove(id),
             reopen,
@@ -499,7 +499,7 @@ export function useStorageLayoutViewModel() {
     const handleRemove = (id: string) => {
         const target = findOwnedFile(id);
         if (!target) return;
-        const listIndex = homeFiles.findIndex((file) => file.id === id);
+        const listIndex = ownedFiles.findIndex((file) => file.id === id);
         const searchIndex = searchResults?.files.findIndex((file) => file.id === id) ?? -1;
         const scope = searchScopeRef.current;
 
@@ -510,12 +510,12 @@ export function useStorageLayoutViewModel() {
             failure: 'Failed to remove file',
             commit: () => StorageService.remove(id),
             onSuccess: (removed) => {
-                removeFile('HOME', id);
+                removeFile('OWNED', id);
                 if (removed !== undefined) adjustStorage(-target.size);
             },
-            pending: [{ employeeId, store: STORAGE_STORE.HOME, ids: [id] }],
+            pending: [{ employeeId, store: STORAGE_STORE.OWNED, ids: [id] }],
             revert: () => {
-                if (listIndex !== -1) setFiles('HOME', (list) => restoreById(list, target, listIndex));
+                if (listIndex !== -1) setFiles('OWNED', (list) => restoreById(list, target, listIndex));
                 if (searchIndex !== -1 && searchScopeRef.current === scope)
                     setSearchResults((prev) =>
                         prev ? { ...prev, files: restoreById(prev.files, target, searchIndex) } : prev,

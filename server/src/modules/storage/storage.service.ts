@@ -70,7 +70,7 @@ const loadStorageFiles = async (
 
 export const listStorageFiles = (
     employeeId: string,
-    tab: ListQuery['tab'] = 'home',
+    tab: ListQuery['tab'] = 'owned',
     page = 1,
     order: ListQuery['order'] = 'NEW',
     year?: ListQuery['year'],
@@ -79,7 +79,7 @@ export const listStorageFiles = (
 export const searchStorageFiles = async (
     employeeId: string,
     q: string,
-    tab: ListQuery['tab'] = 'home',
+    tab: ListQuery['tab'] = 'owned',
     page = 1,
     order: ListQuery['order'] = 'NEW',
     year?: ListQuery['year'],
@@ -107,7 +107,7 @@ export const createStorageFiles = async (
         throw err('Access denied for this action.', 403);
     }
     await claimStorageUploads(employeeId, datas);
-    await Promise.all([cacheStorageFiles(saved.rows), invalidateStorageLists('home', [employeeId])]);
+    await Promise.all([cacheStorageFiles(saved.rows), invalidateStorageLists('owned', [employeeId])]);
     return saved.rows.map(shapeStorageFile);
 };
 
@@ -140,7 +140,7 @@ export const modifyStorageFile = async (
     const kept = saved.before.filter((sharedId) => saved.after.includes(sharedId));
     await Promise.all([
         cacheStorageFiles([saved.row]),
-        invalidateStorageSearches('home', [employeeId]),
+        invalidateStorageSearches('owned', [employeeId]),
         invalidateStorageSearches('received', [...saved.before, ...saved.after]),
         invalidateStorageLists('received', [...added, ...removed]),
     ]);
@@ -160,7 +160,7 @@ export const removeStorageFile = async (
     await Promise.all([
         queueStorageFileDeletions(employeeId, [removed.data]),
         dropStorageFileCache(id),
-        invalidateStorageLists('home', [employeeId]),
+        invalidateStorageLists('owned', [employeeId]),
         invalidateStorageLists('received', removed.shared_ids),
     ]);
     return { id, shared_ids: removed.shared_ids };

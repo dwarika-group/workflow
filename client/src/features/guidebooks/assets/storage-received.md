@@ -2,11 +2,11 @@ Use **Received** to open files colleagues have shared with you.
 
 # Chapter 1 — Overview
 
-The Storage section has two tabs: **Home** and **Received**.
+The Storage section has two tabs: **Owned** and **Received**.
 
 | Tab          | What it shows                                                      |
 | ------------ | ------------------------------------------------------------------ |
-| **Home**     | The files you uploaded. Only you can rename, share or remove them. |
+| **Owned**    | The files you uploaded. Only you can rename, share or remove them. |
 | **Received** | Files that colleagues have shared with you.                        |
 
 The list waits for current data on first load, so old or duplicate cards do not appear briefly. More cards load as you scroll down.

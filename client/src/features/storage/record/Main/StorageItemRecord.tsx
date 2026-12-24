@@ -74,7 +74,7 @@ export default function StorageItemRecord({
             <VirtualizedGrid
                 items={items}
                 minItemWidth={STORAGE_ITEM_GRID_MIN}
-                hasFab={canWrite && tab === 'HOME'}
+                hasFab={canWrite && tab === 'OWNED'}
                 getKey={(file) => file.id}
                 hasNextPage={hasNextPage}
                 onLoadMore={onReachedEnd}

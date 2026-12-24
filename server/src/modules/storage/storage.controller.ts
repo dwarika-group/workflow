@@ -29,7 +29,7 @@ export const search = async (req: Request, res: Response) => {
 
 export const create = async (req: Request, res: Response) => {
     const files = await createStorageFiles(req.user!.id, req.files as Express.Multer.File[] | undefined);
-    for (const file of files) emitStorageEvent('storage:file:create', [req.user!.id], { file });
+    for (const file of files) emitStorageEvent('storage:owned:create', [req.user!.id], { file });
     return sendSuccess(res)
         .message(files.length === 1 ? 'File uploaded.' : 'Files uploaded.')
         .data(files)
@@ -41,7 +41,7 @@ export const modify = async (req: Request, res: Response) => {
     const { file_id: id } = req.params as unknown as FileParam;
     const { file, added, removed, kept } = await modifyStorageFile(id, req.user!.id, req.body as ModifyBody);
     const received = shapeReceivedStorageFile(file, false);
-    emitStorageEvent('storage:file:modify', [req.user!.id], { file });
+    emitStorageEvent('storage:owned:modify', [req.user!.id], { file });
     emitStorageEvent('storage:received:create', added, { file: received });
     emitStorageEvent('storage:received:modify', kept, { file: received });
     emitStorageEvent('storage:received:remove', removed, { id });
@@ -52,7 +52,7 @@ export const remove = async (req: Request, res: Response) => {
     const { file_id: id } = req.params as unknown as FileParam;
     const removed = await removeStorageFile(id, req.user!.id);
     if (removed) {
-        emitStorageEvent('storage:file:remove', [req.user!.id], { id });
+        emitStorageEvent('storage:owned:remove', [req.user!.id], { id });
         emitStorageEvent('storage:received:remove', removed.shared_ids, { id });
     }
     return res.status(204).end();

@@ -1,4 +1,4 @@
-import HomeIcon from '@mui/icons-material/HomeTwoTone';
+import FolderIcon from '@mui/icons-material/FolderTwoTone';
 import ReceivedIcon from '@mui/icons-material/FolderSharedTwoTone';
 import type { ReceivedStorageFileData, StorageItemData } from 'features/storage/series/Main/StorageItem.types';
 import type { StorageSummary } from 'providers/AuthProvider';
@@ -7,14 +7,14 @@ import { API_ORIGIN } from 'services/apiOrigin';
 import { storageFileUrl } from 'utils/attachmentUrl';
 
 export const TABS = [
-    { id: 'HOME', label: 'Home', icon: HomeIcon, noun: 'file', hint: 'Search files…' },
+    { id: 'OWNED', label: 'Owned', icon: FolderIcon, noun: 'owned file', hint: 'Search owned files…' },
     { id: 'RECEIVED', label: 'Received', icon: ReceivedIcon, noun: 'received file', hint: 'Search received files…' },
 ] as const;
 
 export type StorageTabId = (typeof TABS)[number]['id'];
 
-export const API_TAB_KEY: Record<StorageTabId, 'home' | 'received'> = {
-    HOME: 'home',
+export const API_TAB_KEY: Record<StorageTabId, 'owned' | 'received'> = {
+    OWNED: 'owned',
     RECEIVED: 'received',
 };
 

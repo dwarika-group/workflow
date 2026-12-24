@@ -79,7 +79,7 @@ afterEach(async () => {
         scope.employeeIds.some((id) => key.startsWith(`storage/${id}/`)),
     );
     if (jobs.length) await Promise.all([redis.hdel(DELETION_JOBS, ...jobs), redis.zrem(DELETION_QUEUE, ...jobs)]);
-    await Promise.all(['v1:storage:home:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
+    await Promise.all(['v1:storage:owned:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
     await Promise.all(scope.employeeIds.flatMap((id) => [invalidatePermissions(id), invalidateUser(id)]));
     await scope.cleanup();
     scope = createScope();
@@ -191,7 +191,7 @@ describe('storage uploads', () => {
             expect(fs.existsSync(path.join(UPLOADS, owner.employee.id, data))).toBe(true);
             expect(await redis.hget(DELETION_JOBS, `storage/${owner.employee.id}/${data}`)).toBeNull();
         }
-        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:file:create', {
+        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:create', {
             file: expect.objectContaining({ name: 'report.pdf' }),
         });
     });
@@ -241,7 +241,7 @@ describe('storage uploads', () => {
 });
 
 describe('storage lists and search', () => {
-    it('lists own files on home and received files on received, in both orders and by year', async () => {
+    it('lists own files on owned and received files on received, in both orders and by year', async () => {
         const owner = await signin('storage list owner');
         const recipient = await signin('storage list recipient');
         const first = await uploadOne(owner, 'first.pdf');
@@ -249,10 +249,10 @@ describe('storage lists and search', () => {
         const foreign = await uploadOne(recipient, 'foreign.pdf');
         expect((await share(owner, first.id, [recipient.employee.id])).status).toBe(200);
 
-        const home = await listOf(owner, 'tab=home');
-        expect(ids(home.files)).toEqual([second.id, first.id]);
-        expect(home.pagination).toEqual({ current_page: 1, total_pages: 1, has_next: false });
-        expect(ids((await listOf(owner, 'tab=home&order=OLD')).files)).toEqual([first.id, second.id]);
+        const owned = await listOf(owner, 'tab=owned');
+        expect(ids(owned.files)).toEqual([second.id, first.id]);
+        expect(owned.pagination).toEqual({ current_page: 1, total_pages: 1, has_next: false });
+        expect(ids((await listOf(owner, 'tab=owned&order=OLD')).files)).toEqual([first.id, second.id]);
         expect(ids((await listOf(owner, `year=${new Date().getUTCFullYear()}`)).files)).toEqual([second.id, first.id]);
         expect((await listOf(owner, 'year=2000')).files).toEqual([]);
 
@@ -261,10 +261,10 @@ describe('storage lists and search', () => {
         expect(received.files[0]).toMatchObject({ id: first.id, employee_id: owner.employee.id, suspended: false });
         expect(received.files[0]).not.toHaveProperty('public');
         expect(received.files[0]).not.toHaveProperty('shared_ids');
-        expect(ids((await listOf(recipient, 'tab=home')).files)).toEqual([foreign.id]);
+        expect(ids((await listOf(recipient, 'tab=owned')).files)).toEqual([foreign.id]);
     });
 
-    it('searches names on home, owners on received and the status labels', async () => {
+    it('searches names on owned, owners on received and the status labels', async () => {
         const owner = await signin('storage search owner');
         const recipient = await signin('storage search recipient');
         const quarterly = await uploadOne(owner, 'quarterly-ledger.pdf');
@@ -273,11 +273,11 @@ describe('storage lists and search', () => {
         await share(owner, holiday.id, [recipient.employee.id]);
         await owner.call('PUT', `/${brochure.id}/modify`, { public: true, shared_ids: [recipient.employee.id] });
 
-        expect(await searchOf(owner, 'tab=home&q=quarterly')).toEqual([quarterly.id]);
-        expect(await searchOf(owner, 'tab=home&q=private')).toEqual([quarterly.id]);
-        expect(await searchOf(owner, 'tab=home&q=shared')).toEqual([holiday.id]);
-        expect(await searchOf(owner, 'tab=home&q=public')).toEqual([brochure.id]);
-        expect(await searchOf(owner, `tab=home&q="${recipient.employee.name.toLowerCase()}"`)).toEqual([
+        expect(await searchOf(owner, 'tab=owned&q=quarterly')).toEqual([quarterly.id]);
+        expect(await searchOf(owner, 'tab=owned&q=private')).toEqual([quarterly.id]);
+        expect(await searchOf(owner, 'tab=owned&q=shared')).toEqual([holiday.id]);
+        expect(await searchOf(owner, 'tab=owned&q=public')).toEqual([brochure.id]);
+        expect(await searchOf(owner, `tab=owned&q="${recipient.employee.name.toLowerCase()}"`)).toEqual([
             brochure.id,
             holiday.id,
         ]);
@@ -453,7 +453,7 @@ describe('storage remove', () => {
 
         emitToUsers.mockClear();
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
-        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:file:remove', { id: file.id });
+        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:remove', { id: file.id });
         expect(emitToUsers).toHaveBeenCalledWith([recipient.employee.id], 'storage:received:remove', { id: file.id });
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
         expect((await readStorageSummary(owner.employee.id)).used).toBe(0);
@@ -480,7 +480,7 @@ describe('storage sockets', () => {
             shared_ids: [kept.employee.id, added.employee.id],
         });
         const received = expect.objectContaining({ id: file.id, name: 'socket renamed.pdf', suspended: false });
-        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:file:modify', {
+        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:modify', {
             file: expect.objectContaining({ id: file.id, shared_ids: [kept.employee.id, added.employee.id] }),
         });
         expect(emitToUsers).toHaveBeenCalledWith([added.employee.id], 'storage:received:create', { file: received });

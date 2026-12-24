@@ -4,7 +4,7 @@ import type { StorageItemData } from 'features/storage/series/Main/StorageItem.t
 import type { StorageTabId } from './StorageLayout.model';
 
 export const STORAGE_STORE: Record<StorageTabId, IndexedDbStore> = {
-    HOME: 'ListStorageHome',
+    OWNED: 'ListStorageOwned',
     RECEIVED: 'ListStorageReceived',
 };
 

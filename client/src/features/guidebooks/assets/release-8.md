@@ -1,11 +1,11 @@
 ### Added
 
-- A new **Storage** module gives each employee their own space for files, with a **Home** tab for your own files and a **Received** tab for files colleagues shared with you.
-- Tap **+** to pick files, or drag them onto **Home** where a **Drop files to upload** frame shows. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
+- A new **Storage** module gives each employee their own space for files, with a **Owned** tab for your own files and a **Received** tab for files colleagues shared with you.
+- Tap **+** to pick files, or drag them onto **Owned** where a **Drop files to upload** frame shows. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
 - An upload that is too big or needs more space than you have left is refused with a message, and nothing is uploaded.
-- Uploaded files appear on **Home** straight away, with their options greyed out until the upload finishes.
+- Uploaded files appear on **Owned** straight away, with their options greyed out until the upload finishes.
 - Each file card shows a file-type icon, the name, the size, the upload date and a **Private**, **Shared** or **Public** chip.
-- On **Home**, each card's menu has **Preview**, **Rename**, **Download**, **Share** and **Remove**. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
+- On **Owned**, each card's menu has **Preview**, **Rename**, **Download**, **Share** and **Remove**. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
 - In **Share file**, pick active colleagues with Storage switched on. They can preview and download the file, and it doesn't count against their space.
 - Turn on **Public Link** in **Share file** to get a **File Link** anyone can download from without logging in. Turning it off stops the link, and turning it back on brings back the same link.
 - Cards on **Received** show the owner's name and a **Received** chip, and offer **Preview** and **Download**.
@@ -13,7 +13,7 @@
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
 - In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. Turning on **System Owner** keeps the size already chosen.
-- New **Storage** guidebook chapters cover the **Home** and **Received** tabs.
+- New **Storage** guidebook chapters cover the **Owned** and **Received** tabs.
 
 - File previews open Word documents page by page and PowerPoint presentations slide by slide.
 - File previews open Excel and OpenDocument spreadsheets one sheet at a time, with merged cells and row and column headings. Large sheets show the first 500 rows and 50 columns.

@@ -39,7 +39,7 @@ export default function StorageLayout() {
         handleReachedEnd,
     } = useStorageLayoutViewModel();
 
-    const isHome = tab === 'HOME';
+    const isOwned = tab === 'OWNED';
 
     return (
         <Box sx={{ display: 'contents' }} {...dropHandlers}>
@@ -49,12 +49,12 @@ export default function StorageLayout() {
                     show: tabFiles.length === 0,
                     vector: <EmptyVector />,
                     title: 'Nothing here yet',
-                    readModeDescription: isHome ? 'Files will appear here' : 'Received files will appear here',
-                    writeModeDescription: isHome ? 'Tap + or drop files to upload' : 'Received files will appear here',
+                    readModeDescription: isOwned ? 'Files will appear here' : 'Received files will appear here',
+                    writeModeDescription: isOwned ? 'Tap + or drop files to upload' : 'Received files will appear here',
                     canWrite,
                 }}
                 fab={{
-                    show: canWrite && isHome,
+                    show: canWrite && isOwned,
                     disabled: writeLocked,
                     tooltip: 'Upload files',
                     onClick: openFilePicker,

@@ -10,7 +10,7 @@ interface StorageListPage {
 }
 
 interface GetListParams {
-    tab: 'home' | 'received';
+    tab: 'owned' | 'received';
     page?: number;
     order?: TimeOrder;
     year?: number | 'Throughout';

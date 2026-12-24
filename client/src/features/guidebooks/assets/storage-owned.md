@@ -1,11 +1,11 @@
 # Chapter 1 — Overview
 
-The Storage section has two tabs: **Home** and **Received**.
+The Storage section has two tabs: **Owned** and **Received**.
 
-| Tab          | What it shows                                                      |
-| ------------ | ------------------------------------------------------------------ |
-| **Home**     | The files you uploaded. Only you can rename, share or remove them. |
-| **Received** | Files that colleagues have shared with you.                        |
+| Tab          | Icon          | What it shows                                                      |
+| ------------ | ------------- | ------------------------------------------------------------------ |
+| **Owned**    | Folder        | The files you uploaded. Only you can rename, share or remove them. |
+| **Received** | Shared folder | Files that colleagues have shared with you.                        |
 
 The list waits for current data on first load, so old or duplicate cards do not appear briefly. More cards load as you scroll down.
 
@@ -19,9 +19,9 @@ Each card shows:
 
 **Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not.
 
-The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Home** tab reads **Nothing here yet** and _Tap + or drop files to upload_.
+The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Owned** tab reads **Nothing here yet** and _Tap + or drop files to upload_.
 
-Each card on **Home** has an options menu:
+Each card on **Owned** has an options menu:
 
 | Option       | When it appears | Access needed |
 | ------------ | --------------- | ------------- |
@@ -42,7 +42,7 @@ Who can do what:
 
 ## 2.1 Choosing Files
 
-Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Home** tab. A **Drop files to upload** frame shows while you drag. Folders cannot be dropped.
+Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. A **Drop files to upload** frame shows while you drag. Folders cannot be dropped.
 
 - You can upload up to **10 files** at once.
 - Each file can be up to **1 GB**.
@@ -59,7 +59,7 @@ The server checks your space again when the files arrive. If it is full by then,
 
 ## 2.3 Undo
 
-Each file appears at once in the **Home** tab, with its options greyed out. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Files will be uploaded_. Tap **Undo** to cancel, and the cards disappear.
+Each file appears at once in the **Owned** tab, with its options greyed out. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Files will be uploaded_. Tap **Undo** to cancel, and the cards disappear.
 
 - When the window closes, the files upload. Uploads need an internet connection.
 - If the upload fails, the cards disappear and an error message appears.
@@ -125,6 +125,6 @@ Type up to 50 characters in **Search files…** and press **Enter**. The results
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"quarterly report" pdf**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 
-Search by file name, file type, upload date or people. On **Home**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private**, **Shared** or **Public** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
+Search by file name, file type, upload date or people. On **Owned**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private**, **Shared** or **Public** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
 
 Use the arrow in the search bar to switch between **Newest** and **Oldest** for the list and search results. The app remembers your choice. Files are ordered by the date they were uploaded.

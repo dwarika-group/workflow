@@ -45,7 +45,7 @@ const dateMatches = (column: Prisma.Sql, term: string, pattern: string) =>
 
 const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) => {
     const people =
-        tab === 'home'
+        tab === 'owned'
             ? Prisma.sql`file.id IN (
                 SELECT share.file_id FROM "StorageFileShare" share
                 JOIN "Employee" employee ON employee.id = share.employee_id
@@ -60,9 +60,9 @@ const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) =
         OR lower(file.mime) LIKE ${pattern}
         OR ${dateMatches(Prisma.sql`file.created_at`, term, pattern)}
         OR ${people}
-        ${tab === 'home' && 'public'.includes(term) ? Prisma.sql`OR file.public` : Prisma.empty}
-        ${tab === 'home' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasShares})` : Prisma.empty}
-        ${tab === 'home' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasShares})` : Prisma.empty}
+        ${tab === 'owned' && 'public'.includes(term) ? Prisma.sql`OR file.public` : Prisma.empty}
+        ${tab === 'owned' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasShares})` : Prisma.empty}
+        ${tab === 'owned' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasShares})` : Prisma.empty}
         ${tab === 'received' && 'received'.includes(term) ? Prisma.sql`OR TRUE` : Prisma.empty}
     )`;
 };
@@ -76,7 +76,7 @@ export async function findOrderedStorageFileIds(
 ): Promise<string[]> {
     const direction = order === 'OLD' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const scope =
-        tab === 'home'
+        tab === 'owned'
             ? Prisma.sql`file.employee_id = ${employeeId}`
             : Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileShare" share WHERE share.file_id = file.id AND share.employee_id = ${employeeId})`;
     const range = year

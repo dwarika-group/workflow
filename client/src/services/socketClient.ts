@@ -325,9 +325,9 @@ export interface ServerToClientEvents {
     'timetables:leave:modify': (data: { leave: SocketLeave }) => void;
     'timetables:leave:withdraw': (data: { id: string }) => void;
     'timetables:week:modify': (data: { week: SocketWeek }) => void;
-    'storage:file:create': (data: { file: SocketStorageFile }) => void;
-    'storage:file:modify': (data: { file: SocketStorageFile }) => void;
-    'storage:file:remove': (data: { id: string }) => void;
+    'storage:owned:create': (data: { file: SocketStorageFile }) => void;
+    'storage:owned:modify': (data: { file: SocketStorageFile }) => void;
+    'storage:owned:remove': (data: { id: string }) => void;
     'storage:received:create': (data: { file: SocketReceivedStorageFile }) => void;
     'storage:received:modify': (data: { file: SocketReceivedStorageFile }) => void;
     'storage:received:remove': (data: { id: string }) => void;

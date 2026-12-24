@@ -31,7 +31,7 @@ export function useStorageItemRecordViewModel(
             ? [{ ...PREVIEW_ITEM, loading: isPreviewing, disabled: isPreviewing }]
             : [];
         if (isReceivedStorageFile(target)) return target.suspended ? [] : [...preview, download];
-        if (tab !== 'HOME') return [];
+        if (tab !== 'OWNED') return [];
         const isPending = !!pendingAddIds?.has(target.id);
         const writeItems: OptionMenuItem[] = canWrite
             ? [

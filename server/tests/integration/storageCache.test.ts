@@ -48,7 +48,7 @@ afterEach(async () => {
         scope.employeeIds.some((id) => key.startsWith(`storage/${id}/`)),
     );
     if (jobs.length) await Promise.all([redis.hdel(DELETION_JOBS, ...jobs), redis.zrem(DELETION_QUEUE, ...jobs)]);
-    await Promise.all(['v1:storage:home:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
+    await Promise.all(['v1:storage:owned:*', 'v1:storage:received:*', 'v1:storage:item:*'].map(dropByPattern));
     await Promise.all(scope.employeeIds.map(invalidatePermissions));
     await scope.cleanup();
     scope = createScope();
@@ -82,17 +82,17 @@ const multerFile = (name: string, bytes = 'cache-bytes'): Express.Multer.File =>
 
 const upload = async (ownerId: string, name: string) => (await createStorageFiles(ownerId, [multerFile(name)]))[0]!;
 
-const homeKey = (id: string) => STORAGE_LIST_KEY('home', id, undefined, 'NEW');
+const ownedKey = (id: string) => STORAGE_LIST_KEY('owned', id, undefined, 'NEW');
 const receivedKey = (id: string) => STORAGE_LIST_KEY('received', id, undefined, 'NEW');
 
 describe('storage cache', () => {
-    it('caches the home list, drops it on create and refreshes renamed items in place', async () => {
+    it('caches the owned list, drops it on create and refreshes renamed items in place', async () => {
         const owner = await storageEmployee('cache owner');
         await listStorageFiles(owner.id);
-        expect(await redis.exists(homeKey(owner.id))).toBe(1);
+        expect(await redis.exists(ownedKey(owner.id))).toBe(1);
 
         const file = await upload(owner.id, 'cached.pdf');
-        expect(await redis.exists(homeKey(owner.id))).toBe(0);
+        expect(await redis.exists(ownedKey(owner.id))).toBe(0);
         expect(JSON.parse((await redisRecord.get(STORAGE_ITEM_KEY(file.id)))!)).toMatchObject({
             id: file.id,
             name: 'cached.pdf',
@@ -102,7 +102,7 @@ describe('storage cache', () => {
 
         expect((await listStorageFiles(owner.id)).files.map(({ id }) => id)).toEqual([file.id]);
         await modifyStorageFile(file.id, owner.id, { name: 'renamed.pdf' });
-        expect(await redis.exists(homeKey(owner.id))).toBe(1);
+        expect(await redis.exists(ownedKey(owner.id))).toBe(1);
         expect(JSON.parse((await redisRecord.get(STORAGE_ITEM_KEY(file.id)))!)).toMatchObject({ name: 'renamed.pdf' });
         expect((await listStorageFiles(owner.id)).files).toEqual([expect.objectContaining({ name: 'renamed.pdf' })]);
     });
@@ -158,7 +158,7 @@ describe('storage cache', () => {
 
         expect(await removeStorageFile(file.id, owner.id)).toEqual({ id: file.id, shared_ids: [recipient.id] });
         expect(await redis.exists(STORAGE_ITEM_KEY(file.id))).toBe(0);
-        expect(await redis.exists(homeKey(owner.id))).toBe(0);
+        expect(await redis.exists(ownedKey(owner.id))).toBe(0);
         expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
         expect(await removeStorageFile(file.id, owner.id)).toBeNull();
     });
@@ -167,7 +167,7 @@ describe('storage cache', () => {
         const owner = await storageEmployee('cache search owner');
         const file = await upload(owner.id, 'search.pdf');
         await searchStorageFiles(owner.id, 'search');
-        const searchKey = STORAGE_SEARCH_KEY('home', owner.id, undefined, 'NEW', ['search']);
+        const searchKey = STORAGE_SEARCH_KEY('owned', owner.id, undefined, 'NEW', ['search']);
         expect(await redis.exists(searchKey)).toBe(1);
 
         await updateEmployee(owner.id, { name: `${owner.name} renamed` } as UpdateBody, true);
@@ -177,7 +177,7 @@ describe('storage cache', () => {
         expect(await redis.exists(DELETIONS)).toBe(1);
         await Promise.all([
             invalidateAllStorageSearches(),
-            invalidateStorageLists('home', [owner.id]),
+            invalidateStorageLists('owned', [owner.id]),
             invalidateStorageLists('received', [owner.id]),
             invalidateStorageSearches('received', [owner.id]),
         ]);

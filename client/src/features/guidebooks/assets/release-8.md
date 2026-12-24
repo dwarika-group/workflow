@@ -13,7 +13,7 @@
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
 - In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. Turning on **System Owner** keeps the size already chosen.
-- An employee with Storage switched on shows a ring next to the profile photo in Preview and Modify, with the space used out of their size, such as _0.7/2 GB_. Your own ring updates as soon as an upload or removal finishes, on every device.
+- An employee with Storage switched on shows a ring next to the profile photo in Preview and Modify, with the space used out of their size, such as _0.7/2 GB_. It turns red when no space is left. Your own ring updates as soon as an upload or removal finishes, on every device, and a new Storage size shows on the ring straight away, even while it can still be undone.
 - New **Storage** guidebook chapters cover the **Owned** and **Received** tabs.
 
 - File previews open Word documents page by page and PowerPoint presentations slide by slide.
@@ -66,6 +66,7 @@
 - The **Sent** tab in Broadcasts no longer looks empty when the first page holds only scheduled broadcasts.
 - When saving a device fails and its dialog reopens, **Save** is available straight away.
 - Screensaver videos on attendance devices fill the whole screen with no black bars.
+- In the employee Preview, the **Start Time**, its time zone and dates such as **Date of Birth** can be selected and copied, like the phone number.
 
 ### Removed
 

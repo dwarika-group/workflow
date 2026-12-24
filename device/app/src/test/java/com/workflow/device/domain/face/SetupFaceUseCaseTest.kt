@@ -38,6 +38,19 @@ class SetupFaceUseCaseTest {
         return vector
     }
 
+    private fun person(server: Float, shared: Int, own: Float, index: Int): FloatArray {
+        val vector = FloatArray(DIMENSIONS)
+        vector[0] = server
+        vector[shared] = sqrt(1f - server * server - own * own)
+        vector[index] = own
+        return vector
+    }
+
+    private fun anchor(index: Int) = SetupFrame(VectorCrop(person(0.85f, 1, 0.27f, index)), 0f, 0f, index.toDouble())
+
+    private fun turned(index: Int, shared: Int = 1, real: Float = 1f) =
+        SetupFrame(VectorCrop(person(0.55f, shared, 0.24f, index), real), 30f, 0f, index.toDouble())
+
     private fun frame(index: Int, server: Float = 0.85f, real: Float = 1f) =
         SetupFrame(VectorCrop(blend(server, index), real), listOf(0f, 20f, -20f, 0f, 0f)[index % 5], listOf(0f, 0f, 0f, 20f, -20f)[index % 5], index.toDouble())
 
@@ -64,20 +77,57 @@ class SetupFaceUseCaseTest {
 
     @Test
     fun failsWithTooFewGoodFrames() = runBlocking {
-        val result = useCase(entries)("emp-b", (1..20).map { frame(it) })
+        val result = useCase(entries)("emp-b", (1..8).map { frame(it) })
         assertTrue(result is SetupResult.Failed)
         assertTrue(saved.isEmpty())
     }
 
     @Test
+    fun savesWhatItHasWhenThereAreFewerThanThirty() = runBlocking {
+        assertEquals(SetupResult.Saved("emp-b", 12), useCase(entries)("emp-b", (1..12).map { frame(it) }))
+        assertEquals(12, saved.getValue("emp-b").size)
+    }
+
+    @Test
     fun framesThatDoNotMatchTheServerPhotoAreRejected() = runBlocking {
-        val frames = (1..40).map { frame(it, server = if (it <= 20) 0.85f else 0.40f) }
+        val frames = (1..40).map { frame(it, server = if (it <= 4) 0.85f else 0.40f) }
         assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
     }
 
     @Test
     fun spoofedFramesAreRejected() = runBlocking {
-        val frames = (1..40).map { frame(it, real = if (it <= 20) 1f else 0.1f) }
+        val frames = (1..40).map { frame(it, real = if (it <= 4) 1f else 0.1f) }
+        assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
+    }
+
+    @Test
+    fun turnedFramesOfTheVerifiedPersonAreKept() = runBlocking {
+        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it) }
+        assertEquals(SetupResult.Saved("emp-b", 30), useCase(entries)("emp-b", frames))
+    }
+
+    @Test
+    fun turnedFramesOfSomeoneElseAreRejected() = runBlocking {
+        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it, shared = 2) }
+        assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
+    }
+
+    @Test
+    fun tooFewFramesMatchingTheServerPhotoFails() = runBlocking {
+        val frames = (10..13).map { anchor(it) } + (20..59).map { turned(it) }
+        assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
+        assertTrue(saved.isEmpty())
+    }
+
+    @Test
+    fun turnedFramesWithLowerRealScoresStillCount() = runBlocking {
+        val frames = (10..15).map { anchor(it) } + (20..49).map { turned(it, real = 0.4f) }
+        assertEquals(SetupResult.Saved("emp-b", 30), useCase(entries)("emp-b", frames))
+    }
+
+    @Test
+    fun lowAverageRealScoreFails() = runBlocking {
+        val frames = (1..50).map { frame(it, real = 0.35f) }
         assertTrue(useCase(entries)("emp-b", frames) is SetupResult.Failed)
     }
 

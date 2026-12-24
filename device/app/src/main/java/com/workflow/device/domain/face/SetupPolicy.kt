@@ -28,6 +28,9 @@ object SetupPolicy {
     const val MAX_FRAMES = 150
     const val KEEP = GalleryPolicy.SETUP_PHOTOS
     const val MIN_CONSISTENCY = 0.60
+    const val MIN_FRAME_REAL = 0.3f
+    const val MIN_ANCHORS = 5
+    const val MIN_SAVE = 10
     const val MAX_DUPLICATE = 0.98
     const val TURN_DEGREES = 10f
     const val MAX_HEAD_ANGLE = 35f
@@ -37,6 +40,16 @@ object SetupPolicy {
         abs(yaw) >= abs(pitch) -> if (yaw > 0) HeadPose.LEFT else HeadPose.RIGHT
         else -> if (pitch > 0) HeadPose.UP else HeadPose.DOWN
     }
+
+    fun sameAs(anchors: List<SetupCandidate>, candidates: List<SetupCandidate>): List<SetupCandidate> =
+        if (anchors.isEmpty()) {
+            emptyList()
+        } else {
+            candidates.filter { candidate ->
+                candidate in anchors ||
+                    median(anchors.map { MatchFaceUseCase.confidence(candidate.embedding, it.embedding) }) >= MIN_CONSISTENCY
+            }
+        }
 
     fun consistent(candidates: List<SetupCandidate>): List<SetupCandidate> = candidates.filter { candidate ->
         val others = candidates.filter { it !== candidate }.map { MatchFaceUseCase.confidence(candidate.embedding, it.embedding) }

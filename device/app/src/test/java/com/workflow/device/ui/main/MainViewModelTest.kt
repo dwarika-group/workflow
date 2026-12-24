@@ -622,13 +622,18 @@ class MainViewModelTest {
         vm.scanServer()
         advanceTimeBy(100)
         vm.onConfirmSetup()
-        vm.feedSetup(10)
+        vm.feedSetup(6)
         runCurrent()
         advanceTimeBy(SetupPolicy.CAPTURE_MILLIS + 100)
         assertTrue(savedSetups.isEmpty())
         assertTrue(recorded.isEmpty())
         assertEquals(KioskMessage.SetupFailed, vm.state.value.message)
+        assertFalse(vm.state.value.setupCaptureEnabled)
+        advanceTimeBy(MainViewModel.FEEDBACK_DURATION.toMillis() - 200)
+        assertEquals(KioskMessage.SetupFailed, vm.state.value.message)
+        advanceTimeBy(300)
         assertTrue(vm.state.value.setupCaptureEnabled)
+        assertEquals(KioskMessage.SetupTurn, vm.state.value.message)
     }
 
     @Test
@@ -647,7 +652,11 @@ class MainViewModelTest {
         vm.onFacePresence(true)
         vm.feedSetup(1)
         runCurrent()
+        assertEquals(KioskMessage.SetupFaceLost, vm.state.value.message)
+        assertFalse(vm.state.value.setupCaptureEnabled)
+        advanceTimeBy(MainViewModel.FEEDBACK_DURATION.toMillis() + 1)
         assertEquals(KioskMessage.SetupTurn, vm.state.value.message)
+        assertTrue(vm.state.value.setupCaptureEnabled)
     }
 
     @Test

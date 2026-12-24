@@ -91,7 +91,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        AppLog.info("Window focus: $hasFocus")
         if (hasFocus) hideSystemBars()
     }
 

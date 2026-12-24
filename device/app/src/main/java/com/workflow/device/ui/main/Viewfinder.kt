@@ -6,6 +6,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.workflow.device.domain.face.SetupPolicy
 import com.workflow.device.R
 import com.workflow.device.ui.camera.CameraPreview
 import com.workflow.device.ui.theme.Black
@@ -73,6 +77,15 @@ fun Viewfinder(
     val border = tone.color()
     val borderWidth = side * ViewfinderDefaults.CLOCK_FRACTION * ViewfinderDefaults.CLOCK_STROKE_FRACTION
     val window = remember { SquircleShape(ViewfinderDefaults.CornerRadius) }
+    val filled = remember { Animatable(0f) }
+    LaunchedEffect(progress) {
+        val target = progress?.coerceIn(0f, 1f) ?: 0f
+        if (progress == null || target < filled.value) {
+            filled.snapTo(target)
+        } else {
+            filled.animateTo(target, tween(PROGRESS_STEP_MILLIS, easing = LinearEasing))
+        }
+    }
     Box(
         modifier = modifier
             .size(side)
@@ -89,7 +102,7 @@ fun Viewfinder(
                         drawPath(edge, border.copy(alpha = ViewfinderDefaults.TRACK_ALPHA), style = Stroke(width = width * 2))
                         val measure = PathMeasure().apply { setPath(edge, false) }
                         val done = Path()
-                        measure.getSegment(0f, measure.length * progress.coerceIn(0f, 1f), done, true)
+                        measure.getSegment(0f, measure.length * filled.value, done, true)
                         drawPath(done, border, style = Stroke(width = width * 2))
                     }
                 }
@@ -153,3 +166,5 @@ fun Viewfinder(
         }
     }
 }
+
+private val PROGRESS_STEP_MILLIS = (SetupPolicy.CAPTURE_MILLIS / MainViewModel.CAPTURE_TICKS).toInt()

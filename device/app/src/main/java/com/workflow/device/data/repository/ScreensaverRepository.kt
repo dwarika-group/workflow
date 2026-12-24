@@ -69,7 +69,6 @@ class ScreensaverRepository @Inject constructor(
     suspend fun sync(): SyncResult = syncLock.withLock {
         withContext(Dispatchers.IO) {
             val device = devices.device() ?: return@withContext SyncResult.UNPAIRED
-            AppLog.info("Screensavers: sync started")
             val started = revision.get()
             val items = fetch(device.api, device.id) ?: return@withContext SyncResult.FAILED
             val plan = lock.withLock {
@@ -171,9 +170,7 @@ class ScreensaverRepository @Inject constructor(
     ): Boolean {
         downloading += item.data
         try {
-            if (files.exists(item.data)) {
-                AppLog.info("Screensavers: \"${item.name}\" already on the device")
-            } else {
+            if (!files.exists(item.data)) {
                 AppLog.info("Screensavers: downloading \"${item.name}\" (${item.data})")
                 val started = clock.millis()
                 val response = try {

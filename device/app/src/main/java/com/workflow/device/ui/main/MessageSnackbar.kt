@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -45,8 +48,8 @@ fun snackbarItems(message: KioskMessage): List<SnackbarItem> = when (message) {
     is KioskMessage.PermissionsMissing -> message.requests.map { SnackbarItem(permissionText(it), message.tone, it) }
     is KioskMessage.Recognised -> {
         val name = firstName(message.employeeName)
-        listOf(SnackbarItem(messageText(message), message.tone)) +
-            message.greetings.map { SnackbarItem(greetingText(it, name), message.tone) }
+        message.greetings.map { SnackbarItem(greetingText(it, name), message.tone) } +
+            SnackbarItem(messageText(message), message.tone)
     }
     is KioskMessage.Suggested -> listOf(
         SnackbarItem(message.suggestion.employeeName, message.tone, card = message.suggestion),
@@ -113,15 +116,17 @@ private fun EmployeeCard(card: Suggestion) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (avatar != null) {
-            Image(
-                bitmap = avatar,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(AVATAR_SIZE).clip(CircleShape),
-            )
-        } else {
-            Box(Modifier.size(AVATAR_SIZE).clip(CircleShape).background(AVATAR_PLACEHOLDER))
+        Box(Modifier.width(AVATAR_SIZE).height(AVATAR_SLOT), contentAlignment = Alignment.Center) {
+            if (avatar != null) {
+                Image(
+                    bitmap = avatar,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.requiredSize(AVATAR_SIZE).clip(CircleShape),
+                )
+            } else {
+                Box(Modifier.requiredSize(AVATAR_SIZE).clip(CircleShape).background(AVATAR_PLACEHOLDER))
+            }
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -135,7 +140,8 @@ private fun EmployeeCard(card: Suggestion) {
             card.designation?.let {
                 Text(
                     text = it,
-                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
                     modifier = Modifier.alpha(DESIGNATION_ALPHA),
                     maxLines = 1,
                     softWrap = false,
@@ -146,7 +152,8 @@ private fun EmployeeCard(card: Suggestion) {
     }
 }
 
-private val AVATAR_SIZE = 36.dp
+private val AVATAR_SIZE = 44.dp
+private val AVATAR_SLOT = 36.dp
 private val AVATAR_PLACEHOLDER = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)
 private const val DESIGNATION_ALPHA = 0.7f
 

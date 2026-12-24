@@ -40,7 +40,6 @@ class SoundEffects @Inject constructor(
     fun play(effect: SoundEffect) {
         val id = sounds.getValue(effect)
         if (synchronized(loaded) { id in loaded }) {
-            AppLog.info("Sound: $effect")
             pool.play(id, 1f, 1f, 1, 0, 1f)
         } else {
             AppLog.warn("Sound $effect skipped, not loaded yet")

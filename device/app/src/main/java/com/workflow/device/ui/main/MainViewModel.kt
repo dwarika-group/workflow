@@ -80,6 +80,7 @@ class MainViewModel @Inject constructor(
     private var cameraRetryJob: Job? = null
     private var captureJob: Job? = null
     private var abandonJob: Job? = null
+    private var holdJob: Job? = null
     private val setupFrames = mutableListOf<SetupFrame>()
     private val lighting = LightingDebouncer()
 
@@ -121,7 +122,6 @@ class MainViewModel @Inject constructor(
     }
 
     fun onResume() {
-        AppLog.info("Screen resumed")
         checkPermissions()
     }
 
@@ -192,7 +192,6 @@ class MainViewModel @Inject constructor(
             }
             if (index == 0) {
                 cancelScan()
-                AppLog.info("Face scan started")
                 scan = matchFace.start(viewModelScope)
             }
             val current = scan ?: return@launch
@@ -209,12 +208,10 @@ class MainViewModel @Inject constructor(
     }
 
     fun onFaceLost() {
-        AppLog.info("Face lost")
         viewModelScope.launch { cancelScan() }
     }
 
     fun onFacePresence(present: Boolean) {
-        AppLog.info(if (present) "Face entered the frame" else "Face left the frame")
         viewModelScope.launch {
             faceReleaseJob?.cancel()
             if (present) {
@@ -261,7 +258,7 @@ class MainViewModel @Inject constructor(
     fun onSetupFrame(frame: SetupFrame) {
         viewModelScope.launch {
             val session = local.value.setup ?: return@launch
-            if (session.processing || setupFrames.size >= SetupPolicy.MAX_FRAMES) return@launch
+            if (session.processing || session.paused || setupFrames.size >= SetupPolicy.MAX_FRAMES) return@launch
             setupFrames += frame
             if (setupFrames.size == 1) {
                 AppLog.info("Face setup capture started for ${session.suggestion.employeeName}")
@@ -288,6 +285,16 @@ class MainViewModel @Inject constructor(
         captureJob?.cancel()
         setupFrames.clear()
         local.update { it.copy(setup = it.setup?.copy(issue = issue, progress = 0f)) }
+        holdIssue()
+    }
+
+    private fun holdIssue() {
+        holdJob?.cancel()
+        local.update { it.copy(setup = it.setup?.copy(paused = true)) }
+        holdJob = viewModelScope.launch {
+            delay(FEEDBACK_DURATION.toMillis())
+            local.update { it.copy(setup = it.setup?.copy(paused = false, issue = null)) }
+        }
     }
 
     private suspend fun finishSetup() {
@@ -305,6 +312,7 @@ class MainViewModel @Inject constructor(
             is SetupResult.Failed -> {
                 AppLog.info("Face setup will restart: ${result.reason}")
                 local.update { it.copy(setup = it.setup?.copy(processing = false, progress = 0f, issue = KioskMessage.SetupFailed)) }
+                holdIssue()
             }
         }
     }
@@ -312,6 +320,7 @@ class MainViewModel @Inject constructor(
     private fun endSetup() {
         captureJob?.cancel()
         abandonJob?.cancel()
+        holdJob?.cancel()
         setupFrames.clear()
         local.update { it.copy(setup = null) }
     }
@@ -379,7 +388,6 @@ class MainViewModel @Inject constructor(
     }
 
     private fun showFeedback(message: KioskMessage) {
-        AppLog.info("Feedback: $message")
         feedbackJob?.cancel()
         local.update { it.copy(feedback = message) }
         feedbackJob = viewModelScope.launch {
@@ -390,7 +398,7 @@ class MainViewModel @Inject constructor(
 
     private fun checkPermissions() {
         val missing = permissions.missing()
-        AppLog.info("Permissions missing: ${missing.ifEmpty { "none" }}")
+        if (missing != local.value.missing) AppLog.info("Permissions missing: ${missing.ifEmpty { "none" }}")
         local.update { it.copy(missing = missing) }
         if (AppPermission.PRECISE_LOCATION !in missing) position.start()
     }
@@ -434,7 +442,7 @@ class MainViewModel @Inject constructor(
                 local.feedback == null && !local.cameraFailed && !local.processing &&
                 local.suggestion == null && local.setup == null,
             setupCaptureEnabled = permitted && mode == KioskMode.ATTENDANCE && located &&
-                local.feedback == null && !local.cameraFailed && local.setup?.processing == false,
+                local.feedback == null && !local.cameraFailed && local.setup?.processing == false && !local.setup.paused,
             setupProgress = local.setup?.progress,
             faceInView = permitted && mode == KioskMode.ATTENDANCE && !local.cameraFailed && local.faceInView,
             message = message,
@@ -492,6 +500,7 @@ class MainViewModel @Inject constructor(
         val processing: Boolean = false,
         val progress: Float = 0f,
         val issue: KioskMessage? = null,
+        val paused: Boolean = false,
     )
 
     private data class FailedQr(val raw: String, val retryAt: Instant?) {
@@ -506,7 +515,7 @@ class MainViewModel @Inject constructor(
         val CAMERA_RETRY: Duration = Duration.ofSeconds(3)
         val SCREENSAVER_AFTER: Duration = Duration.ofMinutes(5)
         val SETUP_ABANDON: Duration = Duration.ofSeconds(10)
-        private const val CAPTURE_TICKS = 50
+        const val CAPTURE_TICKS = 50
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
         private const val MINUTE_MILLIS = 60_000L
         const val MAX_PERMISSION_PROMPTS = 2
@@ -520,7 +529,6 @@ private fun describe(state: MainUiState): String = buildString {
     append(", faceScan=").append(state.faceScanEnabled)
     append(", faceInView=").append(state.faceInView)
     append(", setupCapture=").append(state.setupCaptureEnabled)
-    append(", setupProgress=").append(state.setupProgress)
     append(", screensaver=").append(state.screensaverOn)
     append(", videos=").append(state.screensavers.size)
     append(", message=").append(state.message)

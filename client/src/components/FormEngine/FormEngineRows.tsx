@@ -1,4 +1,5 @@
-import { Box, Stack } from '@mui/material';
+import { Stack } from '@mui/material';
+import { FieldRow } from 'components/FieldRow';
 import { groupIndicesByRow } from './FormEngine.model';
 import { FormField } from './Field';
 import type { FormFieldProps } from './Field';
@@ -14,16 +15,12 @@ export function FormEngineRows({ form, getFormFieldProps }: FormEngineRowsProps)
     return (
         <Stack spacing={APP_SPACING}>
             {groupIndicesByRow(form).map((group) => (
-                <Stack key={group.join('-')} direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                <FieldRow key={group.join('-')} columns={group.length}>
                     {group.map((index) => {
                         const field = form[index];
-                        return (
-                            <Box key={index} sx={{ flex: 1, minWidth: 0 }}>
-                                <FormField field={field} {...getFormFieldProps(index, field)} />
-                            </Box>
-                        );
+                        return <FormField key={index} field={field} {...getFormFieldProps(index, field)} />;
                     })}
-                </Stack>
+                </FieldRow>
             ))}
         </Stack>
     );

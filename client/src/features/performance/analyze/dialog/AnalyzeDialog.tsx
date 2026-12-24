@@ -1,5 +1,13 @@
 import { Stack } from '@mui/material';
-import { EmployeePicker, OptionPicker, DatePicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
+import {
+    EmployeePicker,
+    OptionPicker,
+    DatePicker,
+    ContentDialog,
+    ContentDialogState,
+    isFieldsValid,
+    FieldRow,
+} from 'components';
 import { RANGE_OPTIONS } from 'features/performance/analyze/utility/ranges';
 import type { RangeValue } from 'features/performance/analyze/utility/ranges';
 import type { AnalyzeDialogProps } from './AnalyzeDialog.types';
@@ -46,9 +54,8 @@ export function AnalyzeDialog(props: AnalyzeDialogProps) {
                     disabled={!canChangeEmployee}
                     options={employeeOptions}
                 />
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                <FieldRow>
                     <OptionPicker<RangeValue>
-                        sx={{ flex: 1 }}
                         options={RANGE_OPTIONS}
                         value={range.value}
                         onChange={handleRangeChange}
@@ -66,7 +73,7 @@ export function AnalyzeDialog(props: AnalyzeDialogProps) {
                         shouldDisableMonth={shouldDisableMonth}
                         showDaysOutsideCurrentMonth={!hideOutsideMonth}
                     />
-                </Stack>
+                </FieldRow>
             </Stack>
         </ContentDialog>
     );

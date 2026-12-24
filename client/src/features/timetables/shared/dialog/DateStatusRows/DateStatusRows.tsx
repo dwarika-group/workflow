@@ -1,9 +1,8 @@
 import type { KeyboardEvent } from 'react';
-import { Stack, Typography } from '@mui/material';
+import { Typography } from '@mui/material';
 import type { Dayjs } from 'dayjs';
-import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField } from 'components';
+import { OptionPicker, DatePicker, ContentDialogRowList, useContentDialogField, FieldRow } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
-import { APP_SPACING } from 'config/theme';
 import { MAX_TIMETABLE_DATES } from './DateStatusRows.model';
 import type { DateStatusRow, DateStatusRowsState } from './useDateStatusRows';
 
@@ -79,9 +78,8 @@ function DateStatusRowItem<S extends string>({
     };
 
     return (
-        <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
+        <FieldRow prefix>
             <OptionPicker<S>
-                sx={{ width: 112, flexShrink: 0 }}
                 options={statusOptions}
                 value={row.status}
                 onChange={(v) => onStatusChange(index, v)}
@@ -116,7 +114,7 @@ function DateStatusRowItem<S extends string>({
                     })}
                 />
             )}
-        </Stack>
+        </FieldRow>
     );
 }
 

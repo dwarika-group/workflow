@@ -1,5 +1,5 @@
 import { Box, CircularProgress, Link, TextField, Tooltip, Typography } from '@mui/material';
-import { OptionPicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
+import { OptionPicker, ContentDialog, ContentDialogState, isFieldsValid, FieldRow } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { DeviceDialogProps } from './DeviceDialog.types';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN } from '@shared/device-limits';
@@ -10,7 +10,7 @@ import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedIma
 import { APP_SPACING } from 'config/theme';
 
 export default function DeviceDialog(props: DeviceDialogProps) {
-    const { isOpen, onCancel } = props;
+    const { isOpen, forceEnable = false, onCancel } = props;
     const vm = useDeviceDialogViewModel(props);
     const {
         frozenMode,
@@ -48,6 +48,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                 frozenMode === 'view' ? 'Preview device' : frozenMode === 'create' ? 'Create device' : 'Modify device'
             }
             type={frozenMode === 'edit' ? 'modify' : 'create'}
+            skipDirtyCheck={forceEnable}
             confirmLabel="Save"
             onConfirm={isView ? undefined : handleSave}
             onCancel={onCancel}
@@ -81,7 +82,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                     {...fieldErrorProps(fieldErrors, 'name', false, '')}
                     slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
                 />
-                <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'flex-start' }}>
+                <FieldRow>
                     <OptionPicker
                         fullWidth
                         required={!isView}
@@ -101,7 +102,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         onChange={handleTimezoneChange}
                         {...fieldErrorProps(fieldErrors, 'timezone', false, '')}
                     />
-                </Box>
+                </FieldRow>
                 <DeviceDialogScreensavers vm={vm} />
                 {showQrCode && (
                     <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'center' }}>

@@ -1,12 +1,11 @@
 import { Box, InputAdornment, TextField } from '@mui/material';
 import type { KeyboardEvent } from 'react';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton, OptionPicker, ContentDialogRowList } from 'components';
+import { TooltipButton, OptionPicker, ContentDialogRowList, FieldRow } from 'components';
 import type { AddressEntry } from 'providers/EmployeeProvider';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { ADDRESS_TYPE_OPTIONS, ADDRESS_LIST_MAX_HEIGHT } from './EmployeeDialog.model';
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
-import { APP_SPACING } from 'config/theme';
 
 function AddressRowFields({
     value,
@@ -36,8 +35,8 @@ function AddressRowFields({
     const addressError = !!error && !value.address.trim();
 
     return (
-        <Box sx={{ display: 'flex', gap: APP_SPACING, flex: 1 }}>
-            <Box sx={{ width: 112, flexShrink: 0 }}>
+        <FieldRow prefix sx={{ flex: 1 }}>
+            <Box>
                 <OptionPicker
                     disabled={disabled}
                     options={ADDRESS_TYPE_OPTIONS}
@@ -56,7 +55,6 @@ function AddressRowFields({
                 disabled={disabled}
                 inputRef={inputRef}
                 {...fieldErrorProps(serverErrors, 'address', addressError, 'Please enter an address.')}
-                sx={{ flex: 1 }}
                 slotProps={{
                     htmlInput: { maxLength: 300 },
                     input: {
@@ -77,7 +75,7 @@ function AddressRowFields({
                 onChange={(e) => onChange({ ...value, address: e.target.value })}
                 onKeyDown={onKeyDown}
             />
-        </Box>
+        </FieldRow>
     );
 }
 

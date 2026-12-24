@@ -1,5 +1,13 @@
 import { Box, Stack } from '@mui/material';
-import { EmployeePicker, OptionPicker, YearPicker, ContentDialog, ContentDialogState, isFieldsValid } from 'components';
+import {
+    EmployeePicker,
+    OptionPicker,
+    YearPicker,
+    ContentDialog,
+    ContentDialogState,
+    isFieldsValid,
+    FieldRow,
+} from 'components';
 import type { FilterDialogProps } from './FilterDialog.types';
 import { MONTH_OPTIONS } from './FilterDialog.model';
 import { useFilterDialogViewModel } from './FilterDialog.viewmodel';
@@ -36,13 +44,7 @@ export default function FilterDialog(props: FilterDialogProps) {
                 initialRef={initialRef}
             />
             <Stack spacing={APP_SPACING}>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        flexDirection: { xs: 'column', sm: 'row' },
-                        gap: APP_SPACING,
-                    }}
-                >
+                <FieldRow>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                         <OptionPicker
                             fullWidth
@@ -66,14 +68,8 @@ export default function FilterDialog(props: FilterDialogProps) {
                             disabled={!canChangeEmployee}
                         />
                     </Box>
-                </Box>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        flexDirection: { xs: 'column', sm: 'row' },
-                        gap: APP_SPACING,
-                    }}
-                >
+                </FieldRow>
+                <FieldRow>
                     <OptionPicker
                         fullWidth
                         required
@@ -83,7 +79,7 @@ export default function FilterDialog(props: FilterDialogProps) {
                         onChange={setMonth}
                     />
                     <YearPicker fullWidth required value={year} onChange={setYear} />
-                </Box>
+                </FieldRow>
             </Stack>
         </ContentDialog>
     );

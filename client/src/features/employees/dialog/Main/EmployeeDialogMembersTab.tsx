@@ -10,6 +10,7 @@ import {
     PhoneNumberPicker,
     DatePicker,
     ContentDialogRowList,
+    FieldRow,
 } from 'components';
 import type { MemberEntry } from 'providers/EmployeeProvider';
 import { fieldErrorProps } from 'utils/fieldErrors';
@@ -24,7 +25,6 @@ import {
     memberEmailInvalid,
 } from './EmployeeDialog.model';
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
-import { APP_SPACING } from 'config/theme';
 
 function MemberRowFields({
     value,
@@ -79,7 +79,7 @@ function MemberRowFields({
                 : 'Enter a valid phone number.');
 
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: APP_SPACING, flex: 1 }}>
+        <FieldRow sx={{ flex: 1 }}>
             <OptionPicker
                 disabled={disabled}
                 options={MEMBER_TYPE_OPTIONS}
@@ -239,7 +239,7 @@ function MemberRowFields({
                 onChange={(e) => onChange({ ...value, email: e.target.value })}
                 onKeyDown={onKeyDown}
             />
-        </Box>
+        </FieldRow>
     );
 }
 

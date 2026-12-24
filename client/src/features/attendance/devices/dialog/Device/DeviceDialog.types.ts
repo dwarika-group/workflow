@@ -32,6 +32,7 @@ export interface DeviceDialogProps {
     initialData?: AttendanceDevice | null;
     initialCreateData?: DeviceInitialForm | null;
     initialScreensaverFiles?: Record<number, File>;
+    forceEnable?: boolean;
     serverFieldErrors?: Record<string, string[]>;
     onConfirm?: (payload: DeviceSavePayload) => void;
     onCancel: () => void;

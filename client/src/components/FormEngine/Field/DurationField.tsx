@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { Stack } from '@mui/material';
-import { OptionPicker } from 'components';
+import { OptionPicker, FieldRow } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS, toMinutes, fromMinutes } from '../duration';
 import type { DurationUnit } from '../duration';
 import type { FormFieldConfig } from '../FormEngine.types';
-import { APP_SPACING } from 'config/theme';
 
 export interface DurationFieldProps {
     field: FormFieldConfig;
@@ -31,7 +29,7 @@ export function DurationField({ field, value, error, disabled, onChange }: Durat
     };
 
     return (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING} sx={{ flex: 1, minWidth: 0 }}>
+        <FieldRow sx={{ flex: 1, minWidth: 0 }}>
             <OptionPicker
                 fullWidth
                 options={UNIT_OPTIONS}
@@ -52,6 +50,6 @@ export function DurationField({ field, value, error, disabled, onChange }: Durat
                 error={!!error}
                 helperText={error}
             />
-        </Stack>
+        </FieldRow>
     );
 }

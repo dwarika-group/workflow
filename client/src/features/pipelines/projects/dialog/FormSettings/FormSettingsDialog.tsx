@@ -4,7 +4,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircleTwoTone';
 import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
-import { DatePicker, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { DatePicker, TooltipButton, SectionLabel, SettingToggleRow, FieldRow } from 'components';
 import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import { ContentDialog, ContentDialogState } from 'components';
 import { FORM_PASSWORD_MAX_CHARS } from 'features/chainlists/shared/utility/formPassword';
@@ -204,13 +204,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                     />
                                 </Collapse>
                                 <Collapse in={limitsEnabled} unmountOnExit>
-                                    <Box
-                                        sx={{
-                                            display: 'grid',
-                                            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
-                                            gap: APP_SPACING,
-                                        }}
-                                    >
+                                    <FieldRow>
                                         <TextField
                                             fullWidth
                                             label="Serial Number Limit"
@@ -265,7 +259,7 @@ export default function FormSettingsDialog(props: FormSettingsDialogProps) {
                                                 },
                                             }}
                                         />
-                                    </Box>
+                                    </FieldRow>
                                 </Collapse>
                             </Stack>
                             <Divider />

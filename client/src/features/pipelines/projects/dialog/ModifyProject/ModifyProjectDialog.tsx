@@ -1,5 +1,5 @@
 import { Collapse, Stack, TextField } from '@mui/material';
-import { ContentDialog, ContentDialogState, isFieldsValid, EmployeePicker, OptionPicker } from 'components';
+import { ContentDialog, ContentDialogState, isFieldsValid, EmployeePicker, OptionPicker, FieldRow } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { ModifyProjectDialogProps, ProjectDoerMode } from './ModifyProjectDialog.types';
 import { NAME_MIN_CHARS, NAME_MAX_CHARS } from 'features/pipelines/projects/dialog/Project/ProjectDialog.model';
@@ -55,7 +55,7 @@ export default function ModifyProjectDialog(props: ModifyProjectDialogProps) {
                 initialRef={initialRef}
             />
             <Stack>
-                <Stack direction="row" spacing={APP_SPACING}>
+                <FieldRow>
                     <TextField
                         required
                         label="Name"
@@ -84,7 +84,7 @@ export default function ModifyProjectDialog(props: ModifyProjectDialogProps) {
                         value={doerMode}
                         onChange={handleDoerModeChange}
                     />
-                </Stack>
+                </FieldRow>
                 <Collapse in={doerListEnabled} unmountOnExit>
                     <Stack sx={{ pt: APP_SPACING }}>
                         <EmployeePicker

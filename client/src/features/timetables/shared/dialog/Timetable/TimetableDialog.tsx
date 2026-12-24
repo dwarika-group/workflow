@@ -14,7 +14,8 @@ export default function TimetableDialog(props: TimetableDialogProps) {
         <ContentDialog
             isOpen={isOpen}
             title={title}
-            type={forceEnable ? 'create' : 'modify'}
+            type="modify"
+            skipDirtyCheck={forceEnable}
             onCancel={onCancel}
             onConfirm={() => onConfirm(value)}
         >

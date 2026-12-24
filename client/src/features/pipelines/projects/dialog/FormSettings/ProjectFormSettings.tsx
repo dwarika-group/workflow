@@ -39,7 +39,7 @@ export default function ProjectFormSettings({
                             form={entry.form}
                             formSetting={instance.restored ?? baseline}
                             baseline={baseline}
-                            forceEnable={instance.restored !== null}
+                            forceEnable={instance.forceEnable}
                             canEdit={canEdit}
                             onSaveSettings={(setting) => save(setting, instance, close)}
                             onCancel={close}

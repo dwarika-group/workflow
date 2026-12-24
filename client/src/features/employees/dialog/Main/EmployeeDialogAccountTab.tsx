@@ -1,12 +1,11 @@
 import { Box, InputAdornment, TextField } from '@mui/material';
 import type { KeyboardEvent } from 'react';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton, OptionPicker, ContentDialogRowList } from 'components';
+import { TooltipButton, OptionPicker, ContentDialogRowList, FieldRow } from 'components';
 import type { AccountEntry } from 'providers/EmployeeProvider';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { ACCOUNT_TYPE_OPTIONS, ACCOUNT_LIST_MAX_HEIGHT } from './EmployeeDialog.model';
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
-import { APP_SPACING } from 'config/theme';
 
 const IFSC_MAX_LENGTH = 50;
 
@@ -44,7 +43,7 @@ function AccountRowFields({
     const ifscBlankError = !!error && !value.ifsc_no.trim();
 
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: APP_SPACING, flex: 1 }}>
+        <FieldRow sx={{ flex: 1 }}>
             <OptionPicker
                 disabled={disabled}
                 options={ACCOUNT_TYPE_OPTIONS}
@@ -140,7 +139,7 @@ function AccountRowFields({
                 onChange={(e) => onChange({ ...value, branch_city: e.target.value })}
                 onKeyDown={onKeyDown}
             />
-        </Box>
+        </FieldRow>
     );
 }
 

@@ -16,6 +16,7 @@ export interface FormSettingsInstance {
     blueprintId: string;
     frozenEntry: ProjectFormEntry;
     restored: FormSettingDraft | null;
+    forceEnable: boolean;
 }
 
 export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) {
@@ -58,7 +59,7 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
             delete next[record.id];
             return next;
         });
-        dialog.open({ project: record, blueprintId: id, frozenEntry: form, restored: null });
+        dialog.open({ project: record, blueprintId: id, frozenEntry: form, restored: null, forceEnable: false });
     };
 
     const save = (setting: FormSettingDraft, instance: FormSettingsInstance, close: () => void) => {
@@ -101,7 +102,13 @@ export function useProjectFormSettings(canWrite: boolean, writeLocked: boolean) 
             },
             settle: clearPending,
             reopen: () =>
-                dialog.open({ ...instance, project: projectOf(instance), frozenEntry: entry, restored: setting }),
+                dialog.open({
+                    ...instance,
+                    project: projectOf(instance),
+                    frozenEntry: entry,
+                    restored: setting,
+                    forceEnable: true,
+                }),
         });
     };
 

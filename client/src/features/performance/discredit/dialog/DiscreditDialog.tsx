@@ -1,13 +1,12 @@
 import type { KeyboardEvent } from 'react';
-import { InputAdornment, Stack, TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton } from 'components';
+import { TooltipButton, FieldRow } from 'components';
 import { OptionPicker, ContentDialog, ContentDialogRowList, useContentDialogField, DirtyReporter } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { DiscreditDialogProps, DiscreditInput } from './DiscreditDialog.types';
 import { POINT_OPTIONS, MIN_NOTE_CHARS } from './DiscreditDialog.model';
 import { useDiscreditDialogViewModel } from './DiscreditDialog.viewmodel';
-import { APP_SPACING } from 'config/theme';
 
 interface DiscreditRowProps {
     index: number;
@@ -37,9 +36,8 @@ function DiscreditRow({
     useContentDialogField(input.text.trim().length >= MIN_NOTE_CHARS);
 
     return (
-        <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
+        <FieldRow prefix>
             <OptionPicker<number>
-                sx={{ width: 112, flexShrink: 0 }}
                 options={POINT_OPTIONS}
                 value={input.points}
                 onChange={(v) => onPointsChange(index, v)}
@@ -82,7 +80,7 @@ function DiscreditRow({
                     },
                 }}
             />
-        </Stack>
+        </FieldRow>
     );
 }
 

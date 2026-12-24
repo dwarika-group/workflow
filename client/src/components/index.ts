@@ -93,6 +93,9 @@ export { TooltipButton } from './TooltipButton';
 export { OverlayIcon } from './OverlayIcon';
 export type { TooltipButtonProps } from './TooltipButton';
 
+export { FieldRow, FIELD_PREFIX_WIDTH } from './FieldRow';
+export type { FieldRowProps } from './FieldRow';
+
 export { SectionLabel } from './SectionLabel';
 export type { SectionLabelProps } from './SectionLabel';
 

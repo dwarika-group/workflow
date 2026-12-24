@@ -1,9 +1,8 @@
 import { useRef } from 'react';
 import type { KeyboardEvent } from 'react';
-import { InputAdornment, Stack, TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton } from 'components';
-import { APP_SPACING } from 'config/theme';
+import { TooltipButton, FieldRow } from 'components';
 
 interface LabeledTextRowProps {
     index: number;
@@ -52,14 +51,13 @@ export default function LabeledTextRow({
     const scrollLeftRef = useRef(0);
 
     return (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
+        <FieldRow prefix>
             <TextField
                 label={`Label ${index + 1}`}
                 placeholder={labelPlaceholder}
                 disabled={disabled}
                 error={labelError}
                 helperText={labelMessage ?? ''}
-                sx={{ width: { xs: '100%', sm: 112 }, flexShrink: { sm: 0 } }}
                 value={label}
                 onChange={(e) => onLabelChange(e.target.value)}
                 onKeyDown={(e) => onKeyDown(e, index)}
@@ -108,6 +106,6 @@ export default function LabeledTextRow({
                     },
                 }}
             />
-        </Stack>
+        </FieldRow>
     );
 }

@@ -6,7 +6,7 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'utils/dayjs';
 import { TIMEZONE } from 'config/env';
 import type { Dayjs } from 'dayjs';
-import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow, FieldRow } from 'components';
 import { OptionPicker, PhoneNumberPicker, NationalityPicker, DatePicker } from 'components';
 import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import type { Permission } from 'providers/AuthProvider';
@@ -147,7 +147,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
 
             <Box>
                 <SectionLabel>Basic Information</SectionLabel>
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: APP_SPACING }}>
+                <FieldRow>
                     <TextField
                         data-field="name"
                         required={!isView}
@@ -296,21 +296,12 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             clearDupError('email');
                         }}
                     />
-                </Box>
+                </FieldRow>
             </Box>
 
-            <Box sx={{ containerType: 'inline-size' }}>
+            <Box>
                 <SectionLabel>Office Timings</SectionLabel>
-                <Box
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: '1fr',
-                        '@container (min-width: 36rem)': {
-                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                        },
-                        gap: APP_SPACING,
-                    }}
-                >
+                <FieldRow columns={3}>
                     <Box
                         data-field="start_time"
                         sx={{
@@ -423,12 +414,12 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             )}
                         />
                     </Box>
-                </Box>
+                </FieldRow>
             </Box>
 
             <Box>
                 <SectionLabel>Personal Information</SectionLabel>
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: APP_SPACING }}>
+                <FieldRow>
                     <Box data-field="birth_date">
                         <DatePicker
                             label="Date of Birth"
@@ -486,7 +477,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                             {...fieldErrorProps(dupErrors, 'religion', false, '')}
                         />
                     </Box>
-                </Box>
+                </FieldRow>
             </Box>
 
             {!isView && (

@@ -149,6 +149,7 @@ export default function AttendanceLayout() {
                                     initialData={live}
                                     initialCreateData={instance.createData}
                                     initialScreensaverFiles={instance.pendingScreensaverFiles}
+                                    forceEnable={instance.forceEnable}
                                     serverFieldErrors={instance.serverErrors}
                                     onConfirm={(payload) => handleDeviceConfirm(instance, close, payload)}
                                     onCancel={close}

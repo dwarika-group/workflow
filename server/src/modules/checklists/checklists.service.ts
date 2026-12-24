@@ -263,11 +263,7 @@ export const createTasks = async (assignerId: string, items: CreateItem[], isWri
     ]);
 
     await notifyChecklistTasks(
-        results.flatMap((result) =>
-            result.type === 'task' && !result.data.completed_at && result.data.doer_id !== assignerId
-                ? [result.data]
-                : [],
-        ),
+        results.flatMap((result) => (result.type === 'task' && !result.data.completed_at ? [result.data] : [])),
     );
 
     return { results, analyzeEmployeeIds: [...analyzeEmployeeIds] };

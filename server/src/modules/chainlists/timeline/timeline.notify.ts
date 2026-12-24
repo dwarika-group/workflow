@@ -3,8 +3,7 @@ import { taskReminderRecipientWhere } from 'modules/checklists/reminder.constant
 import { notificationSubject } from 'util/notificationSubject.util';
 import logger from 'util/logger.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
-import { createCalendar, dutyHoursToday, loadHalfDays, loadSchedule } from 'util/office.util';
-import { toZonedUTCDay, isWithinWorkingHours } from 'util/timezone.util';
+import { createDndCheck, loadSchedule } from 'util/office.util';
 
 interface NotifyMessageInput {
     blueprintName: string;
@@ -31,9 +30,8 @@ export const notifyDoers = async ({
 }: NotifyDoersInput): Promise<void> => {
     if (!doerIds || doerIds.length === 0) return;
 
-    const today = toZonedUTCDay(new Date());
-    const cal = await createCalendar();
-    if (cal.isOfficeClosed(today)) return;
+    const dnd = await createDndCheck();
+    if (dnd.officeClosed) return;
 
     const doers = await prisma.employee.findMany({
         where: { ...taskReminderRecipientWhere, id: { in: doerIds } },
@@ -42,16 +40,12 @@ export const notifyDoers = async ({
     if (doers.length === 0) return;
 
     const text = buildNotifyMessage({ blueprintName, projectName, stepName, serialNumber });
-    const halfDays = await loadHalfDays(today);
 
     await Promise.all(
         doers.map(async ({ id: doerId }) => {
             try {
                 const schedule = await loadSchedule(doerId);
-                if (!schedule?.phone || !schedule.start_time || !schedule.working_hours) return;
-                const dutyHours = dutyHoursToday(doerId, schedule.working_hours, halfDays);
-                if (!isWithinWorkingHours(schedule.start_time, dutyHours)) return;
-                if (await cal.isOnLeave(doerId, today)) return;
+                if (!schedule?.phone || !(await dnd.isOnDuty(doerId, schedule))) return;
 
                 await enqueueNotification({
                     text,

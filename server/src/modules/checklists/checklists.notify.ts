@@ -1,22 +1,29 @@
 import { prisma } from 'config/database.config';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { notificationSubject } from 'util/notificationSubject.util';
+import { createDndCheck } from 'util/office.util';
 import logger from 'util/logger.util';
 import { taskReminderRecipientWhere } from './reminder.constants';
 
 export async function notifyChecklistTasks(
-    tasks: readonly { name: string; doer_id: string }[],
+    tasks: readonly { name: string; doer_id: string; assigner_id: string }[],
     type: 'Assigned' | 'Revision' = 'Assigned',
 ): Promise<void> {
-    if (!tasks.length) return;
+    const delegated = tasks.filter((task) => task.doer_id !== task.assigner_id);
+    if (!delegated.length) return;
     try {
+        const dnd = await createDndCheck();
+        if (dnd.officeClosed) return;
         const recipients = await prisma.employee.findMany({
-            where: { ...taskReminderRecipientWhere, id: { in: [...new Set(tasks.map((task) => task.doer_id))] } },
-            select: { id: true, phone_code: true, phone: true, email: true },
+            where: { ...taskReminderRecipientWhere, id: { in: [...new Set(delegated.map((task) => task.doer_id))] } },
+            select: { id: true, phone_code: true, phone: true, email: true, start_time: true, working_hours: true },
         });
-        const recipientsById = new Map(recipients.map((recipient) => [recipient.id, recipient]));
+        const onDuty = await Promise.all(recipients.map((recipient) => dnd.isOnDuty(recipient.id, recipient)));
+        const recipientsById = new Map(
+            recipients.filter((_, index) => onDuty[index]).map((recipient) => [recipient.id, recipient]),
+        );
         await Promise.all(
-            tasks.map(async (task) => {
+            delegated.map(async (task) => {
                 const recipient = recipientsById.get(task.doer_id);
                 if (!recipient) return;
                 await enqueueNotification({

@@ -1,5 +1,5 @@
 import { prisma } from 'config/database.config';
-import { toZonedUTCDay, toZonedDateKey } from 'util/timezone.util';
+import { toZonedUTCDay, toZonedDateKey, isWithinWorkingHours } from 'util/timezone.util';
 import { dropCached, readCached } from 'util/cacheBuild.util';
 import { LEAVE_CALENDAR_KEY, OFFICE_CALENDAR_KEY } from 'modules/timetables/timetables.constants';
 import { EMPLOYEE_SCHEDULE_KEY } from 'modules/employees/employees.constants';
@@ -172,3 +172,27 @@ export const loadHalfDays = async (day: Date): Promise<HalfDays> => {
 
 export const dutyHoursToday = (employeeId: string, workingHours: number, halfDays: HalfDays): number =>
     halfDays.officeHalfDay || halfDays.halfDayLeaveIds.has(employeeId) ? workingHours / 2 : workingHours;
+
+export interface DndCheck {
+    officeClosed: boolean;
+    isOnDuty: (
+        employeeId: string,
+        schedule: Pick<EmployeeSchedule, 'start_time' | 'working_hours'>,
+    ) => Promise<boolean>;
+}
+
+export const createDndCheck = async (now: Date = new Date()): Promise<DndCheck> => {
+    const today = toZonedUTCDay(now);
+    const cal = await createCalendar();
+    const officeClosed = cal.isOfficeClosed(today);
+    const halfDays = officeClosed ? null : await loadHalfDays(today);
+    return {
+        officeClosed,
+        isOnDuty: async (employeeId, { start_time, working_hours }) =>
+            !!halfDays &&
+            !!start_time &&
+            !!working_hours &&
+            isWithinWorkingHours(start_time, dutyHoursToday(employeeId, working_hours, halfDays), now) &&
+            !(await cal.isOnLeave(employeeId, today)),
+    };
+};

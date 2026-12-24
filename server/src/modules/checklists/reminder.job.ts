@@ -2,8 +2,8 @@ import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import logger from 'util/logger.util';
 import { scheduleByDeadline } from 'job/manager.job';
-import { createCalendar, dutyHoursToday, loadHalfDays } from 'util/office.util';
-import { toZonedUTCDay, isWithinWorkingHours, zonedDateParts, fromZonedWallClock } from 'util/timezone.util';
+import { createDndCheck } from 'util/office.util';
+import { zonedDateParts, fromZonedWallClock } from 'util/timezone.util';
 import { loadPendingReminderCount, loadReminderEmployees } from './reminder.model';
 
 const REMINDER_INTERVAL_HOURS = 3;
@@ -28,25 +28,19 @@ export const run = async (now = new Date()): Promise<void> => {
     const deliveryDeadline = Math.floor(now.getTime() / 60_000) * 60_000 + HOUR_MS;
     if (Date.now() >= deliveryDeadline) return;
 
-    const today = toZonedUTCDay(now);
     const employees = await loadReminderEmployees();
     if (employees.length === 0) return;
 
-    const cal = await createCalendar();
-    if (cal.isOfficeClosed(today)) {
+    const dnd = await createDndCheck(now);
+    if (dnd.officeClosed) {
         logger.info('[ReminderJob] Office is closed today — skipping.');
         return;
     }
 
-    const halfDays = await loadHalfDays(today);
-
     for (const schedule of employees) {
         try {
             const { id } = schedule;
-            if (!schedule.phone || !schedule.start_time || !schedule.working_hours) continue;
-            const dutyHours = dutyHoursToday(id, schedule.working_hours, halfDays);
-            if (!isWithinWorkingHours(schedule.start_time, dutyHours, now)) continue;
-            if (await cal.isOnLeave(id, today)) continue;
+            if (!schedule.phone || !(await dnd.isOnDuty(id, schedule))) continue;
 
             const count = await loadPendingReminderCount(id);
             if (count === 0) continue;

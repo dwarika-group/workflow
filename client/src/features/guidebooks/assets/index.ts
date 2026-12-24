@@ -145,7 +145,7 @@ const guides: GuideDefinition[] = [
             'Store files in the new Storage module, preview Office, code and notebook files, and set up faces on attendance devices.',
         date: '26-12-2026',
         file: 'release-8.md',
-        changes: 57,
+        changes: 56,
         type: 'changelog',
     },
     {

@@ -21,7 +21,6 @@
 - File previews open code and config files, such as scripts, web pages, JSON, YAML, SQL and files named **Dockerfile** or **Makefile**, with coloured highlighting.
 - File previews open Jupyter notebooks, showing text cells, code cells and their outputs, including pictures and error messages.
 - File previews play audio such as MP3, WAV, M4A, OGG and FLAC, and accept more photo (PNG, JPG, GIF, SVG, AVIF, BMP, ICO) and video (WebM, MOV, M4V) formats.
-- Videos and audio have a seek bar with the current time and the full length.
 - With one file open, the arrow keys and **Page Up** / **Page Down** move between its pages, sheets or slides.
 
 - Each attendance device has an **Enabled** or **Disabled** **Status**, next to **Name** in the device dialog, and the device list can be searched by status.

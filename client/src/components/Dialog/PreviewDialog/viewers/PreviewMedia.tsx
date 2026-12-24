@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Box, Slider, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import PlayIcon from '@mui/icons-material/PlayArrowTwoTone';
 import PauseIcon from '@mui/icons-material/PauseTwoTone';
 import MusicIcon from '@mui/icons-material/MusicNoteTwoTone';
@@ -9,14 +9,11 @@ import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedIma
 import { PLAY_BUTTON_SX } from '../PreviewDialog.model';
 import { PREVIEW_FRAME_SX } from './previewFrame';
 import { PreviewError } from './PreviewError';
-import { formatMediaTime } from './mediaTime';
 
 export function PreviewMedia({ file, kind }: { file: ResolvedPreviewFile; kind: 'video' | 'audio' }) {
     const mediaRef = useRef<HTMLVideoElement & HTMLAudioElement>(null);
     const [broken, setBroken] = useState(false);
     const [playing, setPlaying] = useState(false);
-    const [time, setTime] = useState(0);
-    const [duration, setDuration] = useState(0);
     if (broken) return <PreviewError file={file} />;
 
     const toggle = () => {
@@ -26,13 +23,6 @@ export function PreviewMedia({ file, kind }: { file: ResolvedPreviewFile; kind: 
         else media.pause();
     };
 
-    const seek = (value: number) => {
-        const media = mediaRef.current;
-        if (!media || !Number.isFinite(media.duration)) return;
-        media.currentTime = value;
-        setTime(value);
-    };
-
     const mediaEvents = {
         src: file.src,
         preload: 'metadata',
@@ -40,9 +30,6 @@ export function PreviewMedia({ file, kind }: { file: ResolvedPreviewFile; kind: 
         onPause: () => setPlaying(false),
         onEnded: () => setPlaying(false),
         onError: () => setBroken(true),
-        onTimeUpdate: () => setTime(mediaRef.current?.currentTime ?? 0),
-        onLoadedMetadata: () => setDuration(mediaRef.current?.duration ?? 0),
-        onDurationChange: () => setDuration(mediaRef.current?.duration ?? 0),
     } as const;
 
     const isAudio = kind === 'audio';
@@ -52,8 +39,7 @@ export function PreviewMedia({ file, kind }: { file: ResolvedPreviewFile; kind: 
             sx={{
                 ...(isAudio ? PREVIEW_FRAME_SX : { position: 'relative', height: '100%', borderRadius: 1 }),
                 overflow: 'hidden',
-                '&:hover .preview-play, &:focus-within .preview-play, &:hover .preview-seek, &:focus-within .preview-seek':
-                    { opacity: 1 },
+                '&:hover .preview-play, &:focus-within .preview-play': { opacity: 1 },
             }}
         >
             {isAudio ? (
@@ -122,40 +108,6 @@ export function PreviewMedia({ file, kind }: { file: ResolvedPreviewFile; kind: 
                         {playing ? <PauseIcon /> : <PlayIcon />}
                     </TooltipButton>
                 </OverlayIcon>
-            </Box>
-            <Box
-                className="preview-seek"
-                sx={(theme) => ({
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    zIndex: 10,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
-                    px: 2,
-                    py: 0.5,
-                    color: 'common.white',
-                    background: 'linear-gradient(transparent, rgba(0, 0, 0, 0.6))',
-                    opacity: isAudio || !playing ? 1 : 0,
-                    transition: theme.transitions.create('opacity'),
-                })}
-            >
-                <Slider
-                    size="small"
-                    aria-label="seek"
-                    min={0}
-                    max={duration || 0}
-                    step={0.1}
-                    value={Math.min(time, duration || 0)}
-                    disabled={!duration}
-                    onChange={(_, value) => seek(value as number)}
-                    sx={{ color: 'common.white', flex: 1 }}
-                />
-                <Typography variant="caption" sx={{ flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
-                    {`${formatMediaTime(time)} / ${formatMediaTime(duration)}`}
-                </Typography>
             </Box>
         </Box>
     );

@@ -7,7 +7,6 @@ import {
 } from 'providers/PreviewProvider/previewKinds';
 import { fillsPreviewWidth, previewMenuItems } from 'components/Dialog/PreviewDialog/PreviewDialog.model';
 import { buildSheetGrid, SHEET_COLS_MAX, SHEET_ROWS_MAX } from 'components/Dialog/PreviewDialog/viewers/sheetGrid';
-import { formatMediaTime } from 'components/Dialog/PreviewDialog/viewers/mediaTime';
 import type { ResolvedPreviewFile } from 'providers/PreviewProvider/PreviewProvider.types';
 
 const resolved = (over: Partial<ResolvedPreviewFile>): ResolvedPreviewFile => ({
@@ -127,14 +126,5 @@ describe('buildSheetGrid', () => {
         expect(grid.columns).toHaveLength(SHEET_COLS_MAX);
         expect(grid.columns[0]).toBe(2);
         expect(grid.truncated).toBe(true);
-    });
-});
-
-describe('formatMediaTime', () => {
-    it('formats minutes and hours', () => {
-        expect(formatMediaTime(0)).toBe('0:00');
-        expect(formatMediaTime(65.4)).toBe('1:05');
-        expect(formatMediaTime(3725)).toBe('1:02:05');
-        expect(formatMediaTime(Number.NaN)).toBe('0:00');
     });
 });

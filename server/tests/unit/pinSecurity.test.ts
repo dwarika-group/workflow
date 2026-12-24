@@ -42,7 +42,22 @@ vi.mock('config/database.config', () => ({
                           note: null,
                       }
                     : null,
-            findMany: async () => (fake.employee ? [{ id: fake.employee.id, activities: [] }] : []),
+            findMany: async ({ select }: { select?: { settings?: unknown } } = {}) =>
+                fake.employee
+                    ? [
+                          select?.settings
+                              ? {
+                                    ...fake.employee,
+                                    name: 'Employee',
+                                    designation: 'Tester',
+                                    records: [],
+                                    settings: [],
+                                    permissions: [],
+                                    activities: [],
+                                }
+                              : { id: fake.employee.id, activities: [] },
+                      ]
+                    : [],
             updateMany: async ({
                 where,
                 data,
@@ -777,12 +792,12 @@ describe('authenticated self PIN HTTP routes', () => {
         expect(fake.values.get('v1:authenticate:pin:attempts:self')).toBe('1');
     });
 
-    it('returns only the employee ID on session refresh and reads current PIN metadata from the employee API', async () => {
+    it('returns the registry profile with current PIN metadata on session refresh', async () => {
         const { readSessionEmployee } = await import('modules/employees/employees.service');
         const refresh = await request('/token/refresh', {});
         expect(refresh.response.status).toBe(200);
-        expect(refresh.body.data).toMatchObject({ employee_id: 'self' });
-        expect(refresh.body.data).not.toHaveProperty('employee');
+        expect(refresh.body.data.employee).toMatchObject({ id: 'self', locked_at: initialVersion.toISOString() });
+        expect(refresh.body.data).not.toHaveProperty('employee_id');
         const account = {
             id: 'self',
             name: 'Employee',
@@ -797,6 +812,11 @@ describe('authenticated self PIN HTTP routes', () => {
             locked_at: initialVersion.toISOString(),
         });
         fake.employee!.pin_hash = null;
+        const { refreshCachedItems } = await import('util/cacheItems.util');
+        const { EMPLOYEE_ITEM_KEY } = await import('modules/employees/employees.constants');
+        const { findRegistryByIds } = await import('modules/employees/employees.model');
+        const { shapeListEmployee } = await import('modules/employees/employees.view');
+        await refreshCachedItems(EMPLOYEE_ITEM_KEY, ['self'], findRegistryByIds, shapeListEmployee);
         const afterRemoval = await readSessionEmployee(account);
         expect(afterRemoval).not.toHaveProperty('locked_at');
         const encoded = JSON.stringify(refresh.body);

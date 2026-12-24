@@ -8,10 +8,7 @@ import { signout, refreshAccessToken } from './token.service';
 export const refreshToken = async (req: Request, res: Response) => {
     const result = await refreshAccessToken(req.user!, req.decoded!);
     setAccessCookie(res, result.auth.access_token);
-    return sendSuccess(res)
-        .message('Token refreshed successfully.')
-        .data({ employee_id: result.employee_id, permissions: result.permissions })
-        .send();
+    return sendSuccess(res).message('Token refreshed successfully.').data({ employee: result.employee }).send();
 };
 
 export const revokeToken = async (req: Request, res: Response) => {

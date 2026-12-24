@@ -89,8 +89,9 @@ describe('OTP replacement and quotas', () => {
             await issueOtp(phone);
             expect(sent.find((message) => message.phone === phone)?.subject).toBe('Signin OTP — Example Org');
             const result = await signinWithOtp(phone, (await codeOf(phone))!);
-            expect(result.data.employee_id).toBe(employeeId);
-            expect(result.data).not.toHaveProperty('employee');
+            expect(result.data.employee).toMatchObject({ id: employeeId, note: expect.any(String) });
+            expect(result.data.employee).toHaveProperty('storage');
+            expect(result.data).not.toHaveProperty('employee_id');
             expect(result.auth.access_token).toBeTruthy();
             expect(result.auth.refresh_token).toBeTruthy();
             await expect(issueOtp(phone)).resolves.toHaveProperty('expiresAt');

@@ -1,5 +1,4 @@
 import { invalidatePerformanceSearches } from 'modules/performance/performance.cache';
-import { pinStatus } from 'modules/authenticate/pin/pin.service';
 import { buildYearWhere } from 'util/search.util';
 import { invalidateChainlistPeopleSearches } from 'modules/chainlists/chainlists.cache';
 import { Prisma } from '@prisma/client';
@@ -8,6 +7,7 @@ import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
 import { dropCached, dropCachedPattern, readCached } from 'util/cacheBuild.util';
 import { err } from 'util/errors.util';
 import { cacheAsideList } from 'util/list.util';
+import { readCachedItems } from 'util/cacheItems.util';
 import {
     EMPLOYEES_LIST_KEY,
     EMPLOYEES_LIST_PATTERN,
@@ -71,7 +71,13 @@ import {
     clearDocumentRecordFile,
     updateNoteRow,
 } from './employees.model';
-import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithImages } from './employees.view';
+import {
+    shapeEmployee,
+    shapeListEmployee,
+    shapeSocketEmployee,
+    shapeSocketEmployeeWithImages,
+    withoutPrivateFields,
+} from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
 
 type PermissionRowInput = { name: ModuleName; status: 'READ' | 'WRITE'; amount: number | null };
@@ -147,11 +153,17 @@ const throwIfDuplicate = (e: unknown): never => {
     throw e;
 };
 
-export const readSessionEmployee = async (user: AuthUser) => {
-    const { locked_at: _lockedAt, deleted_at: _deletedAt, ...account } = user;
-    const [employee] = await withLatestEmployeeActivity([account]);
-    return { ...employee!, ...(await pinStatus(account.id)), storage: await readStorageSummary(account.id) };
+export const readSessionEmployee = async ({ id, note }: Pick<AuthUser, 'id' | 'note'>) => {
+    const shaped = (await readCachedItems(EMPLOYEE_ITEM_KEY, [id], findRegistryByIds, shapeListEmployee)).get(id);
+    if (!shaped) throw err(MISSING_EMPLOYEE, 404);
+    const [employee] = await withLatestEmployeeActivity([shaped]);
+    const visible = employee!.permissions.some(({ module }) => module === 'EMPLOYEES')
+        ? employee!
+        : withoutPrivateFields(employee!);
+    return { ...visible, note, storage: await readStorageSummary(id) };
 };
+
+export type SessionEmployee = Awaited<ReturnType<typeof readSessionEmployee>>;
 
 export const listEmployees = async (page: number = 1, year?: number) => {
     const { items, pagination } = await cacheAsideList({

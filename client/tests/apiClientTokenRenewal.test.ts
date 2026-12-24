@@ -144,7 +144,6 @@ describe('api token renewal', () => {
         apiInterceptor.subscribeAvailability(onAvailability);
         fetchMock
             .mockResolvedValueOnce(certificateMismatch())
-            .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { employee_id: 'employee' } })))
             .mockResolvedValueOnce(
                 new Response(
                     JSON.stringify({ success: true, data: { employee: { id: 'employee', name: 'Employee' } } }),

@@ -1,7 +1,6 @@
-import type { Permission } from 'util/types.util';
+import type { SessionEmployee } from 'modules/employees/employees.service';
 
 export interface RefreshTokenResult {
     auth: { access_token: string };
-    employee_id: string;
-    permissions: Permission[];
+    employee: SessionEmployee;
 }

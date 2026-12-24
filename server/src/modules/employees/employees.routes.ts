@@ -8,7 +8,6 @@ import { permit } from 'middleware/permission.middleware';
 import {
     list,
     show,
-    showSessionEmployee,
     create,
     update,
     deactivate,
@@ -40,8 +39,6 @@ const ownOrRead = (req: Request, res: Response, next: NextFunction) =>
 router.use([csrf, access]);
 
 router.get('/list', list, [validate(iList)]);
-
-router.get('/me/show', showSessionEmployee);
 
 router.get('/:employee_id/show', show, [validate(iEmployeeParam), ownOrRead]);
 

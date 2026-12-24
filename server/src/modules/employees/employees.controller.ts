@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
 import {
     listEmployees,
-    readSessionEmployee,
     read,
     createEmployee,
     updateEmployee,
@@ -32,12 +31,6 @@ import type {
     RecordFileParam,
     EmployeeFileParam,
 } from './employees.types';
-
-export const showSessionEmployee = async (req: Request, res: Response) => {
-    return sendSuccess(res)
-        .data({ employee: await readSessionEmployee(req.user!) })
-        .send();
-};
 
 export const list = async (req: Request, res: Response) => {
     const { page, year } = req.query as unknown as ListQuery;

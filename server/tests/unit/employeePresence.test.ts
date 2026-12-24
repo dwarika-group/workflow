@@ -218,7 +218,7 @@ describe('employee presence data', () => {
         expect(mocks.findMany).not.toHaveBeenCalled();
     });
 
-    it('keeps profile data on the employee API while returning only the employee ID on refresh', async () => {
+    it('returns the registry profile with note and storage on refresh', async () => {
         const user = {
             id: 'recent',
             name: 'Employee',
@@ -246,13 +246,32 @@ describe('employee presence data', () => {
             is_owner: false,
             activity: { status: 'OFFLINE' as const, expires_at: null },
         };
+        mocks.findMany.mockImplementation(async (args: { select?: { settings?: unknown } }) =>
+            args.select?.settings
+                ? [
+                      {
+                          id: 'recent',
+                          name: 'Employee',
+                          phone: '1234567890',
+                          phone_code: '+44',
+                          designation: 'Tester',
+                          settings: [],
+                          permissions: [],
+                          records: [],
+                          deleted_at: null,
+                          activities: [{ created_at: at }],
+                      },
+                  ]
+                : latestRows(),
+        );
         const result = await refreshAccessToken(account, {
             sub: 'recent',
             tty: 'REFRESH',
             sid: 'session',
         });
-        expect(result).toMatchObject({ employee_id: 'recent' });
-        expect(result).not.toHaveProperty('employee');
+        expect(result.employee).toMatchObject({ ...expected[0], phone_code: '+44', note: '' });
+        expect(result.employee).toHaveProperty('storage');
+        expect(result).not.toHaveProperty('employee_id');
         await expect(readSessionEmployee(account)).resolves.toMatchObject({ ...expected[0], phone_code: '+44' });
     });
 

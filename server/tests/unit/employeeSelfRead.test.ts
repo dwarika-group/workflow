@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('modules/employees/employees.controller', () => ({
     list: (_req: Request, res: Response) => res.json({ employees: [] }),
     show: mocks.show,
-    showSessionEmployee: (req: Request, res: Response) => res.json({ employee: { id: req.user?.id } }),
     create: mocks.update,
     update: mocks.update,
     deactivate: mocks.update,
@@ -78,13 +77,6 @@ afterAll(async () => {
 beforeEach(() => vi.clearAllMocks());
 
 describe('employee self read permissions', () => {
-    it('routes the session profile to the signed-in employee without requiring module access', async () => {
-        const response = await fetch(`${origin}/me/show`, { headers: { 'X-Employee-Id': selfId } });
-        expect(response.status).toBe(200);
-        await expect(response.json()).resolves.toEqual({ employee: { id: selfId } });
-        expect(mocks.permissionCheck).not.toHaveBeenCalled();
-    });
-
     it('reads the signed-in employee through the existing show API without employee module permission', async () => {
         const response = await fetch(`${origin}/${selfId}/show`, { headers: { 'X-Employee-Id': selfId } });
         expect(response.status).toBe(200);

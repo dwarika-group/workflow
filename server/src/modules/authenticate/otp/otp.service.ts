@@ -6,6 +6,7 @@ import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
 import { formatOtpMessage, issueCode, LOGIN_OTP_SCOPE, verify } from './otp.store';
 import { cachePermissions, cacheUser, generateTokens } from 'util/token.util';
+import { readSessionEmployee } from 'modules/employees/employees.service';
 import { findEmployeeByPhone, findEmployeeWithPermissionsByPhone } from './otp.model';
 
 const phoneFieldError = (message: string, code: number) => err(message, code, { error: { phone: [message] } });
@@ -39,13 +40,13 @@ export const signinWithOtp = async (phone: string, otp: string): Promise<VerifyO
     const tokens = await generateTokens(user);
     const permissions = user.permissions.map(toPermission);
     await cachePermissions(user.id, permissions);
-    await cacheUser(user.id, buildUserShape(user));
+    const account = buildUserShape(user);
+    await cacheUser(user.id, account);
 
     return {
         auth: tokens,
         data: {
-            employee_id: user.id,
-            permissions,
+            employee: await readSessionEmployee(account),
         },
     };
 };

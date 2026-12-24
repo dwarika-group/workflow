@@ -60,29 +60,14 @@ function mapUser(data: {
     };
 }
 
-async function loadSessionEmployee(employeeId: string): Promise<AuthUser | null> {
-    const response = await fetch(apiUrl('/api/v1/employees/me/show'), {
-        credentials: 'include',
-        headers: {
-            certificate: APP_KEY,
-            'X-Client-Time': String(Date.now()),
-            'X-CSRF-Token': getCsrfToken(),
-            'X-Activity': 'passive',
-        },
-    });
-    if (response.status >= 500) {
-        apiInterceptor.reportAvailability(Restriction.SERVER_DOWN);
-        return null;
-    }
-    const payload = await response.json().catch(() => null);
-    if (reportRateLimit(response, payload)) return null;
-    if (isCertificateMismatch(response.status, payload?.data)) {
-        apiInterceptor.reportAvailability(Restriction.BUILD_OUTDATED);
-        return null;
-    }
-    const employee = payload?.data?.employee;
-    return response.ok && payload?.success && employee?.id === employeeId ? mapUser(employee) : null;
-}
+type SessionEmployeeData = Parameters<typeof mapUser>[0] & {
+    permissions?: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>;
+};
+
+const toSession = (employee: SessionEmployeeData): AuthSession => ({
+    employee: mapUser(employee),
+    permissions: mapPermissions(employee.permissions ?? []),
+});
 
 type RefreshResult = { success: false; networkError?: boolean } | { success: true; session: AuthSession };
 type RefreshListener = (request: Promise<RefreshResult>) => void;
@@ -116,17 +101,9 @@ async function refreshSession(): Promise<RefreshResult> {
         apiInterceptor.reportClockSkew(clockSkewed ? (json.message ?? '') : null);
         if (clockSkewed) return { success: false, networkError: true };
         if (res.status === 401 || res.status === 403) return { success: false };
-        if (!res.ok || !json.success || !json.data?.employee_id) return { success: false, networkError: true };
-        const employee = await loadSessionEmployee(json.data.employee_id);
-        if (!employee) return { success: false, networkError: true };
+        if (!res.ok || !json.success || !json.data?.employee?.id) return { success: false, networkError: true };
         apiInterceptor.reportAvailability(null);
-        return {
-            success: true,
-            session: {
-                employee,
-                permissions: mapPermissions(json.data.permissions ?? []),
-            },
-        };
+        return { success: true, session: toSession(json.data.employee) };
     } catch {
         apiInterceptor.reportAvailability(Restriction.INTERNET_DOWN);
         return { success: false, networkError: true };
@@ -146,10 +123,7 @@ export const AuthService = {
     },
 
     async verifyOTP(payload: { phone: string; otp: string }): Promise<VerifyOTPResponse> {
-        const res = await apiCall<{
-            employee_id: string;
-            permissions: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>;
-        }>(ApiEndpoint.auth.verifyOtp, {
+        const res = await apiCall<{ employee: SessionEmployeeData }>(ApiEndpoint.auth.verifyOtp, {
             body: payload,
             includeAuth: false,
         });
@@ -159,17 +133,7 @@ export const AuthService = {
             return { success: false, message: res.message ?? '', expired: errorData?.expired };
         }
 
-        const employee = await loadSessionEmployee(res.data.employee_id).catch(() => null);
-        if (!employee) return { success: false, message: 'Failed to load the employee profile.' };
-
-        return {
-            success: true,
-            message: res.message ?? '',
-            session: {
-                employee,
-                permissions: mapPermissions(res.data.permissions),
-            },
-        };
+        return { success: true, message: res.message ?? '', session: toSession(res.data.employee) };
     },
 
     refreshToken(): Promise<RefreshResult> {
@@ -183,10 +147,6 @@ export const AuthService = {
         return () => {
             refreshListeners.delete(listener);
         };
-    },
-
-    loadEmployee(employeeId: string): Promise<AuthUser | null> {
-        return loadSessionEmployee(employeeId);
     },
 
     async signout(): Promise<void> {

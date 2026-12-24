@@ -22,7 +22,6 @@ import {
 } from 'utils/pagination';
 import { useStoredList } from 'hooks/useStoredList';
 import { usePendingChanges } from 'hooks/usePendingChanges';
-import { AuthService } from 'services/AuthService';
 import { failureMessage, operationQueue } from 'services/apiClient';
 import { serverFieldErrorsOf, useDialog } from 'components';
 import { readTabId } from 'utils/tabs';
@@ -118,25 +117,10 @@ export function useStorageLayoutViewModel() {
         employeeIdRef.current = employeeId;
     }, [employeeId]);
 
-    const refreshStorage = useCallback(async () => {
-        const id = employeeIdRef.current;
-        if (!id) return;
-        const employee = await AuthService.loadEmployee(id).catch(() => null);
-        if (employee?.storage) updateUser({ storage: employee.storage });
-    }, [updateUser]);
-
     const adjustStorage = (delta: number) => {
         const storage = userRef.current?.storage;
         if (storage) updateUser({ storage: adjustStorageSummary(storage, delta) });
-        void refreshStorage();
     };
-
-    const refreshedTickRef = useRef<number | null>(null);
-    useEffect(() => {
-        if (page !== 'STORAGE' || !employeeId || refreshedTickRef.current === reconnectTick) return;
-        refreshedTickRef.current = reconnectTick;
-        void refreshStorage();
-    }, [page, employeeId, reconnectTick, refreshStorage]);
 
     const [storedSearchResults, setSearchResults] = useState<SearchState | null>(null);
     const [submittedSearch, setSubmittedSearch] = useState<{ query: string } | null>(null);
@@ -293,7 +277,6 @@ export function useStorageLayoutViewModel() {
 
     const handleEmployeeChange = (id: string) => {
         if (receivedFilesRef.current.some((file) => file.employee_id === id)) setReloadTick((tick) => tick + 1);
-        if (id === userRef.current?.id) void refreshStorage();
     };
 
     useSocketEvents(

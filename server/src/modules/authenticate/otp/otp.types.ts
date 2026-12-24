@@ -1,4 +1,4 @@
-import type { Permission } from 'util/types.util';
+import type { SessionEmployee } from 'modules/employees/employees.service';
 
 export type { RequestOtpBody, VerifyOtpBody } from './otp.validation';
 
@@ -9,7 +9,6 @@ export interface RequestOtpResult {
 export interface VerifyOtpResult {
     auth: { access_token: string; refresh_token: string };
     data: {
-        employee_id: string;
-        permissions: Permission[];
+        employee: SessionEmployee;
     };
 }

@@ -2,7 +2,7 @@ import { LOCATION_PARTS } from '@shared/form-location';
 import type { KeyboardEvent } from 'react';
 import { Box, Divider, Stack, TextField, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { ContentDialog, ContentDialogState, ContentDialogRowList, OptionPicker } from 'components';
+import { ContentDialog, ContentDialogState, ContentDialogRowList, OptionPicker, FieldRow } from 'components';
 import { SectionLabel, SettingToggleRow, TooltipButton } from 'components';
 import { UNIT_OPTIONS, VALUE_OPTIONS } from 'components/FormEngine/duration';
 import { FORM_TEXT_MAX_CHARS } from 'components/FormEngine/FormEngine.model';
@@ -214,7 +214,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     )}
 
                     {field.type === 'number' && (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow>
                             {numberInput(
                                 minLength === null ? '' : String(minLength),
                                 (value) => setMinLength(value === '' ? null : Number(value)),
@@ -229,14 +229,14 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                 NUMBER_LENGTH_BOUNDS.max.hint,
                                 { required: true },
                             )}
-                        </Stack>
+                        </FieldRow>
                     )}
 
                     {(field.type === 'text' ||
                         field.type === 'number' ||
                         field.type === 'photos' ||
                         field.type === 'documents') && (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow>
                             {numberInput(
                                 min,
                                 setMin,
@@ -262,11 +262,11 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                         : undefined,
                                 },
                             )}
-                        </Stack>
+                        </FieldRow>
                     )}
 
                     {field.type === 'text' && (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow>
                             <TextField
                                 fullWidth
                                 label="Regular Expression"
@@ -283,7 +283,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                 placeholder="eg. Invalid name format."
                                 slotProps={{ htmlInput: { maxLength: ERROR_MAX_CHARS } }}
                             />
-                        </Stack>
+                        </FieldRow>
                     )}
 
                     {field.type === 'text' && (
@@ -338,7 +338,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                     )}
 
                     {field.type === 'duration' && (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow>
                             <OptionPicker
                                 fullWidth
                                 options={UNIT_OPTIONS}
@@ -353,7 +353,7 @@ export default function FormFieldDialog({ isOpen, field, existingLabels, onSave,
                                 onChange={setDurationValue}
                                 label="Default Value"
                             />
-                        </Stack>
+                        </FieldRow>
                     )}
                 </Stack>
                 {field.type !== 'duration' && field.type !== 'serial' && (

@@ -11,6 +11,7 @@ export type { DeviceParam } from 'modules/attendance/attendance.validation';
 const deviceFormSchema = z.object({
     name: z.string().trim().min(DEVICE_NAME_MIN).max(DEVICE_NAME_MAX),
     timezone: z.string().min(1).max(DEVICE_TIMEZONE_MAX),
+    status: z.enum(['ENABLED', 'DISABLED']),
 });
 export const iDeviceForm: ValidationSchema = { schema: deviceFormSchema, type: 'body' };
 

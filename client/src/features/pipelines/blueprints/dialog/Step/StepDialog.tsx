@@ -1,5 +1,5 @@
 import { Box, Collapse, Divider, Stack, TextField, Typography } from '@mui/material';
-import { SectionLabel, SettingToggleRow, StepNumberAvatar, stepNameSx } from 'components';
+import { SectionLabel, SettingToggleRow, StepNumberAvatar, stepNameSx, FieldRow } from 'components';
 import {
     OptionPicker,
     EmployeePicker,
@@ -229,13 +229,8 @@ export default function StepDialog(props: StepDialogProps) {
                                 : ''
                         }
                     />
-                    <Stack
-                        direction={{ xs: 'column', sm: 'row' }}
-                        spacing={APP_SPACING}
-                        sx={{ alignItems: 'flex-start' }}
-                    >
+                    <FieldRow prefix>
                         <OptionPicker
-                            sx={{ width: { xs: '100%', sm: 112 }, flexShrink: { sm: 0 } }}
                             options={STEP_COLOR_PICKER_OPTIONS}
                             value={toPickerColor(color)}
                             disabled={isView}
@@ -262,11 +257,10 @@ export default function StepDialog(props: StepDialogProps) {
                                 `Name must be between ${NAME_MIN_CHARS} and ${NAME_MAX_CHARS} characters.`,
                             )}
                             slotProps={{ htmlInput: { maxLength: NAME_MAX_CHARS } }}
-                            sx={{ flex: 1 }}
                         />
-                    </Stack>
+                    </FieldRow>
                     <Collapse in={!setting_utility_mode} unmountOnExit>
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow>
                             <OptionPicker
                                 fullWidth
                                 options={UNIT_OPTIONS}
@@ -290,11 +284,11 @@ export default function StepDialog(props: StepDialogProps) {
                                 error={durationError}
                                 helperText={durationError ? 'Please select a duration.' : ''}
                             />
-                        </Stack>
+                        </FieldRow>
                     </Collapse>
                     <Collapse in={!setting_async_mode} unmountOnExit>
                         <Stack spacing={APP_SPACING}>
-                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                            <FieldRow>
                                 <OptionPicker
                                     fullWidth
                                     options={STEP_ACTION_OPTIONS}
@@ -321,8 +315,8 @@ export default function StepDialog(props: StepDialogProps) {
                                     disabled={isView || setting_yes_action !== 'CONTINUE_JUMP'}
                                     renderOption={renderJumpStepOption}
                                 />
-                            </Stack>
-                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                            </FieldRow>
+                            <FieldRow>
                                 <OptionPicker
                                     fullWidth
                                     options={STEP_ACTION_OPTIONS}
@@ -349,9 +343,9 @@ export default function StepDialog(props: StepDialogProps) {
                                     disabled={isView || setting_no_action !== 'CONTINUE_JUMP'}
                                     renderOption={renderJumpStepOption}
                                 />
-                            </Stack>
+                            </FieldRow>
                             <Collapse in={setting_choose_doer} unmountOnExit>
-                                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                                <FieldRow>
                                     <OptionPicker
                                         fullWidth
                                         options={STEP_ACTION_OPTIONS}
@@ -378,7 +372,7 @@ export default function StepDialog(props: StepDialogProps) {
                                         disabled={isView || setting_skip_action !== 'CONTINUE_JUMP'}
                                         renderOption={renderJumpStepOption}
                                     />
-                                </Stack>
+                                </FieldRow>
                             </Collapse>
                         </Stack>
                     </Collapse>

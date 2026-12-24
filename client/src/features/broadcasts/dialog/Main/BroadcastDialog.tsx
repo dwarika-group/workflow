@@ -1,6 +1,6 @@
 import { Box, Collapse, Divider, Stack, TextField } from '@mui/material';
 import dayjs from 'utils/dayjs';
-import { SectionLabel, SettingToggleRow, FrequencyPicker } from 'components';
+import { SectionLabel, SettingToggleRow, FrequencyPicker, FieldRow } from 'components';
 import { EmployeePicker, TimePicker, DatePicker, ContentDialog, FieldValidity, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { isRepeatStartDisabled, repeatStartOrNull } from 'utils/repeatStart';
@@ -120,9 +120,8 @@ export default function BroadcastDialog(props: BroadcastDialogProps) {
                         />
                     </Collapse>
                     <Collapse in={scheduleForLater} unmountOnExit>
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={APP_SPACING}>
+                        <FieldRow columns={3}>
                             <FrequencyPicker
-                                sx={{ flex: 1 }}
                                 value={repeat ? frequency : null}
                                 onChange={setFrequency}
                                 disabled={isView || !repeat}
@@ -152,7 +151,6 @@ export default function BroadcastDialog(props: BroadcastDialogProps) {
                                 }}
                             />
                             <TimePicker
-                                sx={{ flex: 1 }}
                                 options={TIME_OPTIONS}
                                 date={scheduleDate}
                                 value={scheduleTime}
@@ -166,7 +164,7 @@ export default function BroadcastDialog(props: BroadcastDialogProps) {
                                 error={scheduleTimeError}
                                 helperText={scheduleTimeError ? 'Please select a time.' : ''}
                             />
-                        </Stack>
+                        </FieldRow>
                     </Collapse>
                     <TextField
                         required={!isView}

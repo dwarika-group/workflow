@@ -1,4 +1,8 @@
-import type { AttendanceDevice, DeviceFormData } from 'features/attendance/shared/service/AttendanceService';
+import type {
+    AttendanceDevice,
+    AttendanceDeviceStatus,
+    DeviceFormData,
+} from 'features/attendance/shared/service/AttendanceService';
 
 export interface DeviceScreensaverEntry {
     id?: string;
@@ -8,6 +12,7 @@ export interface DeviceScreensaverEntry {
 
 export interface DeviceInitialForm {
     deviceName: string;
+    status: AttendanceDeviceStatus;
     country: string;
     timezone: string;
     screensavers: DeviceScreensaverEntry[];
@@ -32,6 +37,7 @@ export interface DeviceDialogProps {
     initialData?: AttendanceDevice | null;
     initialCreateData?: DeviceInitialForm | null;
     initialScreensaverFiles?: Record<number, File>;
+    forceEnable?: boolean;
     serverFieldErrors?: Record<string, string[]>;
     onConfirm?: (payload: DeviceSavePayload) => void;
     onCancel: () => void;

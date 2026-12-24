@@ -3,12 +3,11 @@ import type { KeyboardEvent } from 'react';
 import UploadIcon from '@mui/icons-material/UploadFileTwoTone';
 import DeleteDocIcon from '@mui/icons-material/DeleteTwoTone';
 import PreviewIcon from '@mui/icons-material/VisibilityTwoTone';
-import { TooltipButton, ContentDialogRowList } from 'components';
+import { TooltipButton, ContentDialogRowList, FieldRow } from 'components';
 import type { RecordEntry } from 'providers/EmployeeProvider';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { RECORD_LIST_MAX_HEIGHT } from './EmployeeDialog.model';
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
-import { APP_SPACING } from 'config/theme';
 
 function RecordFieldAdornment({
     url,
@@ -89,7 +88,7 @@ function RecordRowFields({
     const numberError = !!error && !value.number.trim();
 
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: APP_SPACING, flex: 1 }}>
+        <FieldRow sx={{ flex: 1 }}>
             <TextField
                 label={`Name ${n}`}
                 required={!disabled}
@@ -141,7 +140,7 @@ function RecordRowFields({
                 onChange={(e) => onChange({ ...value, number: e.target.value })}
                 onKeyDown={onKeyDown}
             />
-        </Box>
+        </FieldRow>
     );
 }
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { closeInstance, nextDialogId, openInstance, removeInstance, updateInstances } from 'components/Dialog/instances';
+import {
+    closeInstance,
+    nextDialogId,
+    openInstance,
+    removeInstance,
+    updateInstances,
+} from 'components/Dialog/instances';
 
 describe('dialog instances', () => {
     it('gives every open a new instance with a unique id and keeps earlier ones as they were', () => {
@@ -27,7 +33,10 @@ describe('dialog instances', () => {
     });
 
     it('applies a live change only to the instances it matches', () => {
-        const opened = openInstance(openInstance([], 'one', { id: 'a', remarks: 'old' }), 'two', { id: 'b', remarks: 'old' });
+        const opened = openInstance(openInstance([], 'one', { id: 'a', remarks: 'old' }), 'two', {
+            id: 'b',
+            remarks: 'old',
+        });
         const updated = updateInstances(opened, (data) => (data.id === 'a' ? { ...data, remarks: 'new' } : data));
 
         expect(updated.map((instance) => instance.data.remarks)).toEqual(['new', 'old']);

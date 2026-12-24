@@ -11,6 +11,7 @@ const device = (id: string, over: Partial<AttendanceDevice> = {}): AttendanceDev
     id,
     name: `Device ${id}`,
     timezone: 'Asia/Kolkata',
+    status: 'ENABLED',
     created_at: '2026-12-01T06:30:00.000Z',
     ...over,
 });

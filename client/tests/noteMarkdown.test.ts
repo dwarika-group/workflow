@@ -29,15 +29,15 @@ describe('looksLikeMarkdown', () => {
         'H~2~O',
         '<u>under</u>',
         '<p align="center">Middle</p>',
-    ])(
-        'detects %j',
-        (text) => expect(looksLikeMarkdown(text)).toBe(true),
-    );
+    ])('detects %j', (text) => expect(looksLikeMarkdown(text)).toBe(true));
 
-    it.each(['plain sentence', 'line one\nline two', 'snake_case and 3 * 4 * 5', 'https://example.com', '~/notes and ~/docs'])(
-        'leaves %j as plain text',
-        (text) => expect(looksLikeMarkdown(text)).toBe(false),
-    );
+    it.each([
+        'plain sentence',
+        'line one\nline two',
+        'snake_case and 3 * 4 * 5',
+        'https://example.com',
+        '~/notes and ~/docs',
+    ])('leaves %j as plain text', (text) => expect(looksLikeMarkdown(text)).toBe(false));
 });
 
 describe('markdownToNoteContent', () => {
@@ -77,7 +77,9 @@ describe('markdownToNoteContent', () => {
     });
 
     it('keeps inline styles, safe links and line breaks', () => {
-        expect(markdownToNoteContent('**bold** `code` [site](https://example.com) [bad](javascript:alert(1))\nnext')).toEqual([
+        expect(
+            markdownToNoteContent('**bold** `code` [site](https://example.com) [bad](javascript:alert(1))\nnext'),
+        ).toEqual([
             {
                 type: 'paragraph',
                 content: [

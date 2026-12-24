@@ -29,10 +29,11 @@ export const authenticateDevice = async (
     if (decoded.sub !== deviceId) throw err('This token is invalid.', 401);
     const device = await fetchCachedDevice(deviceId);
     if (!device) throw err('Device no longer exists.', 404);
+    if (device.status === 'DISABLED') throw err('Device is disabled.', 403);
     return { device, token: decoded };
 };
 
-const AUTH_CODES = new Set([401, 404]);
+const AUTH_CODES = new Set([401, 403, 404]);
 
 const deviceAuth =
     (verifyFn: (token: string) => Promise<DeviceTokenPayload>) =>

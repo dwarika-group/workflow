@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { TextField, Stack, InputAdornment } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
 import type { Dayjs } from 'dayjs';
-import { TooltipButton } from 'components';
+import { TooltipButton, FieldRow } from 'components';
 import {
     EmployeePicker,
     FrequencyPicker,
@@ -16,7 +16,7 @@ import {
 } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { TaskProps, TaskInput, TaskPriority } from './ChecklistDialog.types';
-import { spaceBetween, APP_SPACING } from 'config/theme';
+import { APP_SPACING } from 'config/theme';
 import { MAX_TASK_CHARS, MIN_TASK_CHARS } from './ChecklistDialog.model';
 import { useChecklistDialogViewModel } from './ChecklistDialog.viewmodel';
 
@@ -56,10 +56,9 @@ export function TaskInputRow({
     useContentDialogField(disabled || value.trim().length >= MIN_TASK_CHARS);
 
     return (
-        <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
+        <FieldRow prefix={priority !== undefined} columns={1}>
             {priority !== undefined && (
                 <PriorityPicker
-                    sx={{ width: 112, flexShrink: 0 }}
                     value={priority}
                     disabled={disabled}
                     onChange={(v) => onPriorityChange?.(index, v)}
@@ -80,7 +79,6 @@ export function TaskInputRow({
                 inputRef={setInputRef ? (el) => setInputRef(index, el) : undefined}
                 onChange={onChange ? (e) => onChange(index, e.target.value) : undefined}
                 onKeyDown={onKeyDown ? (e) => onKeyDown(e, index) : undefined}
-                sx={{ flex: 1 }}
                 slotProps={{
                     htmlInput: { maxLength: MAX_TASK_CHARS },
                     input: {
@@ -101,7 +99,7 @@ export function TaskInputRow({
                     },
                 }}
             />
-        </Stack>
+        </FieldRow>
     );
 }
 
@@ -210,12 +208,8 @@ export default function ChecklistDialog({
                         required
                     />
                 )}
-                <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    sx={{ ...spaceBetween, alignItems: { xs: 'stretch', sm: 'flex-start' }, gap: APP_SPACING }}
-                >
+                <FieldRow>
                     <FrequencyPicker
-                        sx={{ flex: 1 }}
                         value={isRepeating ? frequency : null}
                         onChange={(v) => {
                             setFrequency(v);
@@ -235,7 +229,6 @@ export default function ChecklistDialog({
                             setDate(v);
                             clearSharedServerError('planned_at');
                         }}
-                        sx={{ flex: 1 }}
                         slotProps={{
                             textField: {
                                 error:
@@ -262,7 +255,7 @@ export default function ChecklistDialog({
                             },
                         }}
                     />
-                </Stack>
+                </FieldRow>
                 <ContentDialogRowList
                     rows={rowsApi.rows}
                     scrollRef={rowsApi.scrollRef}

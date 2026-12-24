@@ -1,5 +1,5 @@
 import { Box, Collapse, Divider, Stack, TextField, Typography } from '@mui/material';
-import { SectionLabel, SettingToggleRow, StepNumberAvatar } from 'components';
+import { SectionLabel, SettingToggleRow, StepNumberAvatar, FieldRow } from 'components';
 import { OptionPicker, ContentDialog, ContentDialogState, ContentDialogRowList, isFieldsValid } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { LinkStepDialogProps } from './LinkStepDialog.types';
@@ -91,13 +91,8 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
             )}
             <Stack sx={{ gap: { xs: 1.5, sm: 3 } }} divider={<Divider sx={{ mx: { xs: -1.5, sm: -3 } }} />}>
                 <Stack spacing={APP_SPACING}>
-                    <Stack
-                        direction={{ xs: 'column', sm: 'row' }}
-                        spacing={APP_SPACING}
-                        sx={{ alignItems: 'flex-start' }}
-                    >
+                    <FieldRow prefix>
                         <OptionPicker
-                            sx={{ width: { xs: '100%', sm: 112 }, flexShrink: { sm: 0 } }}
                             options={STEP_COLOR_PICKER_OPTIONS}
                             value={toPickerColor(color)}
                             disabled={isView}
@@ -124,9 +119,8 @@ export default function LinkStepDialog(props: LinkStepDialogProps) {
                                 `Name must be between ${NAME_MIN_CHARS} and ${NAME_MAX_CHARS} characters.`,
                             )}
                             slotProps={{ htmlInput: { maxLength: NAME_MAX_CHARS } }}
-                            sx={{ flex: 1 }}
                         />
-                    </Stack>
+                    </FieldRow>
                     <OptionPicker
                         fullWidth
                         options={blueprintOptions}

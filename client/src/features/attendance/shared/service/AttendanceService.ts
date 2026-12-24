@@ -38,10 +38,13 @@ export interface AttendanceDeviceScreensaver {
     data: string | null;
 }
 
+export type AttendanceDeviceStatus = 'ENABLED' | 'DISABLED';
+
 export interface AttendanceDevice {
     id: string;
     name: string;
     timezone: string;
+    status: AttendanceDeviceStatus;
     created_at?: string;
 }
 
@@ -54,11 +57,12 @@ export interface AttendanceDevicePage {
     pagination: PaginationMeta;
 }
 
-export type AttendanceDeviceOption = Pick<AttendanceDevice, 'id' | 'name' | 'timezone'>;
+export type AttendanceDeviceOption = Pick<AttendanceDevice, 'id' | 'name' | 'timezone' | 'status'>;
 
 export interface DeviceFormData {
     name: string;
     timezone: string;
+    status: AttendanceDeviceStatus;
 }
 
 export interface DevicePairingCode {

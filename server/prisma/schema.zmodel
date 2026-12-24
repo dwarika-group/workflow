@@ -607,6 +607,11 @@ enum AttendanceStatus {
     OUT
 }
 
+enum AttendanceDeviceStatus {
+    ENABLED
+    DISABLED
+}
+
 enum RecurringFrequency {
     DAILY
     WEEKLY
@@ -1032,6 +1037,7 @@ model AttendanceDevice {
     id String @id @default(cuid())
     name String @db.VarChar(100)
     timezone String @db.VarChar(50)
+    status AttendanceDeviceStatus
     created_at DateTime @default(now())
     updated_at DateTime @default(now()) @updatedAt
     attendances Attendance[]

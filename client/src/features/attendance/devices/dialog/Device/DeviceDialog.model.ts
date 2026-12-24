@@ -36,6 +36,13 @@ export const DEVICE_SETUP_STEPS = [
 
 export const DEVICE_REPAIR_WARNING = 'Note: Pairing again disconnects the old device.';
 
+export const DEVICE_DISABLED_MESSAGE = 'Device is disabled.';
+
+export const DEVICE_STATUS_OPTIONS = [
+    { value: 'ENABLED', label: 'Enabled' },
+    { value: 'DISABLED', label: 'Disabled' },
+] as const;
+
 export const COUNTRIES: DeviceCountryOption[] = [...(countriesData as DeviceCountryOption[])].sort(
     (a, b) => Number(a.name === OTHER_COUNTRY) - Number(b.name === OTHER_COUNTRY) || a.name.localeCompare(b.name),
 );
@@ -74,6 +81,7 @@ export function deviceFormFromDevice(
 ): DeviceInitialForm {
     return {
         deviceName: device.name,
+        status: device.status,
         country: findCountryForTimezone(device.timezone)?.name ?? '',
         timezone: device.timezone,
         screensavers: screensaverEntries(screensavers),
@@ -189,6 +197,7 @@ export function rebaseDeviceForm(
     const place = placeUntouched ? incoming : draft;
     return {
         deviceName: keepEditOrTake(draft.deviceName, previous.deviceName, incoming.deviceName),
+        status: draft.status === previous.status ? incoming.status : draft.status,
         country: place.country,
         timezone: place.timezone,
         screensavers:

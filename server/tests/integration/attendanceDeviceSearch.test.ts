@@ -39,7 +39,7 @@ afterAll(async () => {
 });
 
 const register = async (name: string, timezone: string) => {
-    const device = await registerDevice({ name, timezone });
+    const device = await registerDevice({ name, timezone, status: 'ENABLED' });
     deviceIds.push(device.id);
     return device;
 };
@@ -107,12 +107,12 @@ it('caches search ids under v1 keys and drops them on every device write', async
     expect(await ids(query)).toEqual([device.id]);
     expect(JSON.parse((await redis.get(key))!).data).toEqual([device.id]);
 
-    await modifyDevice(device.id, { name: 'Zz renamed gate', timezone: 'Asia/Kolkata' });
+    await modifyDevice(device.id, { name: 'Zz renamed gate', timezone: 'Asia/Kolkata', status: 'ENABLED' });
     expect(await redis.get(key)).toBeNull();
     expect(await ids(query)).toEqual([]);
     expect(await ids('"zz renamed"')).toEqual([device.id]);
 
-    await modifyDevice(device.id, { name: 'Zz search cache gate', timezone: 'Asia/Kolkata' });
+    await modifyDevice(device.id, { name: 'Zz search cache gate', timezone: 'Asia/Kolkata', status: 'ENABLED' });
     expect(await ids(query)).toEqual([device.id]);
     expect(await redis.get(key)).not.toBeNull();
 
@@ -150,7 +150,7 @@ it('orders the list and search A to Z for ASC and Z to A for DSC under separate 
     expect(JSON.parse((await redis.get(newestKey))!).data).toEqual(ascending);
     expect(JSON.parse((await redis.get(oldestKey))!).data).toEqual(descending);
 
-    await modifyDevice(alpha.id, { name: 'Zz order gamma', timezone: 'Asia/Kolkata' });
+    await modifyDevice(alpha.id, { name: 'Zz order gamma', timezone: 'Asia/Kolkata', status: 'ENABLED' });
     for (const key of [newestKey, oldestKey, ...DEVICE_ORDERS.map(DEVICES_LIST_KEY)]) {
         expect(await redis.get(key)).toBeNull();
     }

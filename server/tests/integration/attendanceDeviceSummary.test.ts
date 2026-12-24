@@ -18,7 +18,7 @@ let employeeId: string | null = null;
 
 const createDevice = async (label: string) => {
     const device = await prisma.attendanceDevice.create({
-        data: { name: `Test summary device ${label}`, timezone: 'Asia/Kolkata' },
+        data: { name: `Test summary device ${label}`, timezone: 'Asia/Kolkata', status: 'ENABLED' },
     });
     deviceIds.push(device.id);
     return device;

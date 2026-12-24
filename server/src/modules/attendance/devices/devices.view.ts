@@ -4,6 +4,7 @@ export const shapeDevice = (d: DeviceRow) => ({
     id: d.id,
     name: d.name,
     timezone: d.timezone,
+    status: d.status,
     created_at: d.created_at,
 });
 

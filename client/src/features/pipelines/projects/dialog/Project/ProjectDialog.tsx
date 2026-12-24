@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { InputAdornment, Stack, TextField } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteTwoTone';
-import { TooltipButton } from 'components';
+import { TooltipButton, FieldRow } from 'components';
 import {
     OptionPicker,
     ContentDialog,
@@ -17,8 +17,6 @@ import { useProjectDialogViewModel } from './ProjectDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
 
 const startNumberFieldSx = {
-    width: 112,
-    flexShrink: 0,
     '& input[type=number]': { MozAppearance: 'textfield' },
     '& input[type=number]::-webkit-outer-spin-button': { WebkitAppearance: 'none', m: 0 },
     '& input[type=number]::-webkit-inner-spin-button': { WebkitAppearance: 'none', m: 0 },
@@ -66,7 +64,7 @@ function ProjectNameRow({
     );
 
     return (
-        <Stack direction="row" spacing={APP_SPACING} sx={{ alignItems: 'flex-start' }}>
+        <FieldRow prefix>
             <TextField
                 required
                 type="number"
@@ -122,7 +120,7 @@ function ProjectNameRow({
                     },
                 }}
             />
-        </Stack>
+        </FieldRow>
     );
 }
 

@@ -168,6 +168,7 @@ const newDevice = async () => {
     const device = await registerDevice({
         name: `Test screensaver device ${deviceIds.length}`,
         timezone: 'Asia/Kolkata',
+        status: 'ENABLED',
     });
     deviceIds.push(device.id);
     return device;

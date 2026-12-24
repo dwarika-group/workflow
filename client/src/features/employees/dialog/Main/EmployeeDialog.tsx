@@ -61,7 +61,8 @@ export default function EmployeeDialog(props: EmployeeDialogProps) {
                           }
                         : undefined
                 }
-                type={frozenMode === 'edit' && !forceEnable ? 'modify' : 'create'}
+                type={frozenMode === 'edit' ? 'modify' : 'create'}
+                skipDirtyCheck={forceEnable}
                 onCancel={onCancel}
                 onExited={clearIdCard}
                 onConfirm={isView ? undefined : handleConfirm}

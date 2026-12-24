@@ -8,6 +8,7 @@ import {
     ContentDialog,
     ContentDialogState,
     isFieldsValid,
+    FieldRow,
 } from 'components';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import { isRepeatStartDisabled } from 'utils/repeatStart';
@@ -95,9 +96,8 @@ export default function RepeatingDialog(props: RepeatingDialogProps) {
                     error={projectIdError}
                     helperText={projectIdError ? 'Please select a project.' : ''}
                 />
-                <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: APP_SPACING }}>
+                <FieldRow columns={3}>
                     <FrequencyPicker
-                        sx={{ flex: 1 }}
                         value={frequency}
                         onChange={setFrequency}
                         label="Frequency"
@@ -113,7 +113,6 @@ export default function RepeatingDialog(props: RepeatingDialogProps) {
                         onChange={(v: Dayjs | null) => setDate(v)}
                         label="Date"
                         disabled={isView}
-                        sx={{ flex: 1 }}
                         slotProps={{
                             textField: {
                                 required: !isView,
@@ -123,7 +122,6 @@ export default function RepeatingDialog(props: RepeatingDialogProps) {
                         }}
                     />
                     <TimePicker
-                        sx={{ flex: 1 }}
                         options={TIME_OPTIONS}
                         date={date}
                         value={time}
@@ -134,7 +132,7 @@ export default function RepeatingDialog(props: RepeatingDialogProps) {
                         error={timeError}
                         helperText={timeError ? 'Please select a time.' : ''}
                     />
-                </Stack>
+                </FieldRow>
             </Stack>
         </ContentDialog>
     );

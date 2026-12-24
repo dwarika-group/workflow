@@ -36,7 +36,7 @@ const BASIC_SELECT = {
 
 export const LIST_SELECT = {
     ...BASIC_SELECT,
-    permissions: { select: { name: true, status: true } },
+    permissions: { select: { name: true, status: true, amount: true } },
 };
 
 export const REGISTRY_SELECT = {
@@ -86,5 +86,5 @@ export const DETAIL_SELECT = {
         },
     },
     settings: { select: { name: true, status: true } },
-    permissions: { select: { name: true, status: true } },
+    permissions: { select: { name: true, status: true, amount: true } },
 };

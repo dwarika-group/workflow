@@ -17,6 +17,9 @@ import {
 import { invalidateBroadcastSearches } from 'modules/broadcasts/broadcasts.cache';
 import { invalidatePipelineSearches } from 'modules/pipelines/pipelines.list';
 import { invalidateChecklistSearches } from 'modules/checklists/checklists.cache';
+import { STORAGE_OWNER_AMOUNT } from 'modules/storage/storage.constants';
+import { invalidateAllStorageSearches } from 'modules/storage/storage.cache';
+import { readStorageSummary } from 'modules/storage/storage.service';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
 import { invalidateLeaderboard } from 'modules/performance/leaderboard/leaderboard.service';
@@ -71,13 +74,24 @@ import {
 import { shapeEmployee, shapeListEmployee, shapeSocketEmployee, shapeSocketEmployeeWithImages } from './employees.view';
 import { withLatestEmployeeActivity } from './employees.activity';
 
-const buildPermissions = (
-    permissions: PermissionInput[] | undefined,
-): { name: ModuleName; status: 'READ' | 'WRITE' }[] =>
+type PermissionRowInput = { name: ModuleName; status: 'READ' | 'WRITE'; amount: number | null };
+
+const buildPermissions = (permissions: PermissionInput[] | undefined): PermissionRowInput[] =>
     (permissions ?? []).map((p) => ({
         name: p.module,
-        status: p.type,
+        status: p.module === 'STORAGE' ? 'WRITE' : p.type,
+        amount: p.module === 'STORAGE' ? p.amount! : null,
     }));
+
+const ownerPermissions = (): PermissionRowInput[] =>
+    MODULES.map((module) => ({
+        name: module,
+        status: 'WRITE' as const,
+        amount: module === 'STORAGE' ? STORAGE_OWNER_AMOUNT : null,
+    }));
+
+const storageAmountOf = (rows: PermissionRowInput[]): number | undefined =>
+    rows.find((row) => row.name === 'STORAGE')?.amount ?? undefined;
 
 const splitOffFields = <T extends Record<string, unknown>>(
     data: T,
@@ -136,7 +150,7 @@ const throwIfDuplicate = (e: unknown): never => {
 export const readSessionEmployee = async (user: AuthUser) => {
     const { locked_at: _lockedAt, deleted_at: _deletedAt, ...account } = user;
     const [employee] = await withLatestEmployeeActivity([account]);
-    return { ...employee!, ...(await pinStatus(account.id)) };
+    return { ...employee!, ...(await pinStatus(account.id)), storage: await readStorageSummary(account.id) };
 };
 
 export const listEmployees = async (page: number = 1, year?: number) => {
@@ -184,14 +198,14 @@ export const createEmployee = async (
     const wantsOwner = (settingRaw.is_owner as boolean | undefined) ?? false;
     if (wantsOwner && !actingIsOwner) throw err('Only owners can change ownership.', 403);
 
+    const permissionRows = wantsOwner ? ownerPermissions() : buildPermissions(permissions);
+    const storage = storageAmountOf(permissionRows);
+
     try {
         const employee = await createEmployeeRow({
             ...rest,
-            permissions: {
-                create: wantsOwner
-                    ? MODULES.map((module) => ({ name: module, status: 'WRITE' as const }))
-                    : buildPermissions(permissions),
-            },
+            ...(storage !== undefined ? { storage } : {}),
+            permissions: { create: permissionRows },
             settings: {
                 create: [
                     { name: EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, status: settingBirthdayWish },
@@ -268,11 +282,9 @@ export const updateEmployee = async (
     }
     if ('is_owner' in settingRaw) settingUpserts.push({ name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: nextIsOwner });
 
-    const permissionsUpdate = nextIsOwner
-        ? { deleteMany: {}, create: MODULES.map((module) => ({ name: module, status: 'WRITE' as const })) }
-        : permissions
-          ? { deleteMany: {}, create: buildPermissions(permissions) }
-          : undefined;
+    const permissionRows = nextIsOwner ? ownerPermissions() : permissions ? buildPermissions(permissions) : undefined;
+    const permissionsUpdate = permissionRows ? { deleteMany: {}, create: permissionRows } : undefined;
+    const storage = permissionRows ? storageAmountOf(permissionRows) : undefined;
 
     const recordsTouched = 'records' in listRaw;
     const recordsReplace = asList<RecordEntry>(listRaw, 'records', nonEmptyRecord);
@@ -294,6 +306,7 @@ export const updateEmployee = async (
         const employee = await updateEmployeeDetail(id, {
             ...rest,
             ...(permissionsUpdate ? { permissions: permissionsUpdate } : {}),
+            ...(storage !== undefined ? { storage } : {}),
             ...(settingUpserts.length > 0
                 ? {
                       settings: {
@@ -332,6 +345,7 @@ export const updateEmployee = async (
                       invalidateChainlistPeopleSearches(),
                       invalidatePipelineSearches(),
                       invalidateChecklistSearches(),
+                      invalidateAllStorageSearches(),
                       invalidatePerformanceSearches(),
                   ]
                 : []),

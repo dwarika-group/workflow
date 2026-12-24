@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import { DEVICE_SCREENSAVER_SIZE_MAX, DEVICE_SCREENSAVER_TYPE, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
+import { STORAGE_FILES_MAX, STORAGE_FILE_SIZE_MAX } from 'util/storageLimits';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const MAX_STEP_FILES = 10;
@@ -63,6 +64,25 @@ const makeDiskUpload = (field: string, types: string[], errorMsg: string, maxSiz
     };
 };
 
+const removeTempFiles = (files: Request['files']) => {
+    if (Array.isArray(files)) files.forEach(removeTempFile);
+};
+
+const makeDiskMultiUpload = (field: string, maxCount: number, maxSize: number) => {
+    const instance = multer({
+        storage: multer.diskStorage({ destination: os.tmpdir() }),
+        limits: { fileSize: maxSize, files: maxCount },
+        defParamCharset: 'utf8',
+    });
+    return (req: Request, res: Response, next: NextFunction) => {
+        res.on('close', () => removeTempFiles(req.files));
+        instance.array(field, maxCount)(req, res, (error: unknown) => {
+            if (!error) return next();
+            next(toUploadError(error));
+        });
+    };
+};
+
 const makeMultiUpload = (field: string, maxCount: number, types: string[], errorMsg: string, maxSize: number) => {
     const instance = multer({
         storage: multer.memoryStorage(),
@@ -89,6 +109,8 @@ export const screensaverUpload = makeDiskUpload(
     SCREENSAVER_MESSAGES.type,
     DEVICE_SCREENSAVER_SIZE_MAX,
 );
+
+export const storageUpload = makeDiskMultiUpload('files', STORAGE_FILES_MAX, STORAGE_FILE_SIZE_MAX);
 
 const fieldsInstance = multer({ storage: multer.memoryStorage() });
 

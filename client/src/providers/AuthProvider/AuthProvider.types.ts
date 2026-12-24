@@ -4,6 +4,15 @@ import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresen
 export interface Permission {
     module: (typeof PERMISSIONS)[number]['id'];
     type: 'READ' | 'WRITE';
+    amount?: number;
+}
+
+export interface StorageSummary {
+    enabled: boolean;
+    limit: number;
+    used: number;
+    left: number;
+    max: number;
 }
 
 export interface AuthUser {
@@ -17,6 +26,7 @@ export interface AuthUser {
     note: string;
     is_owner: boolean;
     locked_at?: string;
+    storage?: StorageSummary;
 }
 
 export interface AuthContextValue {

@@ -1,0 +1,70 @@
+import type { Request, Response } from 'express';
+import { sendSuccess } from 'util/response.util';
+import { sendStoredFile } from 'util/file.util';
+import { emitStorageEvent } from './storage.socket';
+import { resolveStorageFile } from './storage.storage';
+import { shapeSharedStorageFile } from './storage.view';
+import type { FileParam, ListQuery, ModifyBody, SearchQuery, ShowQuery } from './storage.types';
+import {
+    authorizeStorageFile,
+    createStorageFiles,
+    listStorageFiles,
+    modifyStorageFile,
+    readStorageFile,
+    removeStorageFile,
+    searchStorageFiles,
+} from './storage.service';
+
+export const list = async (req: Request, res: Response) => {
+    const { page, tab, order, year } = req.query as unknown as ListQuery;
+    const result = await listStorageFiles(req.user!.id, tab, page, order, year);
+    return sendSuccess(res).data(result).send();
+};
+
+export const search = async (req: Request, res: Response) => {
+    const { q, page, tab, order, year } = req.query as unknown as SearchQuery;
+    const result = await searchStorageFiles(req.user!.id, q, tab, page, order, year);
+    return sendSuccess(res).data(result).send();
+};
+
+export const create = async (req: Request, res: Response) => {
+    const files = await createStorageFiles(req.user!.id, req.files as Express.Multer.File[] | undefined);
+    for (const file of files) emitStorageEvent('storage:file:create', [req.user!.id], { file });
+    return sendSuccess(res)
+        .message(files.length === 1 ? 'File uploaded.' : 'Files uploaded.')
+        .data(files)
+        .code(201)
+        .send();
+};
+
+export const modify = async (req: Request, res: Response) => {
+    const { file_id: id } = req.params as unknown as FileParam;
+    const { file, added, removed, kept } = await modifyStorageFile(id, req.user!.id, req.body as ModifyBody);
+    const shared = shapeSharedStorageFile(file, false);
+    emitStorageEvent('storage:file:modify', [req.user!.id], { file });
+    emitStorageEvent('storage:shared:create', added, { file: shared });
+    emitStorageEvent('storage:shared:modify', kept, { file: shared });
+    emitStorageEvent('storage:shared:remove', removed, { id });
+    return sendSuccess(res).message('File updated.').data(file).send();
+};
+
+export const remove = async (req: Request, res: Response) => {
+    const { file_id: id } = req.params as unknown as FileParam;
+    const removed = await removeStorageFile(id, req.user!.id);
+    if (removed) {
+        emitStorageEvent('storage:file:remove', [req.user!.id], { id });
+        emitStorageEvent('storage:shared:remove', removed.shared_ids, { id });
+    }
+    return res.status(204).end();
+};
+
+export const show = async (req: Request, res: Response) => {
+    const { file_id: id } = req.params as unknown as FileParam;
+    const { download } = req.query as unknown as ShowQuery;
+    const viewerId = req.user?.id ?? null;
+    const file = await authorizeStorageFile(id, viewerId);
+    if (download) return sendStoredFile(res, resolveStorageFile(file.employee_id, file.data, file.mime), file.name);
+    return sendSuccess(res)
+        .data(await readStorageFile(file, viewerId))
+        .send();
+};

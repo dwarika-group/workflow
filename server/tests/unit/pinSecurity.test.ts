@@ -173,6 +173,9 @@ vi.mock('util/notification.util', () => ({
     toWhatsappNumber: (code: string, phone: string) => `${code}${phone}`,
 }));
 vi.mock('modules/employees/employees.cache', () => ({ refreshEmployeeCache: fake.refreshEmployeeCache }));
+vi.mock('modules/storage/storage.service', () => ({
+    readStorageSummary: async () => ({ enabled: false, limit: 0, used: 0, left: 0, max: 0 }),
+}));
 vi.mock('core/emitter', () => ({ emitToUser: fake.emitToUser, emitToAll: fake.emitToAll }));
 vi.mock('util/logger.util', () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 

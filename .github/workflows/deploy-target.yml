@@ -177,13 +177,14 @@ jobs:
                   LEADERBOARD_DAYS_MAX: ${{ vars[format('{0}_LEADERBOARD_DAYS_MAX', inputs.prefix)] }}
                   REPEATING_MAX: ${{ vars[format('{0}_REPEATING_MAX', inputs.prefix)] }}
                   DEVICE_MAX: ${{ vars[format('{0}_DEVICE_MAX', inputs.prefix)] }}
+                  CLOUD_STORAGE_MAX: ${{ vars[format('{0}_CLOUD_STORAGE_MAX', inputs.prefix)] }}
                   TIMEZONE: ${{ vars[format('{0}_TIMEZONE', inputs.prefix)] }}
                   ORPHAN_DELETE_TTL: ${{ vars[format('{0}_ORPHAN_DELETE_TTL', inputs.prefix)] }}
               run: |
                   case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
                   test -n "$APP_KEY" || { echo "::error::No app key was generated for this run"; exit 1; }
                   names="DB_HOST DB_PORT DB_DIRECT_HOST DB_DIRECT_PORT DB_NAME DB_USER DB_PASSWORD UPSTASH_BLOB_TOKEN MAYTAPI_PRODUCT_ID MAYTAPI_PHONE_ID MAYTAPI_API_KEY GMAIL_EMAIL_ID GMAIL_APP_KEY JWT_ACCESS_SECRET JWT_REFRESH_SECRET REDIS_PASSWORD
-                      APP_NAME ORG_NAME APP_DEBUG APP_PORT APP_HTTPS CLIENT_PORT CLIENT_HTTPS JWT_ACCESS_TTL JWT_REFRESH_TTL DB_SSL REDIS_HOST REDIS_PORT REDIS_TLS REDIS_DB REDIS_TTL RATE_LIMIT_MAX ATTENDANCE_MIN PAGINATION_MAX LEADERBOARD_RANKS_MAX LEADERBOARD_DAYS_MAX REPEATING_MAX DEVICE_MAX TIMEZONE ORPHAN_DELETE_TTL"
+                      APP_NAME ORG_NAME APP_DEBUG APP_PORT APP_HTTPS CLIENT_PORT CLIENT_HTTPS JWT_ACCESS_TTL JWT_REFRESH_TTL DB_SSL REDIS_HOST REDIS_PORT REDIS_TLS REDIS_DB REDIS_TTL RATE_LIMIT_MAX ATTENDANCE_MIN PAGINATION_MAX LEADERBOARD_RANKS_MAX LEADERBOARD_DAYS_MAX REPEATING_MAX DEVICE_MAX CLOUD_STORAGE_MAX TIMEZONE ORPHAN_DELETE_TTL"
                   missing=""
                   for name in $names; do test -n "${!name}" || missing="$missing $name"; done
                   test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (the ones that differ per environment start with ${PREFIX}_):$missing"; exit 1; }

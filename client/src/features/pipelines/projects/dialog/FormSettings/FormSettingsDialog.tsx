@@ -1,10 +1,8 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Box, Collapse, Divider, InputAdornment, Stack, TextField } from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircleTwoTone';
-import ContentCopyIcon from '@mui/icons-material/ContentCopyTwoTone';
 import VisibilityIcon from '@mui/icons-material/VisibilityTwoTone';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOffTwoTone';
-import { DatePicker, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
+import { CopyButton, CopyField, DatePicker, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
 import { AdornmentDivider } from 'components/Picker/AdornmentDivider';
 import { ContentDialog, ContentDialogState } from 'components';
 import { FORM_PASSWORD_MAX_CHARS } from 'features/chainlists/shared/utility/formPassword';
@@ -13,75 +11,6 @@ import type { FormSettingKey } from './FormSettingsDialog.model';
 import type { FormSettingsDialogProps } from './FormSettingsDialog.types';
 import { useFormSettingsDialogViewModel } from './FormSettingsDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
-
-function CopyButton({
-    field,
-    copied,
-    disabled,
-    onClick,
-}: {
-    field: string;
-    copied: boolean;
-    disabled?: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <TooltipButton
-            label={copied ? 'Copied' : 'Copy'}
-            aria-label={copied ? `Copied ${field}` : `Copy ${field}`}
-            disabled={disabled || copied}
-            onClick={onClick}
-        >
-            {copied ? <CheckCircleIcon fontSize="inherit" /> : <ContentCopyIcon fontSize="inherit" />}
-        </TooltipButton>
-    );
-}
-
-function CopyField({
-    label,
-    value,
-    copyValue = value,
-    copied,
-    copy,
-}: {
-    label: string;
-    value: string;
-    copyValue?: string;
-    copied: boolean;
-    copy: (value: string, field: string) => void;
-}) {
-    const inputRef = useRef<HTMLInputElement>(null);
-    const scrollLeftRef = useRef(0);
-
-    return (
-        <TextField
-            fullWidth
-            label={label}
-            value={value}
-            inputRef={inputRef}
-            onBlur={() => {
-                const input = inputRef.current;
-                const scrollLeft = scrollLeftRef.current;
-                if (input) requestAnimationFrame(() => (input.scrollLeft = scrollLeft));
-            }}
-            slotProps={{
-                input: {
-                    readOnly: true,
-                    endAdornment: (
-                        <InputAdornment position="end" sx={{ mr: -0.6 }}>
-                            <CopyButton field={label} copied={copied} onClick={() => copy(copyValue, label)} />
-                        </InputAdornment>
-                    ),
-                },
-                htmlInput: {
-                    onScroll: (e: React.UIEvent<HTMLInputElement>) => {
-                        scrollLeftRef.current = e.currentTarget.scrollLeft;
-                    },
-                },
-            }}
-        />
-    );
-}
 
 const FORM_SETTING_TABS = [
     { value: 'general', label: 'General' },

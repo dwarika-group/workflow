@@ -107,7 +107,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '23-12-2026',
+        date: '24-12-2026',
         type: 'others',
         permission: 'EMPLOYEES',
     },
@@ -128,6 +128,15 @@ const guides: GuideDefinition[] = [
         date: '23-12-2026',
         type: 'others',
         permission: 'TIMETABLES',
+    },
+    {
+        key: 'STORAGE',
+        title: 'Storage',
+        description:
+            'Upload files to your own storage space and share them with colleagues or a public link. Download files shared with you in one place.',
+        date: '24-12-2026',
+        type: 'others',
+        permission: 'STORAGE',
     },
     {
         key: 'release-7',

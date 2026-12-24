@@ -64,6 +64,15 @@ describe('guidebooks submodules', () => {
         ]);
     });
 
+    it('only lists Storage when Storage is switched on', () => {
+        expect(
+            buildGuides([{ module: 'STORAGE', type: 'WRITE', amount: 5 }])
+                .filter(({ type }) => type === 'others')
+                .map(({ key, count }) => [key, count]),
+        ).toEqual([['STORAGE', 2]]);
+        expect(buildGuides([]).map(({ key }) => key)).not.toContain('STORAGE');
+    });
+
     it.each([
         ['ATTENDANCE', 'DEVICES'],
         ['CHECKLISTS', 'DELEGATED'],
@@ -77,7 +86,7 @@ describe('guidebooks submodules', () => {
 
     it('lists Checklists and Employees under Others and tracks their update dates', () => {
         for (const guide of guidebooks.filter(({ type }) => type !== 'changelog')) {
-            expect(guide.date).toBe('23-12-2026');
+            expect(guide.date).toBe(['STORAGE', 'EMPLOYEES'].includes(guide.key) ? '24-12-2026' : '23-12-2026');
         }
 
         for (const key of ['CHECKLISTS', 'EMPLOYEES']) {

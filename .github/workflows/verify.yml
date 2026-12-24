@@ -59,6 +59,7 @@ jobs:
             LEADERBOARD_DAYS_MAX: 100
             REPEATING_MAX: 100
             DEVICE_MAX: 100
+            CLOUD_STORAGE_MAX: 5
             TIMEZONE: Asia/Kolkata
             ORPHAN_DELETE_TTL: 3600
             JWT_ACCESS_TTL: 15m

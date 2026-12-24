@@ -570,6 +570,14 @@ const apiRegistry = {
         withdraw: { method: 'DELETE', path: '/broadcasts/:id/withdraw', reconcileOnConflict: true },
         discontinue: { method: 'PATCH', path: '/broadcasts/:id/discontinue', reconcileOnConflict: true },
     },
+    storage: {
+        getList: { method: 'GET', path: '/storage/list' },
+        search: { method: 'GET', path: '/storage/search' },
+        create: { method: 'POST', path: '/storage/create' },
+        modify: { method: 'PUT', path: '/storage/:id/modify', reconcileOnConflict: true },
+        remove: { method: 'DELETE', path: '/storage/:id/remove', reconcileOnConflict: true },
+        show: { method: 'GET', path: '/storage/:id/show' },
+    },
     checklist: {
         listUnplanned: { method: 'GET', path: '/checklists/unplanned/list' },
         listDelegated: { method: 'GET', path: '/checklists/delegated/list' },

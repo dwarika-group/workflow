@@ -1,14 +1,15 @@
 import { compact } from 'util/response.util';
 import type { DetailEmployeeRowWithDeleted } from './employees.model';
 import type { ModuleName } from 'util/types.util';
-import { EMPLOYEE_SETTING_TYPE, readSetting } from 'util/types.util';
+import { EMPLOYEE_SETTING_TYPE, readSetting, toPermission } from 'util/types.util';
 import { employeePresence } from 'util/activity.util';
 import { shapePinMetadata } from 'util/pin.util';
 import { imageNames, documentRecords } from './employees.record';
 
 interface PermissionRow {
     name: ModuleName;
-    status: string;
+    status: 'READ' | 'WRITE';
+    amount: number | null;
 }
 
 type SettingRow = { name: string; status: boolean }[];
@@ -45,10 +46,7 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
         members,
         addresses,
         accounts,
-        permissions: (permissions ?? []).map((p) => ({
-            module: p.name,
-            status: p.status,
-        })),
+        permissions: (permissions ?? []).map(toPermission),
     };
 };
 
@@ -81,10 +79,7 @@ export const shapeListEmployee = <
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
     ...compact({ ...rest, ...(records ? imageNames(records) : {}) }),
-    permissions: (permissions ?? []).map((p) => ({
-        module: p.name,
-        status: p.status,
-    })),
+    permissions: (permissions ?? []).map(toPermission),
 });
 
 interface SocketEmployeeInput {

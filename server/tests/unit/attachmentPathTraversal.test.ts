@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { resolveChainlistFile } from 'util/storage.util';
 import { resolveEmployeeFile } from 'modules/employees/employees.storage';
+import { resolveStorageFile } from 'modules/storage/storage.storage';
 
 const TRAVERSALS = [
     '../../../../.env',
@@ -55,5 +56,18 @@ describe('attachment path resolution', () => {
             expect(() => resolveChainlistFile({ ...STEP, blueprintId: id }, 'photo', photo)).toThrow();
             if (id) expect(() => resolveChainlistFile({ ...STEP, stepId: id }, 'photo', photo)).toThrow();
         }
+    });
+
+    it('rejects traversal attempts and unknown names for cloud storage files', () => {
+        const name = `${'0'.repeat(13)}${Date.now()}.pdf`;
+        const missing = expect.objectContaining({ message: 'File could not be found.', code: 404 });
+        for (const filename of [...TRAVERSALS, 'report.pdf', `${name}.`, `${'0'.repeat(25)}.pdf`]) {
+            expect(() => resolveStorageFile('emp1', filename, 'application/pdf')).toThrow(missing);
+        }
+        for (const id of UNSAFE_IDS) {
+            expect(() => resolveStorageFile(id, name, 'application/pdf')).toThrow(missing);
+        }
+        expect(resolveStorageFile('emp1', name, 'application/pdf').key).toBe(`storage/emp1/${name}`);
+        expect(resolveStorageFile('emp1', name, 'application/pdf').path).toContain(`storage/emp1/${name}`);
     });
 });

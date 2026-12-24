@@ -3,6 +3,8 @@ import { optionalListYear } from 'util/list.util';
 import { z } from 'zod';
 import type { ValidationSchema } from 'middleware/validation.middleware';
 import { MODULES } from 'util/types.util';
+import { CLOUD_STORAGE_MAX } from 'config/env.config';
+import { storageAmountProblem } from 'util/storageLimits';
 
 const paramSchema = z.object({ employee_id: z.string().cuid() });
 export const iEmployeeParam: ValidationSchema = { schema: paramSchema, type: 'params' };
@@ -17,10 +19,24 @@ const requiredDate = z
     .preprocess((v) => (v === null || v === undefined ? '' : v), z.union([z.literal(''), z.coerce.date()]))
     .refine((v): v is Date => v !== '', { message: 'This field is required.' });
 
-const permissionSchema = z.object({
-    module: z.enum(MODULES),
-    type: z.enum(['READ', 'WRITE']),
-});
+const permissionSchema = z
+    .object({
+        module: z.enum(MODULES),
+        type: z.enum(['READ', 'WRITE']),
+        amount: z.number().int().optional(),
+    })
+    .superRefine((permission, ctx) => {
+        if (permission.module !== 'STORAGE') {
+            if (permission.amount !== undefined)
+                ctx.addIssue({ code: 'custom', message: 'Amount is only allowed for Storage.', path: ['amount'] });
+            return;
+        }
+        const problem =
+            permission.amount === undefined
+                ? 'Storage size is required.'
+                : storageAmountProblem(permission.amount, CLOUD_STORAGE_MAX);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['amount'] });
+    });
 
 const addressEntrySchema = z.object({
     type: z.enum(['CURRENT', 'PERMANENT', 'OFFICE', 'MAILING']),

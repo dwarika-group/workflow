@@ -26,6 +26,7 @@ enum PermissionModule {
     PERFORMANCE
     ATTENDANCE
     TIMETABLES
+    STORAGE
 }
 
 enum Gender {
@@ -346,6 +347,7 @@ model Employee {
     pin_hash String?
     working_hours Int
     break_duration Int
+    storage Int?
     gender Gender
     qualification Qualification
     blood_group BloodGroup
@@ -378,6 +380,8 @@ model Employee {
     addresses EmployeeAddress[]
     accounts EmployeeAccount[]
     settings EmployeeSetting[]
+    storage_files StorageFile[]
+    storage_shares StorageFileShare[]
 
     @@index([created_at])
     @@index([deleted_at, created_at])
@@ -586,6 +590,7 @@ model EmployeePermission {
     id String @id @default(cuid())
     employee_id String
     employee Employee @relation(fields: [employee_id], references: [id])
+    amount Int?
     name PermissionModule
     status PermissionStatus
     created_at DateTime @default(now())
@@ -1113,6 +1118,51 @@ model PerformanceLeaderboard {
     @@index([date, employee_id, points])
 
     @@allow('read', auth().permissions?[name == PERFORMANCE])
+}
+
+model StorageFile {
+    id String @id @default(cuid())
+    employee_id String
+    employee Employee @relation(fields: [employee_id], references: [id])
+    data String
+    name String @db.VarChar(100)
+    mime String @db.VarChar(100)
+    size Int
+    public Boolean @default(false)
+    created_at DateTime @default(now())
+    updated_at DateTime @default(now()) @updatedAt
+    shares StorageFileShare[]
+
+    @@unique([employee_id, data])
+    @@index([employee_id, created_at, id])
+    @@index([data])
+    @@index([name])
+    @@index([mime])
+    @@index([size])
+    @@index([public])
+    @@index([created_at, id])
+    @@index([updated_at])
+
+    @@allow('read', auth().id == employee_id || shares?[employee_id == auth().id] || public)
+    @@allow('create,update,delete', auth().id == employee_id)
+}
+
+model StorageFileShare {
+    id String @id @default(cuid())
+    file_id String
+    file StorageFile @relation(fields: [file_id], references: [id], onDelete: Cascade)
+    employee_id String
+    employee Employee @relation(fields: [employee_id], references: [id])
+    created_at DateTime @default(now())
+    updated_at DateTime @default(now()) @updatedAt
+
+    @@unique([file_id, employee_id])
+    @@index([employee_id, created_at])
+    @@index([created_at])
+    @@index([updated_at])
+
+    @@allow('read', auth().id == employee_id || file.employee_id == auth().id)
+    @@allow('create,update,delete', file.employee_id == auth().id)
 }
 
 

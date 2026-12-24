@@ -65,6 +65,35 @@ describe('stored files on Upstash Blob', () => {
         expect(await body).toBe('hello');
     });
 
+    it('sends a download with its display name and no caching', async () => {
+        bucket.get.mockResolvedValue({ size: 5, body: new Response('hello').body });
+        const res = fakeResponse();
+        const body = readAll(res);
+
+        await files.sendStoredFile(res, file, 'résumé.pdf');
+
+        expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'image/webp');
+        expect(res.setHeader).toHaveBeenCalledWith(
+            'Content-Disposition',
+            `attachment; filename="r_sum_.pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`,
+        );
+        expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+        expect(res.setHeader).not.toHaveBeenCalledWith('Cache-Control', 'private, max-age=86400');
+        expect(await body).toBe('hello');
+    });
+
+    it('keeps the existing headers when no download name is given', async () => {
+        bucket.get.mockResolvedValue({ size: 5, body: new Response('hello').body });
+        const res = fakeResponse();
+        const body = readAll(res);
+
+        await files.sendStoredFile(res, file);
+
+        expect(res.setHeader).not.toHaveBeenCalledWith('Content-Disposition', expect.anything());
+        expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, max-age=86400');
+        expect(await body).toBe('hello');
+    });
+
     it('answers 404 for a missing object', async () => {
         bucket.get.mockRejectedValue(new BlobError('not_found'));
         const res = fakeResponse();
@@ -121,5 +150,33 @@ describe('stored files on local disk', () => {
         expect(res.type).toHaveBeenCalledWith('application/pdf');
         expect(res.sendFile).toHaveBeenCalledWith(missing.path, expect.any(Function));
         expect(res.status).toHaveBeenCalledWith(404);
+    });
+});
+
+describe('download file names', () => {
+    let files: typeof import('util/file.util');
+
+    beforeEach(async () => {
+        vi.resetModules();
+        vi.doMock('config/storage.config', () => ({ blob: null }));
+        files = await import('util/file.util');
+    });
+
+    it('keeps a plain ASCII name', () => {
+        expect(files.contentDisposition('report.pdf')).toBe(
+            `attachment; filename="report.pdf"; filename*=UTF-8''report.pdf`,
+        );
+    });
+
+    it('replaces non-ASCII characters in the fallback and encodes them in filename*', () => {
+        expect(files.contentDisposition('résumé.pdf')).toBe(
+            `attachment; filename="r_sum_.pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`,
+        );
+    });
+
+    it('escapes quotes in both names', () => {
+        expect(files.contentDisposition('résumé "v2".pdf')).toBe(
+            `attachment; filename="r_sum_ _v2_.pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9%20%22v2%22.pdf`,
+        );
     });
 });

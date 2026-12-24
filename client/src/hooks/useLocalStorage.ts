@@ -26,6 +26,7 @@ const scopedRegistry = {
     tab: {
         attendance: null,
         broadcast: null,
+        storage: null,
         timetable: null,
         checklist: null,
         performance: null,

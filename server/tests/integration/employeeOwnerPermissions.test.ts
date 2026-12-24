@@ -3,6 +3,7 @@ import { prisma } from 'config/database.config';
 import { updateEmployee } from 'modules/employees/employees.service';
 import type { UpdateBody } from 'modules/employees/employees.validation';
 import { EMPLOYEE_SETTING_TYPE, MODULES } from 'util/types.util';
+import { STORAGE_OWNER_AMOUNT } from 'modules/storage/storage.constants';
 import { createScope, createEmployee } from '../fixtures';
 
 let scope = createScope();
@@ -21,7 +22,12 @@ const withAccess = async (label: string, owner: boolean, permissions: [string, '
         data: { employee_id: employee.id, name: EMPLOYEE_SETTING_TYPE.IS_OWNER, status: owner },
     });
     await prisma.employeePermission.createMany({
-        data: permissions.map(([name, status]) => ({ employee_id: employee.id, name: name as never, status })),
+        data: permissions.map(([name, status]) => ({
+            employee_id: employee.id,
+            name: name as never,
+            status,
+            amount: name === 'STORAGE' ? STORAGE_OWNER_AMOUNT : null,
+        })),
     });
     return employee.id;
 };

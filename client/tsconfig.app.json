@@ -35,6 +35,7 @@
             "@shared/device-screensavers": ["../../server/src/util/deviceScreensavers"],
             "@shared/device-countries": ["../../server/src/util/deviceCountries.json"],
             "@shared/device-order": ["../../server/src/util/deviceOrder"],
+            "@shared/storage-limits": ["../../server/src/util/storageLimits"],
             "*": ["./*"]
         }
     },

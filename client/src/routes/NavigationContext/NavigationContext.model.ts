@@ -4,6 +4,7 @@ import PipelinesIcon from '@mui/icons-material/AccountTreeTwoTone';
 import LeaderboardIcon from '@mui/icons-material/LeaderboardTwoTone';
 import FingerprintIcon from '@mui/icons-material/FingerprintTwoTone';
 import PeopleAltIcon from '@mui/icons-material/PeopleAltTwoTone';
+import CloudIcon from '@mui/icons-material/CloudTwoTone';
 import CampaignIcon from '@mui/icons-material/CampaignTwoTone';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonthTwoTone';
 import HelpIcon from '@mui/icons-material/HelpTwoTone';
@@ -69,6 +70,13 @@ export const MODULES = [
     },
     {
         group: 4,
+        id: 'STORAGE',
+        label: 'Storage',
+        icon: CloudIcon,
+        permission: 'STORAGE',
+    },
+    {
+        group: 5,
         id: 'GUIDEBOOKS',
         label: 'Guidebooks',
         icon: HelpIcon,

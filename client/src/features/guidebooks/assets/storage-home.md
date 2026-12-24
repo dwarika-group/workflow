@@ -1,0 +1,136 @@
+# Chapter 1 — Overview
+
+The Storage section has two tabs: **Home** and **Shared**.
+
+| Tab        | What it shows                                                      |
+| ---------- | ------------------------------------------------------------------ |
+| **Home**   | The files you uploaded. Only you can rename, share or remove them. |
+| **Shared** | Files that colleagues have shared with you.                        |
+
+The list waits for current data on first load, so old or duplicate cards do not appear briefly. More cards load as you scroll down.
+
+Each card shows:
+
+- an icon for the type of file, such as an image, a video, a PDF or a spreadsheet;
+- the file name;
+- the file size;
+- the **date chip**, with the day the file was uploaded;
+- the **status chip**, which reads _Private_ when nobody else can open the file and _Shared_ once you share it with a colleague or turn on its public link.
+
+**Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not.
+
+The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Home** tab reads **Nothing here yet** and _Tap + to upload a file_.
+
+Each card on **Home** has an options menu:
+
+| Option       | When it appears | Access needed |
+| ------------ | --------------- | ------------- |
+| **Rename**   | Always          | Storage on    |
+| **Download** | Always          | Storage on    |
+| **Share**    | Always          | Storage on    |
+| **Remove**   | Always          | Storage on    |
+
+Who can do what:
+
+| Action                            | Access needed              |
+| --------------------------------- | -------------------------- |
+| Upload, search and download files | Storage switched on        |
+| Rename, share or remove a file    | Storage on, and you own it |
+| Download a file shared with you   | Storage on for its owner   |
+
+# Chapter 2 — Uploading Files
+
+Tap the **+** button (_Upload files_) to open the **Upload files** form.
+
+## 2.1 Choosing Files
+
+Tap **Browse** in the **Files** field and pick one or more files.
+
+- You can pick up to **10 files** at once.
+- Each file can be up to **1 GB**.
+- Any type of file can be uploaded. It is stored exactly as it is, with no compression.
+- The field shows the file name, or the number of files and their total size, such as _3 files · 12.4 MB_.
+
+## 2.2 Storage Limit
+
+Under the **Files** field you see how much space you have left, such as _2.1 GB left_.
+
+If the files you picked need more space than you have, the upload is blocked before anything is sent:
+
+- The field turns red and reads, for example, _Only 2.1 GB left._
+- When no space is left at all, it reads _Storage is full._
+- The same message appears as a notice.
+
+The server checks your space again when the files arrive. If it is full by then, the upload is refused with the same message and nothing is saved.
+
+## 2.3 Submitting
+
+Tap **Upload**. The form closes and each file appears at once in the **Home** tab while it uploads. Its options stay greyed out until the upload finishes.
+
+- Uploads are not undoable and need an internet connection.
+- If the upload fails, the cards disappear and an error message appears.
+- Your space left updates as soon as the upload finishes.
+
+# Chapter 3 — Managing a File
+
+## 3.1 Rename
+
+Select **Rename** to open the **Rename file** form.
+
+- The **Name** field can be up to 100 characters.
+- Only the name shown in the app changes. The stored file stays the same.
+- Downloads always use the current name.
+
+Tap **Save**. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File will be renamed_. Tap **Undo** to keep the old name.
+
+## 3.2 Download
+
+Select **Download** to save the file to your device. The notice _File will be downloaded_ appears while it downloads. The file is saved under its current name.
+
+If the download fails, the message _Failed to download file_ appears.
+
+## 3.3 Share
+
+Select **Share** to open the **Share file** form.
+
+- Pick colleagues in the **Shared with** field. Only active employees who have Storage switched on are listed.
+- Remove a colleague from the field to stop sharing with them.
+- People you share with can only view and download the file. They cannot rename, share or remove it, and they cannot see who else it is shared with or its public link.
+- Shared files do not count towards their storage.
+
+Tap **Save**. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File sharing will be updated_.
+
+## 3.4 Public Link
+
+Turn on **Public Link** in the **Settings** section of the **Share file** form. The **File Link** field appears.
+
+- Tap the copy button next to **File Link** to copy it.
+- Anyone with the link can download the file, even without signing in.
+- Turn **Public Link** off to stop the link working. Turning it on again brings the same link back.
+
+## 3.5 Remove
+
+Select **Remove** and confirm with **Yes** in the dialog (_Do you really want to remove this file?_).
+
+A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File will be removed_. Tap **Undo** to bring the card back. When the window closes, the file is removed for good, for you and for everyone it was shared with. Its space is freed at once.
+
+# Chapter 4 — When Storage Is Turned Off
+
+Storage can be switched off for an employee in Employees (3.10), and an employee can be deactivated. Either way:
+
+- Nothing is deleted. Files, their names and their sharing settings are all kept.
+- The owner's Storage module is hidden.
+- Colleagues still see the owner's files in their **Shared** tab, but the cards are greyed out and marked **Unavailable**. They cannot be downloaded.
+- Public links stop working.
+
+When Storage is switched back on, everything works again exactly as before, including shares and public links.
+
+# Chapter 5 — Searching and Sorting
+
+Type up to 50 characters in **Search files…** and press **Enter**. The results follow the tab you’re viewing. Clear the search box to return to the regular list.
+
+A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"quarterly report" pdf**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
+
+Search by file name, file type, upload date or people. On **Home**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private** or **Shared** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
+
+Use the arrow in the search bar to switch between **Newest** and **Oldest** for the list and search results. The app remembers your choice. Files are ordered by the date they were uploaded.

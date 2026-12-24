@@ -14,7 +14,7 @@ export const findEmployeeWithPermissionsByPhone = (phone: string) =>
         where: { phone },
         include: {
             activities: LATEST_ACTIVITY_SELECT.activities,
-            permissions: { select: { name: true, status: true } },
+            permissions: { select: { name: true, status: true, amount: true } },
             settings: { where: { name: EMPLOYEE_SETTING_TYPE.IS_OWNER }, select: { name: true, status: true } },
             records: PHOTO_RECORD_SELECT,
         },

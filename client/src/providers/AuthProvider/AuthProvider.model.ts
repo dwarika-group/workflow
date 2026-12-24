@@ -41,16 +41,24 @@ export const PERMISSIONS = [
         label: 'Timetables',
         description: 'Manage employee timetables and leave reports',
     },
+    {
+        id: 'STORAGE',
+        label: 'Storage',
+        description: 'Upload, share and download files with your team',
+    },
 ] as const satisfies readonly {
     id: string;
     label: string;
     description: string;
 }[];
 
-export function mapPermissions(raw: Array<{ module: string; status: 'READ' | 'WRITE' }>): Permission[] {
+export function mapPermissions(
+    raw: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>,
+): Permission[] {
     return raw.map((p) => ({
         module: p.module as Permission['module'],
         type: p.status,
+        ...(p.amount === undefined ? {} : { amount: p.amount }),
     }));
 }
 

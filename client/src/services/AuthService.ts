@@ -11,7 +11,7 @@ import {
     reportRateLimit,
 } from './apiClient';
 import { apiUrl } from './apiOrigin';
-import type { AuthUser, Permission } from 'providers/AuthProvider/AuthProvider.types';
+import type { AuthUser, Permission, StorageSummary } from 'providers/AuthProvider/AuthProvider.types';
 import { mapPermissions } from 'providers/AuthProvider/AuthProvider.model';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import { Restriction } from '@shared/restriction';
@@ -43,6 +43,7 @@ function mapUser(data: {
     note: string;
     is_owner?: boolean;
     locked_at?: string;
+    storage?: StorageSummary;
 }): AuthUser {
     return {
         id: data.id,
@@ -55,6 +56,7 @@ function mapUser(data: {
         note: data.note,
         is_owner: data.is_owner ?? false,
         ...(data.locked_at ? { locked_at: data.locked_at } : {}),
+        ...(data.storage ? { storage: data.storage } : {}),
     };
 }
 
@@ -146,7 +148,7 @@ export const AuthService = {
     async verifyOTP(payload: { phone: string; otp: string }): Promise<VerifyOTPResponse> {
         const res = await apiCall<{
             employee_id: string;
-            permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
+            permissions: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>;
         }>(ApiEndpoint.auth.verifyOtp, {
             body: payload,
             includeAuth: false,
@@ -181,6 +183,10 @@ export const AuthService = {
         return () => {
             refreshListeners.delete(listener);
         };
+    },
+
+    loadEmployee(employeeId: string): Promise<AuthUser | null> {
+        return loadSessionEmployee(employeeId);
     },
 
     async signout(): Promise<void> {

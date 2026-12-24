@@ -10,6 +10,7 @@ export const MODULES = [
     'PERFORMANCE',
     'ATTENDANCE',
     'TIMETABLES',
+    'STORAGE',
 ] as const;
 
 export type ModuleName = (typeof MODULES)[number];
@@ -22,6 +23,12 @@ export const readSetting = (
     name: string,
     fallback = false,
 ): boolean => settings.find((s) => s.name === name)?.status ?? fallback;
+
+export const toPermission = (row: { name: string; status: 'READ' | 'WRITE'; amount: number | null }): Permission => ({
+    module: row.name,
+    status: row.status,
+    ...(row.amount === null ? {} : { amount: row.amount }),
+});
 
 export interface AuthUser extends PinMetadata {
     id: string;
@@ -40,6 +47,7 @@ export interface AuthUser extends PinMetadata {
 export interface Permission {
     module: string;
     status: 'READ' | 'WRITE';
+    amount?: number;
 }
 
 export interface JwtPayload {

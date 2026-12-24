@@ -125,6 +125,7 @@ export default defineConfig(({ mode }) => {
                     resolve(configDir, '../server/src/util/deviceLimits.ts'),
                     resolve(configDir, '../server/src/util/deviceCountries.json'),
                     resolve(configDir, '../server/src/util/deviceOrder.ts'),
+                    resolve(configDir, '../server/src/util/storageLimits.ts'),
                 ],
             },
             proxy: {

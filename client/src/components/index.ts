@@ -96,6 +96,8 @@ export type { TooltipButtonProps } from './TooltipButton';
 export { SectionLabel } from './SectionLabel';
 export type { SectionLabelProps } from './SectionLabel';
 
+export { CopyButton, CopyField } from './CopyField';
+
 export { SettingToggleRow } from './SettingToggleRow';
 export type { SettingToggleRowProps, SettingDef } from './SettingToggleRow';
 

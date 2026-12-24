@@ -46,6 +46,7 @@ export const LEADERBOARD_RANKS_MAX = integer('LEADERBOARD_RANKS_MAX', 1);
 export const LEADERBOARD_DAYS_MAX = integer('LEADERBOARD_DAYS_MAX', 1);
 export const REPEATING_MAX = integer('REPEATING_MAX', 1);
 export const DEVICE_MAX = integer('DEVICE_MAX', 1);
+export const CLOUD_STORAGE_MAX = integer('CLOUD_STORAGE_MAX', 1);
 export const ORPHAN_DELETE_TTL = integer('ORPHAN_DELETE_TTL', 1);
 
 export const JWT_ACCESS_TTL = required('JWT_ACCESS_TTL');

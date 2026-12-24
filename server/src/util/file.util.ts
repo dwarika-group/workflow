@@ -52,24 +52,34 @@ export const copyStoredFile = async (from: StoredFile, to: StoredFile): Promise<
     await fs.promises.copyFile(from.path, to.path);
 };
 
-const sendLocalFile = (res: Response, file: StoredFile): Promise<void> =>
+const encodeDispositionName = (name: string): string =>
+    encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+export const contentDisposition = (name: string): string =>
+    `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeDispositionName(name)}`;
+
+const sendLocalFile = (res: Response, file: StoredFile, downloadAs?: string): Promise<void> =>
     new Promise((resolve) => {
-        res.type(file.contentType);
-        res.sendFile(file.path, (error) => {
+        const done = (error?: Error) => {
             if (error && !res.headersSent) sendError(res).message('File could not be found.').code(404).send();
             resolve();
-        });
+        };
+        res.type(file.contentType);
+        if (downloadAs === undefined) return res.sendFile(file.path, done);
+        res.setHeader('Content-Disposition', contentDisposition(downloadAs));
+        res.sendFile(file.path, { cacheControl: false, headers: { 'Cache-Control': 'private, no-store' } }, done);
     });
 
-export const sendStoredFile = async (res: Response, file: StoredFile): Promise<void> => {
-    if (!blob) return sendLocalFile(res, file);
+export const sendStoredFile = async (res: Response, file: StoredFile, downloadAs?: string): Promise<void> => {
+    if (!blob) return sendLocalFile(res, file, downloadAs);
 
     try {
         const download = await blob.get(file.key);
         res.status(200);
         res.setHeader('Content-Type', file.contentType);
+        if (downloadAs !== undefined) res.setHeader('Content-Disposition', contentDisposition(downloadAs));
         res.setHeader('Content-Length', String(download.size));
-        res.setHeader('Cache-Control', 'private, max-age=86400');
+        res.setHeader('Cache-Control', downloadAs === undefined ? 'private, max-age=86400' : 'private, no-store');
         await pipeline(Readable.fromWeb(download.body as unknown as WebReadableStream), res);
     } catch (e) {
         if (res.headersSent) {

@@ -26,6 +26,10 @@ import { readFileIntoMemory } from 'utils/files';
 import {
     TABS,
     MODULE_ORDER,
+    storageMaxGb,
+    storageAmountChoices,
+    storagePermission,
+    normalizePermissionAmounts,
     EMPTY_FORM,
     toDirtyView,
     withoutBlankRows,
@@ -75,7 +79,10 @@ export function useEmployeeDialogViewModel({
     const frozenIsOwner = useFrozenWhileOpen(is_owner, isOpen);
     const frozenEmployeeId = useFrozenWhileOpen(employeeId, isOpen);
     const isView = frozenMode === 'view';
-    const ownerId = useOptionalAuthContext()?.user?.id ?? null;
+    const authUser = useOptionalAuthContext()?.user;
+    const ownerId = authUser?.id ?? null;
+    const maxStorageGb = storageMaxGb(authUser?.storage?.max);
+    const storageAmountOptions = useMemo(() => storageAmountChoices(maxStorageGb), [maxStorageGb]);
     const { enqueue } = useToastContext();
     const { isOpen: isPreviewOpen, open: openPreviewDialog, close: closePreviewDialog } = usePreviewContext();
     const [previewRecordId, setPreviewRecordId] = useState<string | null>(null);
@@ -630,7 +637,12 @@ export function useEmployeeDialogViewModel({
         const has = form.permissions.some((p) => p.module === moduleId);
         const next = has
             ? form.permissions.filter((p) => p.module !== moduleId)
-            : [...form.permissions, { module: moduleId, type: 'READ' as const }];
+            : [
+                  ...form.permissions,
+                  moduleId === 'STORAGE'
+                      ? storagePermission(maxStorageGb)
+                      : { module: moduleId, type: 'READ' as const },
+              ];
         set(
             'permissions',
             MODULE_ORDER.filter((m) => next.some((p) => p.module === m)).map((m) => next.find((p) => p.module === m)!),
@@ -641,6 +653,13 @@ export function useEmployeeDialogViewModel({
         set(
             'permissions',
             form.permissions.map((p) => (p.module === moduleId ? { ...p, type } : p)),
+        );
+    };
+
+    const setPermissionAmount = (moduleId: Permission['module'], amount: number) => {
+        set(
+            'permissions',
+            form.permissions.map((p) => (p.module === moduleId ? { ...p, amount } : p)),
         );
     };
 
@@ -729,6 +748,7 @@ export function useEmployeeDialogViewModel({
         onConfirm(
             {
                 ...form,
+                permissions: normalizePermissionAmounts(form.permissions, maxStorageGb),
                 records: prunedRecords,
                 accounts: prunedAccounts,
                 members: prunedMembers,
@@ -748,6 +768,7 @@ export function useEmployeeDialogViewModel({
         employeeId,
         onConfirm,
         enqueue,
+        maxStorageGb,
     ]);
 
     const frozenPendingRecordIndexes = useFrozenWhileOpen(pendingRecordIndexes, isOpen);
@@ -819,6 +840,9 @@ export function useEmployeeDialogViewModel({
         openRecordPreview,
         toggleModule,
         setPermissionType,
+        setPermissionAmount,
+        maxStorageGb,
+        storageAmountOptions,
         handleConfirm,
         profileAvatarSrc,
         dialogTitle,

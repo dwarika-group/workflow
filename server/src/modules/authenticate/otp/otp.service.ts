@@ -1,5 +1,6 @@
 import { err } from 'util/errors.util';
 import { buildUserShape } from 'util/user.util';
+import { toPermission } from 'util/types.util';
 import { notificationSubject } from 'util/notificationSubject.util';
 import { enqueueNotification, toWhatsappNumber } from 'util/notification.util';
 import type { RequestOtpResult, VerifyOtpResult } from './otp.types';
@@ -36,7 +37,7 @@ export const signinWithOtp = async (phone: string, otp: string): Promise<VerifyO
     if (user.deleted_at) throw err('Your account has been deactivated.', 403);
 
     const tokens = await generateTokens(user);
-    const permissions = user.permissions.map((p) => ({ module: p.name, status: p.status }));
+    const permissions = user.permissions.map(toPermission);
     await cachePermissions(user.id, permissions);
     await cacheUser(user.id, buildUserShape(user));
 

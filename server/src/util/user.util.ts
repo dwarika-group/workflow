@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { compact } from './response.util';
 import type { AuthUser, Permission } from './types.util';
-import { EMPLOYEE_SETTING_TYPE, readSetting } from './types.util';
+import { EMPLOYEE_SETTING_TYPE, readSetting, toPermission } from './types.util';
 import { readCachedPermissions, readCachedUser } from './token.util';
 import { employeePresence, LATEST_ACTIVITY_SELECT } from './activity.util';
 import { shapePinMetadata } from './pin.util';
@@ -67,7 +67,7 @@ export const resolvePermissions = (userId: string): Promise<Permission[]> =>
     readCachedPermissions(userId, async () => {
         const rows = await prisma.employeePermission.findMany({
             where: { employee_id: userId },
-            select: { name: true, status: true },
+            select: { name: true, status: true, amount: true },
         });
-        return rows.map((r) => ({ module: r.name, status: r.status })) as Permission[];
+        return rows.map(toPermission);
     });

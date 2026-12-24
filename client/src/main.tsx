@@ -32,6 +32,7 @@ const AttendanceLayout = lazy(() => import('./features/attendance').then((m) => 
 const EmployeeLayout = lazy(() => import('./features/employees').then((m) => ({ default: m.EmployeeLayout })));
 const BroadcastLayout = lazy(() => import('./features/broadcasts').then((m) => ({ default: m.BroadcastLayout })));
 const TimetableLayout = lazy(() => import('./features/timetables').then((m) => ({ default: m.TimetableLayout })));
+const StorageLayout = lazy(() => import('./features/storage').then((m) => ({ default: m.StorageLayout })));
 const GuidebooksLayout = lazy(() => import('./features/guidebooks').then((m) => ({ default: m.GuidebooksLayout })));
 
 installTouchDrag();
@@ -135,6 +136,15 @@ function ModulePages() {
                     {hasModuleAccess(myPermissions, 'TIMETABLES') && (
                         <Suspense fallback={modulePlaceholder}>
                             <TimetableLayout key={user?.id} />
+                        </Suspense>
+                    )}
+                </Box>
+            )}
+            {shouldMount('STORAGE') && (
+                <Box sx={pageSx(page === 'STORAGE')}>
+                    {hasModuleAccess(myPermissions, 'STORAGE') && (
+                        <Suspense fallback={modulePlaceholder}>
+                            <StorageLayout key={user?.id} />
                         </Suspense>
                     )}
                 </Box>

@@ -5,6 +5,7 @@ import { TABS as checklistTabs } from 'features/checklists/layout/Main/Checklist
 import { TABS as employeeTabs } from 'features/employees/layout/Main/EmployeeLayout.model';
 import { TABS as performanceTabs } from 'features/performance/layout/Analyze/AnalyzeLayout.model';
 import { TABS as pipelineTabs } from 'features/pipelines/layout/Main/PipelinesLayout.model';
+import { TABS as storageTabs } from 'features/storage/layout/Main/StorageLayout.model';
 import { TABS as timetableTabs } from 'features/timetables/layout/Timetable/TimetableLayout.model';
 
 import type { Permission } from 'providers/AuthProvider';
@@ -18,6 +19,7 @@ const moduleTabs = {
     EMPLOYEES: employeeTabs,
     PERFORMANCE: performanceTabs,
     PIPELINES: pipelineTabs,
+    STORAGE: storageTabs,
     TIMETABLES: timetableTabs,
 };
 

@@ -5,6 +5,7 @@ import { LocalizationProvider, TimeField } from '@mui/x-date-pickers';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'utils/dayjs';
 import { TIMEZONE } from 'config/env';
+import { normalizeStorageAmount } from '@shared/storage-limits';
 import type { Dayjs } from 'dayjs';
 import { EmployeeAvatar, TooltipButton, SectionLabel, SettingToggleRow } from 'components';
 import { OptionPicker, PhoneNumberPicker, NationalityPicker, DatePicker } from 'components';
@@ -22,7 +23,8 @@ import {
     MARITAL_STATUS_OPTIONS,
     RELIGION_OPTIONS,
     EMPLOYEE_SETTINGS,
-    MODULE_ORDER,
+    STORAGE_DEFAULT_AMOUNT,
+    ownerPermissions,
 } from './EmployeeDialog.model';
 import { fieldErrorProps } from 'utils/fieldErrors';
 import type { EmployeeSettingKey } from './EmployeeDialog.model';
@@ -46,6 +48,9 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         requestRemoveAvatar,
         toggleModule,
         setPermissionType,
+        setPermissionAmount,
+        maxStorageGb,
+        storageAmountOptions,
         profileAvatarSrc,
     } = vm;
 
@@ -54,11 +59,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
             checked: form.is_owner,
             onChange: (v) => {
                 set('is_owner', v);
-                if (v)
-                    set(
-                        'permissions',
-                        MODULE_ORDER.map((module) => ({ module, type: 'WRITE' as const })),
-                    );
+                if (v) set('permissions', ownerPermissions(maxStorageGb));
             },
         },
         generateAttendance: {
@@ -524,15 +525,32 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                                     label={module.label}
                                     description={module.description}
                                     trailing={
-                                        <OptionPicker<'READ' | 'WRITE'>
-                                            sx={{ width: 112, flexShrink: 0 }}
-                                            disabled={!perm || permissionsLocked}
-                                            options={PERMISSION_TYPE_OPTIONS}
-                                            value={perm?.type ?? 'READ'}
-                                            onChange={(v) => setPermissionType(module.id as Permission['module'], v)}
-                                            label="Type"
-                                            required={!!perm && !permissionsLocked}
-                                        />
+                                        module.id === 'STORAGE' ? (
+                                            <OptionPicker<number>
+                                                sx={{ width: 112, flexShrink: 0 }}
+                                                disabled={!perm || permissionsLocked}
+                                                options={storageAmountOptions}
+                                                value={normalizeStorageAmount(
+                                                    perm?.amount ?? STORAGE_DEFAULT_AMOUNT,
+                                                    maxStorageGb,
+                                                )}
+                                                onChange={(v) => setPermissionAmount('STORAGE', v)}
+                                                label="Size"
+                                                required={!!perm && !permissionsLocked}
+                                            />
+                                        ) : (
+                                            <OptionPicker<'READ' | 'WRITE'>
+                                                sx={{ width: 112, flexShrink: 0 }}
+                                                disabled={!perm || permissionsLocked}
+                                                options={PERMISSION_TYPE_OPTIONS}
+                                                value={perm?.type ?? 'READ'}
+                                                onChange={(v) =>
+                                                    setPermissionType(module.id as Permission['module'], v)
+                                                }
+                                                label="Type"
+                                                required={!!perm && !permissionsLocked}
+                                            />
+                                        )
                                     }
                                 />
                             );

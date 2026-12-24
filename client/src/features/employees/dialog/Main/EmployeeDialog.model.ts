@@ -1,3 +1,4 @@
+import { STORAGE_GB, normalizeStorageAmount, storageAmountOptions } from '@shared/storage-limits';
 import type { SettingDef } from 'components';
 import type { Permission } from 'providers/AuthProvider';
 import type {
@@ -14,6 +15,31 @@ import { PERMISSIONS } from 'providers/AuthProvider';
 import type { TabId } from './EmployeeDialog.types';
 
 export const MODULE_ORDER = PERMISSIONS.map((m) => m.id as Permission['module']);
+
+export const storageMaxGb = (max: number | undefined): number => Math.floor((max ?? 0) / STORAGE_GB);
+
+export const storageAmountChoices = (maxGb: number) =>
+    storageAmountOptions(maxGb).map((value) => ({ value, label: `${value} GB` }));
+
+export const STORAGE_DEFAULT_AMOUNT = storageAmountOptions(0)[0]!;
+
+export const storageOwnerAmount = (maxGb: number): number => storageAmountOptions(maxGb).at(-1)!;
+
+export const ownerPermissions = (maxGb: number): Permission[] =>
+    MODULE_ORDER.map((module) =>
+        module === 'STORAGE'
+            ? { module, type: 'WRITE' as const, amount: storageOwnerAmount(maxGb) }
+            : { module, type: 'WRITE' as const },
+    );
+
+export const storagePermission = (maxGb: number, amount?: number): Permission => ({
+    module: 'STORAGE',
+    type: 'WRITE',
+    amount: normalizeStorageAmount(amount ?? STORAGE_DEFAULT_AMOUNT, maxGb),
+});
+
+export const normalizePermissionAmounts = (permissions: Permission[], maxGb: number): Permission[] =>
+    permissions.map((p) => (p.module === 'STORAGE' ? storagePermission(maxGb, p.amount) : p));
 
 export const recordPreviewKey = (recordId: string): string => `employee-record:${recordId}`;
 

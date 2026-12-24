@@ -28,7 +28,7 @@ export interface SocketEmployee {
     working_hours: number;
     break_duration: number;
     qualification?: string | null;
-    permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
+    permissions: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>;
     blood_group: string;
     email?: string;
     avatar?: string | null;
@@ -49,6 +49,29 @@ interface SocketBroadcast {
         cc_family: boolean;
         frequency?: Frequency;
     };
+}
+
+interface SocketStorageFile {
+    id: string;
+    employee_id: string;
+    name: string;
+    size: number;
+    mime: string;
+    public: boolean;
+    shared_ids: string[];
+    created_at: string;
+    updated_at: string;
+}
+
+interface SocketSharedStorageFile {
+    id: string;
+    employee_id: string;
+    name: string;
+    size: number;
+    mime: string;
+    created_at: string;
+    updated_at: string;
+    suspended: boolean;
 }
 
 export interface SocketClosure {
@@ -302,6 +325,12 @@ export interface ServerToClientEvents {
     'timetables:leave:modify': (data: { leave: SocketLeave }) => void;
     'timetables:leave:withdraw': (data: { id: string }) => void;
     'timetables:week:modify': (data: { week: SocketWeek }) => void;
+    'storage:file:create': (data: { file: SocketStorageFile }) => void;
+    'storage:file:modify': (data: { file: SocketStorageFile }) => void;
+    'storage:file:remove': (data: { id: string }) => void;
+    'storage:shared:create': (data: { file: SocketSharedStorageFile }) => void;
+    'storage:shared:modify': (data: { file: SocketSharedStorageFile }) => void;
+    'storage:shared:remove': (data: { id: string }) => void;
     'checklists:create': (data: { task: SocketTask }) => void;
     'checklists:complete': (data: { id: string; isSelf?: boolean; completed_at?: string }) => void;
     'checklists:verify': (data: { id: string; completed_at?: string; verified_at?: string }) => void;

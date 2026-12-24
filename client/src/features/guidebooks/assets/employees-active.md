@@ -278,13 +278,15 @@ Anyone with Write access to Employees can change Generate Attendance, Birthday W
 
 An employee's access to modules is controlled through permissions. For each module you can grant **Read** or **Write** access.
 
-If **System Owner** (3.9) is on, every module is locked to Write. You cannot change them one by one.
+If **System Owner** (3.9) is on, every module is locked to Write. You cannot change them one by one. System Owner also gives **Storage** the largest size on offer.
 
 How to set permissions:
 
 1. Find the module in the **Permissions** section. Each module has a switch.
 2. Switch the module on to give the employee access to it.
 3. Choose **Read** or **Write** in its **Type** menu. Read is selected when you first switch a module on.
+
+For **Storage**, the **Size** menu replaces **Type**.
 
 New employees start with Checklists and Chainlists switched on at Read.
 
@@ -298,6 +300,7 @@ New employees start with Checklists and Chainlists switched on at Read.
 | Employees   | Manage employee profiles and personal records. Read allows browsing and previewing profiles. Write also allows creating, modifying, deactivating, and reactivating employees |
 | Broadcasts  | Compose and send announcements                                                                                                                                               |
 | Timetables  | Manage the working calendar                                                                                                                                                  |
+| Storage     | Upload and share files. Instead of Read or Write, choose a size from 1 GB up to the organisation maximum                                                                     |
 
 | Access              | What it allows                  |
 | ------------------- | ------------------------------- |

@@ -33,6 +33,9 @@ export const isDeviceScreensaverPath = (path: string): boolean => DEVICE_SCREENS
 export const deviceScreensaverUrl = (deviceId: string, filename: string): string =>
     `/api/v1/attendance/devices/${encodeURIComponent(deviceId)}/screensavers/${encodeURIComponent(filename)}/show`;
 
+export const storageFileUrl = (fileId: string): string =>
+    `/api/v1/storage/${encodeURIComponent(fileId)}/show?download=1`;
+
 const segment = (id: string) => encodeURIComponent(id);
 
 export function blueprintFileUrl(projectId: string, blueprintId: string, file: ChainlistFile): string {

@@ -86,7 +86,7 @@ export interface ServerListItem {
     qualification: Qualification | null;
     blood_group: BloodGroup;
     email: string;
-    permissions: Array<{ module: string; status: 'READ' | 'WRITE' }>;
+    permissions: Array<{ module: string; status: 'READ' | 'WRITE'; amount?: number }>;
 }
 
 interface ServerMember {
@@ -290,7 +290,11 @@ function toServer(emp: CreateEmployeePayload | UpdateEmployeePayload) {
         start_time: emp.start_time ?? '',
         working_hours: (emp.working_hours as number) || 9,
         break_duration: (emp.break_duration as number) || 0,
-        permissions: emp.permissions.map((p) => ({ module: p.module, type: p.type })),
+        permissions: emp.permissions.map((p) => ({
+            module: p.module,
+            type: p.module === 'STORAGE' ? 'WRITE' : p.type,
+            ...(p.module === 'STORAGE' && p.amount !== undefined ? { amount: p.amount } : {}),
+        })),
     };
 }
 

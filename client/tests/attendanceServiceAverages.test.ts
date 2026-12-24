@@ -41,7 +41,7 @@ describe('AttendanceService.listForEmployee averages', () => {
 
         const month = await AttendanceService.listForEmployee('e1', params);
 
-        expect(getMock).toHaveBeenCalledWith('/attendance/records/e1/list?from=2031-03-01&to=2031-03-31&device_id=d1');
+        expect(getMock).toHaveBeenCalledWith('/attendance/records/e1/list?device_id=d1&from=2031-03-01&to=2031-03-31');
         expect(month.rows).toHaveLength(1);
         expect(month.averages).toEqual({
             avgCheckInTime: '09:05',

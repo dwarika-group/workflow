@@ -5,11 +5,7 @@ import {
     previewErrorText,
     previewKindOf,
 } from 'providers/PreviewProvider/previewKinds';
-import {
-    fillsPreviewWidth,
-    pageCounterText,
-    previewMenuItems,
-} from 'components/Dialog/PreviewDialog/PreviewDialog.model';
+import { fillsPreviewWidth, previewMenuItems } from 'components/Dialog/PreviewDialog/PreviewDialog.model';
 import { buildSheetGrid, SHEET_COLS_MAX, SHEET_ROWS_MAX } from 'components/Dialog/PreviewDialog/viewers/sheetGrid';
 import { formatMediaTime } from 'components/Dialog/PreviewDialog/viewers/mediaTime';
 import type { ResolvedPreviewFile } from 'providers/PreviewProvider/PreviewProvider.types';
@@ -94,11 +90,6 @@ describe('preview labels', () => {
         expect(fillsPreviewWidth(resolved({ type: 'video' }))).toBe(false);
         expect(fillsPreviewWidth(resolved({ type: 'audio' }))).toBe(true);
         expect(fillsPreviewWidth(resolved({ type: 'photo', error: true }))).toBe(true);
-    });
-
-    it('counts pages with an optional sheet name', () => {
-        expect(pageCounterText(2, 9)).toBe('2 / 9');
-        expect(pageCounterText(1, 3, 'Summary')).toBe('Summary · 1 / 3');
     });
 
     it('offers no download for a file that failed to load', () => {

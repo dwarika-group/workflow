@@ -139,6 +139,16 @@ const guides: GuideDefinition[] = [
         permission: 'STORAGE',
     },
     {
+        key: 'release-8',
+        title: 'Release 8',
+        description:
+            'Store files in the new Storage module, preview Office, code and notebook files, and set up faces on attendance devices.',
+        date: '26-12-2026',
+        file: 'release-8.md',
+        changes: 54,
+        type: 'changelog',
+    },
+    {
         key: 'release-7',
         title: 'Release 7',
         description:

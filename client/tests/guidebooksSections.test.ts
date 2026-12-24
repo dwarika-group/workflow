@@ -49,7 +49,7 @@ describe('guidebooks submodules', () => {
                 'license',
             ]);
             expect(guides.filter(({ type }) => type === 'others')).toEqual([]);
-            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(7);
+            expect(guides.filter(({ type }) => type === 'changelog')).toHaveLength(8);
         }
     });
 

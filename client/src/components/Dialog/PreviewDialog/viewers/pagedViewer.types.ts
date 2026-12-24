@@ -3,5 +3,5 @@ import type { ResolvedPreviewFile } from 'providers/PreviewProvider/PreviewProvi
 export interface PagedViewerProps {
     file: ResolvedPreviewFile;
     page: number;
-    onPages: (count: number, labels?: string[]) => void;
+    onPages: (count: number) => void;
 }

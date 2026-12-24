@@ -22,13 +22,10 @@ export interface StorageModifyPayload {
     shared_ids?: string[];
 }
 
-const yearQuery = (year: GetListParams['year']): Record<string, string> =>
-    year === undefined ? {} : { year: String(year) };
-
 export const StorageService = {
     async getList({ tab, page = 1, order = 'NEW', year }: GetListParams): Promise<StorageListPage> {
         const res = await apiCall<StorageListPage>(ApiEndpoint.storage.getList, {
-            query: { tab, page: String(page), order, ...yearQuery(year) },
+            query: { tab, year, page, order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load files');
         return res.data;
@@ -36,7 +33,7 @@ export const StorageService = {
 
     async search({ tab, q, page = 1, order = 'NEW', year }: GetListParams & { q: string }): Promise<StorageListPage> {
         const res = await apiCall<StorageListPage>(ApiEndpoint.storage.search, {
-            query: { tab, q, page: String(page), order, ...yearQuery(year) },
+            query: { tab, q, year, page, order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;

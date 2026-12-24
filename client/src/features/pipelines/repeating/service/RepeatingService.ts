@@ -1,4 +1,12 @@
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistTimelineRow } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -34,14 +42,14 @@ interface RepeatingCreateResponse {
 export const RepeatingService = {
     async list(page: number, order: TimeOrder): Promise<RepeatingListResponse> {
         const res = await api.get<RepeatingListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.listRepeating)}?page=${page}&order=${order}`,
+            `${endpointPath(ApiEndpoint.pipeline.listRepeating)}?${toQueryString({ page, order })}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load repeating chaintasks');
         return res.data;
     },
 
     async search(q: string, page: number, order: TimeOrder): Promise<RepeatingListResponse> {
-        const params = new URLSearchParams({ q, page: String(page), order });
+        const params = toQueryString({ q, page, order });
         const res = await api.get<RepeatingListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchRepeating)}?${params}`,
         );

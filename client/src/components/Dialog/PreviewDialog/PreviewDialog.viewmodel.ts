@@ -14,11 +14,6 @@ interface UsePreviewDialogArgs {
     onRequestRemove: (file: ResolvedPreviewFile) => void;
 }
 
-interface PageInfo {
-    count: number;
-    labels?: string[];
-}
-
 const isTyping = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement &&
     (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -32,24 +27,19 @@ export function usePreviewDialogViewModel({
     onRequestRemove,
 }: UsePreviewDialogArgs) {
     const [pages, setPages] = useState<Record<string, number>>({});
-    const [pageInfo, setPageInfo] = useState<Record<string, PageInfo>>({});
+    const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
 
     const pageFor = (key: string) => pages[key] ?? 1;
     const setPageFor = (key: string, page: number) => setPages((prev) => ({ ...prev, [key]: page }));
 
     const pageCountFor = (file: ResolvedPreviewFile, key: string): number => {
         if (!isPagedFile(file) || file.error) return 0;
-        return isPdfFile(file) ? (file.pdf?.numPages ?? 0) : (pageInfo[key]?.count ?? 0);
+        return isPdfFile(file) ? (file.pdf?.numPages ?? 0) : (pageCounts[key] ?? 0);
     };
-    const pageLabelFor = (key: string) => pageInfo[key]?.labels?.[pageFor(key) - 1];
 
     const reportPages = useCallback(
-        (key: string) => (count: number, labels?: string[]) =>
-            setPageInfo((prev) =>
-                prev[key]?.count === count && prev[key]?.labels?.join('\u0000') === labels?.join('\u0000')
-                    ? prev
-                    : { ...prev, [key]: { count, labels } },
-            ),
+        (key: string) => (count: number) =>
+            setPageCounts((prev) => (prev[key] === count ? prev : { ...prev, [key]: count })),
         [],
     );
 
@@ -93,7 +83,6 @@ export function usePreviewDialogViewModel({
         pageFor,
         setPageFor,
         pageCountFor,
-        pageLabelFor,
         reportPages,
         menuItemsFor,
         openMenu,

@@ -1,5 +1,14 @@
 import dayjs from 'utils/dayjs';
-import { api, apiCall, apiUpload, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    apiUpload,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { DeviceNameOrder } from '@shared/device-order';
 
@@ -208,11 +217,7 @@ export const AttendanceService = {
         employeeId: string,
         params: { from: string; to: string; deviceId: string },
     ): Promise<AttendanceMonth> {
-        const query = new URLSearchParams({
-            from: params.from,
-            to: params.to,
-            device_id: params.deviceId,
-        });
+        const query = toQueryString({ device_id: params.deviceId, from: params.from, to: params.to });
         const res = await api.get<ListResponse>(
             `${endpointPath(ApiEndpoint.attendance.listRecords, { employeeId })}?${query}`,
         );

@@ -3,7 +3,8 @@ import { PerformanceService } from 'features/performance/shared/service/Performa
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 
-vi.mock('services/apiClient', () => ({
+vi.mock('services/apiClient', async (importOriginal) => ({
+    toQueryString: (await importOriginal<typeof import('services/apiClient')>()).toQueryString,
     api: { get: mocks.get },
     endpointPath: (_endpoint: string, { employeeId }: { employeeId: string }) => `/performance/analyze/${employeeId}`,
     ApiEndpoint: { performance: { analyze: 'analyze' } },

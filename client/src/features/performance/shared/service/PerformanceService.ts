@@ -1,6 +1,14 @@
 import dayjs from 'utils/dayjs';
 import { computeEndDate } from 'features/performance/analyze/utility/ranges';
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { TimeOrder } from 'utils/sortOrder';
 export type {
@@ -69,10 +77,7 @@ export const PerformanceService = {
     async getReport(payload: GetReportPayload): Promise<PerformanceResult> {
         const start = dayjs(payload.date);
         const end = computeEndDate(payload.range, start);
-        const params = new URLSearchParams({
-            from: start.format('YYYY-MM-DD'),
-            to: end.format('YYYY-MM-DD'),
-        });
+        const params = toQueryString({ from: start.format('YYYY-MM-DD'), to: end.format('YYYY-MM-DD') });
         const res = await api.get<AnalyzeResponse>(
             `${endpointPath(ApiEndpoint.performance.analyze, { employeeId: payload.employeeId })}?${params}`,
         );
@@ -106,13 +111,13 @@ export const PerformanceService = {
     ): Promise<{ disputes: DisputeItem[]; pagination: DisputeListPage['pagination'] }> {
         const start = dayjs(payload.date);
         const end = computeEndDate(payload.range, start);
-        const params = new URLSearchParams({
+        const params = toQueryString({
+            q: q || undefined,
             from: start.format('YYYY-MM-DD'),
             to: end.format('YYYY-MM-DD'),
-            page: String(page),
+            page,
             order,
         });
-        if (q) params.set('q', q);
         const endpoint = q ? ApiEndpoint.performance.searchDisputes : ApiEndpoint.performance.listDisputes;
         const res = await api.get<DisputeListPage>(
             `${endpointPath(endpoint, { employeeId: payload.employeeId })}?${params}`,
@@ -126,7 +131,7 @@ export const PerformanceService = {
         page = 1,
         order: TimeOrder = 'NEW',
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
-        const params = new URLSearchParams({ page: String(page), order });
+        const params = toQueryString({ page, order });
         const res = await api.get<DiscreditListPage>(
             `${endpointPath(ApiEndpoint.performance.listDiscredits, { deducteeId })}?${params}`,
         );
@@ -143,7 +148,7 @@ export const PerformanceService = {
         page = 1,
         order: TimeOrder = 'NEW',
     ): Promise<{ discredits: DiscreditItem[]; pagination: DiscreditListPage['pagination'] }> {
-        const params = new URLSearchParams({ q, page: String(page), order });
+        const params = toQueryString({ q, page, order });
         const res = await api.get<DiscreditListPage>(
             `${endpointPath(ApiEndpoint.performance.searchDiscredits, { deducteeId })}?${params}`,
         );

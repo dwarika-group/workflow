@@ -27,6 +27,7 @@ import {
     ServerValidationError,
     throwOnFailure,
     writeResult,
+    toQueryString,
 } from 'services/apiClient';
 
 export { ServerValidationError };
@@ -317,10 +318,7 @@ export const EmployeeService = {
         let page = 1;
         const all: Employee[] = [];
         while (true) {
-            const params = new URLSearchParams({
-                page: String(page),
-                ...(year === undefined ? {} : { year: String(year) }),
-            });
+            const params = toQueryString({ year, page });
             const res = await api.get<ListPage>(`${endpointPath(ApiEndpoint.employee.getList)}?${params}`);
             if (!res.success || !res.data) throwOnFailure(res, 'Failed to load employees');
             for (const e of res.data.employees) all.push(fromServer(e as ServerListItem));

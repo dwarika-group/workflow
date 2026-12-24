@@ -544,6 +544,35 @@ export const queueSignal = {
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+const QUERY_KEY_ORDER = [
+    'tab',
+    'blueprint_id',
+    'device_id',
+    'task_id',
+    'q',
+    'from',
+    'to',
+    'year',
+    'page',
+    'order',
+    'download',
+] as const;
+
+export type QueryValues = Record<string, string | number | undefined>;
+
+const queryKeyRank = (key: string): number => {
+    const rank = (QUERY_KEY_ORDER as readonly string[]).indexOf(key);
+    return rank === -1 ? QUERY_KEY_ORDER.length : rank;
+};
+
+export const toQueryString = (query: QueryValues): string =>
+    new URLSearchParams(
+        Object.entries(query)
+            .filter((entry): entry is [string, string | number] => entry[1] !== undefined)
+            .sort(([a], [b]) => queryKeyRank(a) - queryKeyRank(b))
+            .map(([key, value]) => [key, String(value)]),
+    ).toString();
+
 interface EndpointDef {
     method: HttpMethod;
     path: string;
@@ -860,7 +889,7 @@ export async function apiCall<T = unknown>(
     options?: {
         body?: unknown;
         params?: Record<string, string>;
-        query?: Record<string, string>;
+        query?: QueryValues;
         includeAuth?: boolean;
         headers?: Record<string, string>;
         queueOnOffline?: boolean;
@@ -870,7 +899,7 @@ export async function apiCall<T = unknown>(
 ): Promise<ApiResponse<T>> {
     const { method, path: rawPath } = resolveEndpoint(endpoint);
     const path = resolvePath(rawPath, options?.params);
-    const url = options?.query ? `${path}?${new URLSearchParams(options.query)}` : path;
+    const url = options?.query ? `${path}?${toQueryString(options.query)}` : path;
     const includeAuth = options?.includeAuth ?? true;
     const body = method === 'GET' || method === 'DELETE' ? undefined : options?.body;
     const headers = method === 'GET' ? options?.headers : withIdempotencyKey(options?.headers);
@@ -907,7 +936,7 @@ interface StoredOp {
     endpoint: ApiEndpoint;
     body?: unknown;
     params?: Record<string, string>;
-    query?: Record<string, string>;
+    query?: QueryValues;
     includeAuth?: boolean;
     headers?: Record<string, string>;
     optimisticIds?: string[];
@@ -1113,7 +1142,7 @@ class OperationQueueManager {
         endpoint: ApiEndpoint,
         body?: unknown,
         params?: Record<string, string>,
-        options?: { query?: Record<string, string>; includeAuth?: boolean; optimisticIds?: string[] },
+        options?: { query?: QueryValues; includeAuth?: boolean; optimisticIds?: string[] },
     ): Promise<'reconciled' | void> {
         const query = options?.query;
         const includeAuth = options?.includeAuth;

@@ -1,4 +1,13 @@
-import { api, apiCall, endpointPath, ApiEndpoint, ApiError, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    ApiError,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import { formPasswordHeaders } from 'features/chainlists/shared/utility/formPassword';
 import type { PaginationMeta } from 'utils/pagination';
 import type { ChainlistBlueprintData } from 'features/chainlists/shared/series/BlueprintItem.types';
@@ -17,31 +26,16 @@ interface TimelineOptionsResponse {
     projects: ChainlistProjectData[];
 }
 
-const rowListQuery = (order: TimeOrder, blueprintId?: string, page?: number) => {
-    const params = new URLSearchParams({ order });
-    if (blueprintId) params.set('blueprint_id', blueprintId);
-    if (page) params.set('page', String(page));
-    return params.toString();
-};
+const rowListQuery = (order: TimeOrder, blueprintId?: string, page?: number) =>
+    toQueryString({ blueprint_id: blueprintId || undefined, page: page || undefined, order });
 
-const rowSearchQuery = (q: string, order: TimeOrder, blueprintId?: string, page?: number) => {
-    const params = new URLSearchParams({ q, order });
-    if (blueprintId) params.set('blueprint_id', blueprintId);
-    if (page) params.set('page', String(page));
-    return params.toString();
-};
+const rowSearchQuery = (q: string, order: TimeOrder, blueprintId?: string, page?: number) =>
+    toQueryString({ blueprint_id: blueprintId || undefined, q, page: page || undefined, order });
 
-const workspaceListQuery = (order: TimeOrder, page?: number) => {
-    const params = new URLSearchParams({ order });
-    if (page) params.set('page', String(page));
-    return params.toString();
-};
+const workspaceListQuery = (order: TimeOrder, page?: number) => toQueryString({ page: page || undefined, order });
 
-const workspaceSearchQuery = (q: string, order: TimeOrder, page?: number) => {
-    const params = new URLSearchParams({ q, order });
-    if (page) params.set('page', String(page));
-    return params.toString();
-};
+const workspaceSearchQuery = (q: string, order: TimeOrder, page?: number) =>
+    toQueryString({ q, page: page || undefined, order });
 
 interface WorkspaceListResponse {
     tasks: WorkspaceTask[];

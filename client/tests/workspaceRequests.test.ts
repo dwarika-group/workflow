@@ -19,7 +19,7 @@ describe('Workspace requests', () => {
         await ChainlistTimelineService.listMoreWorkspaceTasks(2, 'OLD');
         expect(getMock.mock.calls.map(([url]) => url)).toEqual([
             '/chainlists/workspace/list?order=OLD',
-            '/chainlists/workspace/list?order=OLD&page=2',
+            '/chainlists/workspace/list?page=2&order=OLD',
         ]);
     });
 

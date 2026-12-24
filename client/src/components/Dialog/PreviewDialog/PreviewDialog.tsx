@@ -1,4 +1,4 @@
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import PrevPageIcon from '@mui/icons-material/ChevronLeftTwoTone';
 import NextPageIcon from '@mui/icons-material/ChevronRightTwoTone';
@@ -7,13 +7,7 @@ import { ContentDialog } from 'components/Dialog/ContentDialog';
 import { ConfirmDialog } from 'components/Dialog/ConfirmDialog';
 import { isLocationFile, previewKind } from 'providers/PreviewProvider/previewKinds';
 import type { ResolvedPreviewFile } from 'providers/PreviewProvider/PreviewProvider.types';
-import {
-    PAGE_ARROW_SX,
-    PAGE_COUNTER_SX,
-    fillsPreviewWidth,
-    pageCounterText,
-    previewFileKey,
-} from './PreviewDialog.model';
+import { PAGE_ARROW_SX, fillsPreviewWidth, previewFileKey } from './PreviewDialog.model';
 import { usePreviewDialogViewModel } from './PreviewDialog.viewmodel';
 import type { PreviewDialogProps } from './PreviewDialog.types';
 import { PreviewError } from './viewers/PreviewError';
@@ -38,7 +32,7 @@ function PreviewBody({
 }: {
     file: ResolvedPreviewFile;
     page: number;
-    onPages: (count: number, labels?: string[]) => void;
+    onPages: (count: number) => void;
 }) {
     if (isLocationFile(file)) return <PreviewMap location={file.location!} />;
     if (file.error) return <PreviewError file={file} />;
@@ -88,7 +82,6 @@ export default function PreviewDialog({
         pageFor,
         setPageFor,
         pageCountFor,
-        pageLabelFor,
         reportPages,
         menuItemsFor,
         openMenu,
@@ -153,17 +146,6 @@ export default function PreviewDialog({
                                                 >
                                                     <NextPageIcon />
                                                 </TooltipButton>
-                                            </OverlayIcon>
-                                        </Box>
-                                        <Box sx={PAGE_COUNTER_SX}>
-                                            <OverlayIcon>
-                                                <Typography
-                                                    variant="caption"
-                                                    noWrap
-                                                    sx={{ display: 'block', px: 1.5, py: 0.5 }}
-                                                >
-                                                    {pageCounterText(page, pageCount, pageLabelFor(fileKey))}
-                                                </Typography>
                                             </OverlayIcon>
                                         </Box>
                                     </>

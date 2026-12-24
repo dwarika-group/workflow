@@ -1,5 +1,13 @@
 import type { StepFormLink } from 'features/chainlists/shared/utility/formTarget';
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import socket from 'services/socketClient';
 import type { SocketChainlistBackfillTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
@@ -101,14 +109,14 @@ export const PipelineService = {
 
     async getList(page: number, order: NameOrder): Promise<BlueprintListResponse> {
         const res = await api.get<BlueprintListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.listBlueprints)}?page=${page}&order=${order}`,
+            `${endpointPath(ApiEndpoint.pipeline.listBlueprints)}?${toQueryString({ page, order })}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load blueprints');
         return res.data;
     },
 
     async search(q: string, page: number, order: NameOrder): Promise<BlueprintListResponse> {
-        const params = new URLSearchParams({ q, page: String(page), order });
+        const params = toQueryString({ q, page, order });
         const res = await api.get<BlueprintListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchBlueprints)}?${params}`,
         );
@@ -261,14 +269,14 @@ export const PipelineService = {
 
     async getProjects(page: number, order: NameOrder): Promise<ProjectListResponse> {
         const res = await api.get<ProjectListResponse>(
-            `${endpointPath(ApiEndpoint.pipeline.listProjects)}?page=${page}&order=${order}`,
+            `${endpointPath(ApiEndpoint.pipeline.listProjects)}?${toQueryString({ page, order })}`,
         );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load projects');
         return res.data;
     },
 
     async searchProjects(q: string, page: number, order: NameOrder): Promise<ProjectListResponse> {
-        const params = new URLSearchParams({ q, page: String(page), order });
+        const params = toQueryString({ q, page, order });
         const res = await api.get<ProjectListResponse>(
             `${endpointPath(ApiEndpoint.pipeline.searchProjects)}?${params}`,
         );

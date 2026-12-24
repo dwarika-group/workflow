@@ -1,4 +1,12 @@
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { WeekItem, HolidayItem, ClosureItem, LeaveItem } from 'features/timetables/shared/utility/types';
 import type { TimeOrder } from 'utils/sortOrder';
@@ -46,12 +54,13 @@ interface GetListParams {
     year?: number | 'Throughout';
 }
 
-const buildListParams = ({ page = 1, order = 'NEW', year }: GetListParams) =>
-    new URLSearchParams({ page: String(page), order, ...(year === undefined ? {} : { year: String(year) }) });
+const buildListParams = ({ page = 1, order = 'NEW', year }: GetListParams) => toQueryString({ year, page, order });
 
 export const TimetableService = {
     async getWeeks(page = 1): Promise<WeeksPage> {
-        const res = await api.get<WeeksPage>(`${endpointPath(ApiEndpoint.timetable.listWeeks)}?page=${page}`);
+        const res = await api.get<WeeksPage>(
+            `${endpointPath(ApiEndpoint.timetable.listWeeks)}?${toQueryString({ page })}`,
+        );
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load weeks');
         return res.data;
     },

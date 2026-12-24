@@ -25,7 +25,7 @@ interface GetListParams {
 export const BroadcastService = {
     async getList({ tab = 'scheduled', page = 1, order = 'NEW' }: GetListParams = {}): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.getList, {
-            query: { tab, page: String(page), order },
+            query: { tab, page, order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load broadcasts');
         return res.data;
@@ -50,7 +50,7 @@ export const BroadcastService = {
         order = 'NEW',
     }: GetListParams & { q: string }): Promise<BroadcastListPage> {
         const res = await apiCall<BroadcastListPage>(ApiEndpoint.broadcast.search, {
-            query: { tab, q, page: String(page), order },
+            query: { tab, q, page, order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
         return res.data;

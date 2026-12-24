@@ -1,4 +1,12 @@
-import { api, apiCall, endpointPath, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
+import {
+    api,
+    apiCall,
+    endpointPath,
+    ApiEndpoint,
+    throwOnFailure,
+    toQueryString,
+    writeResult,
+} from 'services/apiClient';
 import type { SocketTask } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { Frequency } from 'components';
@@ -53,11 +61,8 @@ const writeTask = async (
 const removeTarget = async (endpoint: ApiEndpoint, id: string, fallback: string): Promise<null | undefined> =>
     writeResult(await apiCall<null>(endpoint, { params: { id }, queueOnOffline: true }), fallback);
 
-const listQuery = (page: number, filters?: Pick<TimeFilters, 'order'>): string => {
-    const params = new URLSearchParams({ page: String(page) });
-    if (filters) params.set('order', filters.order);
-    return params.toString();
-};
+const listQuery = (page: number, filters?: Pick<TimeFilters, 'order'>): string =>
+    toQueryString({ page, order: filters?.order });
 
 export const ChecklistService = {
     async getUnplanned(page = 1, filters?: Pick<TimeFilters, 'order'>): Promise<TaskListPage<UnplannedTaskData>> {
@@ -158,8 +163,7 @@ export const ChecklistService = {
         tasks: TaskItemData[];
         pagination: PaginationMeta;
     }> {
-        const params = new URLSearchParams({ q, page: String(page), order });
-        if (taskId) params.set('task_id', taskId);
+        const params = toQueryString({ task_id: taskId || undefined, q, page, order });
         const res = await api.get<{
             tasks: WithoutKind<TaskItemData>[];
             pagination: PaginationMeta;

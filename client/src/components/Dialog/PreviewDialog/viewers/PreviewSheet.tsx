@@ -48,7 +48,7 @@ export function PreviewSheet({ file, page, onPages }: PagedViewerProps) {
                 const workbook = xlsx.read(buffer, { type: 'array', dense: false });
                 if (cancelled) return;
                 setBook({ xlsx, workbook });
-                onPagesRef.current(workbook.SheetNames.length, workbook.SheetNames);
+                onPagesRef.current(workbook.SheetNames.length);
             })
             .catch(() => {
                 if (!cancelled) setBroken(true);

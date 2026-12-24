@@ -9,7 +9,7 @@ const home: StorageFileData = {
     size: 2048,
     mime: 'application/pdf',
     public: false,
-    shared_ids: ['recipient'],
+    recipient_ids: ['recipient'],
     created_at: '2025-02-03T12:00:00Z',
     updated_at: '2025-02-03T12:00:00Z',
 };

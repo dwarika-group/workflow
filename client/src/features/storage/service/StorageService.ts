@@ -1,3 +1,4 @@
+import type { StorageSummary } from 'providers/AuthProvider';
 import { api, apiCall, apiUpload, ApiEndpoint, throwOnFailure, writeResult } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { TimeOrder } from 'utils/sortOrder';
@@ -7,6 +8,11 @@ import type { StorageFileData, StorageItemData } from 'features/storage/series/M
 interface StorageListPage {
     files: StorageItemData[];
     pagination: PaginationMeta;
+}
+
+interface StorageUploadResult {
+    files: StorageFileData[];
+    storage?: StorageSummary;
 }
 
 interface GetListParams {
@@ -19,7 +25,7 @@ interface GetListParams {
 export interface StorageModifyPayload {
     name?: string;
     public?: boolean;
-    shared_ids?: string[];
+    recipient_ids?: string[];
 }
 
 export const StorageService = {
@@ -39,10 +45,10 @@ export const StorageService = {
         return res.data;
     },
 
-    async create(files: File[]): Promise<StorageFileData[]> {
+    async create(files: File[]): Promise<StorageUploadResult> {
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
-        const res = await apiUpload<StorageFileData[]>(ApiEndpoint.storage.create, form);
+        const res = await apiUpload<StorageUploadResult>(ApiEndpoint.storage.create, form);
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
         return res.data;
     },

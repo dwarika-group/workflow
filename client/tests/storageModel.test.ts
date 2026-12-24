@@ -9,7 +9,7 @@ import PresentationIcon from '@mui/icons-material/SlideshowTwoTone';
 import DocumentIcon from '@mui/icons-material/ArticleTwoTone';
 import TextIcon from '@mui/icons-material/DescriptionTwoTone';
 import FileIcon from '@mui/icons-material/InsertDriveFileTwoTone';
-import { adjustStorageSummary, storageStatusLabel } from 'features/storage/layout/Main/StorageLayout.model';
+import { storageStatusLabel } from 'features/storage/layout/Main/StorageLayout.model';
 import { storageMimeIcon } from 'features/storage/series/Main/StorageItem.model';
 import type { ReceivedStorageFileData, StorageFileData } from 'features/storage/series/Main/StorageItem.types';
 import { storageFileUrl } from 'utils/attachmentUrl';
@@ -21,7 +21,7 @@ const owned: StorageFileData = {
     size: 10,
     mime: 'text/plain',
     public: false,
-    shared_ids: [],
+    recipient_ids: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
 };
@@ -41,17 +41,10 @@ describe('storage model', () => {
     it('labels each file by who can open it', () => {
         expect(storageStatusLabel(owned)).toBe('Private');
         expect(storageStatusLabel({ ...owned, public: true })).toBe('Public');
-        expect(storageStatusLabel({ ...owned, public: true, shared_ids: ['recipient'] })).toBe('Public');
-        expect(storageStatusLabel({ ...owned, shared_ids: ['recipient'] })).toBe('Shared');
+        expect(storageStatusLabel({ ...owned, public: true, recipient_ids: ['recipient'] })).toBe('Public');
+        expect(storageStatusLabel({ ...owned, recipient_ids: ['recipient'] })).toBe('Shared');
         expect(storageStatusLabel(received)).toBe('Received');
         expect(storageStatusLabel({ ...received, suspended: true })).toBe('Unavailable');
-    });
-
-    it('adjusts the storage block and clamps used and left at zero', () => {
-        const summary = { enabled: true, limit: 100, used: 40, left: 60, max: 500 };
-        expect(adjustStorageSummary(summary, 30)).toEqual({ ...summary, used: 70, left: 30 });
-        expect(adjustStorageSummary(summary, 90)).toEqual({ ...summary, used: 130, left: 0 });
-        expect(adjustStorageSummary(summary, -90)).toEqual({ ...summary, used: 0, left: 100 });
     });
 
     it.each([

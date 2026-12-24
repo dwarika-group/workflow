@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import {
     listEmployees,
-    read,
+    readWithStorage,
     createEmployee,
     updateEmployee,
     deactivateEmployee,
@@ -44,7 +44,7 @@ export const list = async (req: Request, res: Response) => {
 
 export const show = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
-    const employee = await read(id);
+    const employee = await readWithStorage(id);
     return sendSuccess(res).data(employee).send();
 };
 

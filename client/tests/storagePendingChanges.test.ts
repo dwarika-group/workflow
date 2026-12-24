@@ -13,7 +13,7 @@ const item = (id: string, name = `File ${id}`): StorageItemData => ({
     size: 10,
     mime: 'text/plain',
     public: false,
-    shared_ids: [],
+    recipient_ids: [],
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
 });

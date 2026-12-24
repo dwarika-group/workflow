@@ -17,6 +17,7 @@ import type { SocketEmployee } from 'services/socketClient';
 import type { PaginationMeta } from 'utils/pagination';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import { mapPermissions } from 'providers/AuthProvider';
+import type { StorageSummary } from 'providers/AuthProvider';
 import {
     api,
     apiCall,
@@ -141,6 +142,7 @@ interface ServerDetailItem extends ServerListItem {
     setting_birthday_wish: boolean;
     setting_generate_attendance: boolean;
     setting_task_reminders?: boolean;
+    storage?: StorageSummary;
 }
 
 function mapMember(m: ServerMember): NonNullable<Employee['members']>[number] {
@@ -250,6 +252,7 @@ function fromServer(row: ServerListItem | ServerDetailItem): Employee {
             setting_birthday_wish: detail.setting_birthday_wish,
             setting_generate_attendance: detail.setting_generate_attendance,
             setting_task_reminders: detail.setting_task_reminders ?? true,
+            ...(detail.storage ? { storage: detail.storage } : {}),
         }),
     };
 }

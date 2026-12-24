@@ -5,7 +5,7 @@ export type { FileParam, ListQuery, SearchQuery, ShowQuery, ModifyBody } from '.
 
 export type ShapedStorageFile = ReturnType<typeof shapeStorageFile>;
 export type ShapedReceivedStorageFile = ReturnType<typeof shapeReceivedStorageFile>;
-export type StorageSummary = ReturnType<typeof storageSummary>;
+export type StorageSummary = NonNullable<ReturnType<typeof storageSummary>>;
 
 export interface StorageListResult {
     files: (ShapedStorageFile | ShapedReceivedStorageFile)[];

@@ -37,7 +37,7 @@ import type {
 const MISSING_FILE = 'File could not be found.';
 const GONE_FILE = 'File no longer exists.';
 
-export const readStorageSummary = async (employeeId: string): Promise<StorageSummary> => {
+export const readStorageSummary = async (employeeId: string): Promise<StorageSummary | null> => {
     const [quota, used] = await Promise.all([findStorageQuota(employeeId), sumStorageUsage(employeeId)]);
     return storageSummary(quota, used);
 };
@@ -95,9 +95,9 @@ export const createStorageFiles = async (
     files: Express.Multer.File[] | undefined,
 ): Promise<ShapedStorageFile[]> => {
     if (!files?.length) throw err(STORAGE_MESSAGES.missing, 422);
-    const summary = await readStorageSummary(employeeId);
+    const left = (await readStorageSummary(employeeId))?.left ?? 0;
     const incoming = files.reduce((sum, file) => sum + file.size, 0);
-    if (incoming > summary.left) throw err(storageLeftMessage(summary.left), 409);
+    if (incoming > left) throw err(storageLeftMessage(left), 409);
     const uploads = await saveStorageFiles(employeeId, files);
     const datas = uploads.map(({ data }) => data);
     const saved = await createStorageFileRows(employeeId, uploads);
@@ -119,25 +119,25 @@ export const modifyStorageFile = async (
     employeeId: string,
     body: ModifyBody,
 ): Promise<{ file: ShapedStorageFile; added: string[]; removed: string[]; kept: string[] }> => {
-    const sharedIds = body.shared_ids ? [...new Set(body.shared_ids)] : undefined;
-    if (sharedIds?.includes(employeeId))
+    const recipientIds = body.recipient_ids ? [...new Set(body.recipient_ids)] : undefined;
+    if (recipientIds?.includes(employeeId))
         throw err('Cannot share file with yourself.', 422, {
-            error: { shared_ids: ['Cannot share file with yourself.'] },
+            error: { recipient_ids: ['Cannot share file with yourself.'] },
         });
-    if (sharedIds?.length && (await countActiveEmployees(sharedIds)) !== sharedIds.length)
-        throw err('Shared employee no longer exists.', 422, {
-            error: { shared_ids: ['Shared employee no longer exists.'] },
+    if (recipientIds?.length && (await countActiveEmployees(recipientIds)) !== recipientIds.length)
+        throw err('Recipient no longer exists.', 422, {
+            error: { recipient_ids: ['Recipient no longer exists.'] },
         });
     const saved = await updateStorageFileRow(id, employeeId, {
         name: body.name,
         public: body.public,
-        shared_ids: sharedIds,
+        recipient_ids: recipientIds,
     });
     if (saved.status === 'missing') throw err(GONE_FILE, 404);
-    if (saved.status === 'foreign') throw saved.shared ? err('Only owner can modify.', 403) : err(GONE_FILE, 404);
+    if (saved.status === 'foreign') throw saved.isRecipient ? err('Only owner can modify.', 403) : err(GONE_FILE, 404);
     const added = difference(saved.after, saved.before);
     const removed = difference(saved.before, saved.after);
-    const kept = saved.before.filter((sharedId) => saved.after.includes(sharedId));
+    const kept = saved.before.filter((recipientId) => saved.after.includes(recipientId));
     await Promise.all([
         cacheStorageFiles([saved.row]),
         invalidateStorageSearches('owned', [employeeId]),
@@ -150,26 +150,26 @@ export const modifyStorageFile = async (
 export const removeStorageFile = async (
     id: string,
     employeeId: string,
-): Promise<{ id: string; shared_ids: string[] } | null> => {
+): Promise<{ id: string; recipient_ids: string[] } | null> => {
     const removed = await deleteStorageFileRow(id, employeeId);
     if (removed.status === 'missing') return null;
     if (removed.status === 'foreign') {
-        if (removed.shared) throw err('Only owner can remove.', 403);
+        if (removed.isRecipient) throw err('Only owner can remove.', 403);
         return null;
     }
     await Promise.all([
         queueStorageFileDeletions(employeeId, [removed.data]),
         dropStorageFileCache(id),
         invalidateStorageLists('owned', [employeeId]),
-        invalidateStorageLists('received', removed.shared_ids),
+        invalidateStorageLists('received', removed.recipient_ids),
     ]);
-    return { id, shared_ids: removed.shared_ids };
+    return { id, recipient_ids: removed.recipient_ids };
 };
 
 export const authorizeStorageFile = async (id: string, viewerId: string | null): Promise<StorageAccessRow> => {
     const file = await findStorageFileAccess(id, viewerId);
     if (!file || file.employee.deleted_at || !file.employee.permissions.length) throw err(MISSING_FILE, 404);
-    if (file.employee_id !== viewerId && !file.shares.length && !file.public) throw err(MISSING_FILE, 404);
+    if (file.employee_id !== viewerId && !file.recipients.length && !file.public) throw err(MISSING_FILE, 404);
     return file;
 };
 

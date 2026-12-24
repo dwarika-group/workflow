@@ -1,3 +1,4 @@
+import type { StorageSummary } from 'providers/AuthProvider';
 import type { Permission } from 'providers/AuthProvider';
 import type { Nationality } from 'components/Picker/NationalityPicker';
 import type { RELIGIONS } from './EmployeeProvider.model';
@@ -92,6 +93,7 @@ export interface Employee {
     start_time?: string;
     working_hours?: number;
     break_duration?: number;
+    storage?: StorageSummary;
 }
 
 export interface EmployeeFormData {

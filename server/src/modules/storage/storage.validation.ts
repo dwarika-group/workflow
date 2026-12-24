@@ -26,7 +26,7 @@ const modifySchema = z
     .object({
         name: z.string().trim().min(1).max(STORAGE_NAME_MAX).optional(),
         public: z.boolean().optional(),
-        shared_ids: z.array(z.string().cuid()).optional(),
+        recipient_ids: z.array(z.string().cuid()).optional(),
     })
     .strict()
     .refine((data) => Object.keys(data).length > 0, { message: 'At least one field required.' });

@@ -76,20 +76,20 @@ export function useShareDialogViewModel({
         });
 
     const setSelected = (selected: Employee[]) => {
-        setDraft((prev) => ({ ...prev, sharedIds: selected.map(({ id }) => id) }));
-        clearFieldError('shared_ids');
+        setDraft((prev) => ({ ...prev, recipientIds: selected.map(({ id }) => id) }));
+        clearFieldError('recipient_ids');
     };
 
     const setPublic = (isPublic: boolean) => setDraft((prev) => ({ ...prev, isPublic }));
 
-    const handleSave = () => onSave({ public: draft.isPublic, shared_ids: draft.sharedIds });
+    const handleSave = () => onSave({ public: draft.isPublic, recipient_ids: draft.recipientIds });
 
     return {
         draft,
         initialRef,
         fieldErrors,
         options: shareOptions(employees, file),
-        selected: selectedEmployees(draft.sharedIds, getEmployeeById),
+        selected: selectedEmployees(draft.recipientIds, getEmployeeById),
         setSelected,
         setPublic,
         link: storageFileLink(file.id),

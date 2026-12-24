@@ -11,9 +11,15 @@ import {
     listStorageFiles,
     modifyStorageFile,
     readStorageFile,
+    readStorageSummary,
     removeStorageFile,
     searchStorageFiles,
 } from './storage.service';
+
+const storageOf = async (employeeId: string) => {
+    const storage = await readStorageSummary(employeeId);
+    return storage ? { storage } : {};
+};
 
 export const list = async (req: Request, res: Response) => {
     const { page, tab, order, year } = req.query as unknown as ListQuery;
@@ -29,10 +35,11 @@ export const search = async (req: Request, res: Response) => {
 
 export const create = async (req: Request, res: Response) => {
     const files = await createStorageFiles(req.user!.id, req.files as Express.Multer.File[] | undefined);
-    for (const file of files) emitStorageEvent('storage:owned:create', [req.user!.id], { file });
+    const storage = await storageOf(req.user!.id);
+    for (const file of files) emitStorageEvent('storage:owned:create', [req.user!.id], { file, ...storage });
     return sendSuccess(res)
         .message(files.length === 1 ? 'File uploaded.' : 'Files uploaded.')
-        .data(files)
+        .data({ files, ...storage })
         .code(201)
         .send();
 };
@@ -52,8 +59,8 @@ export const remove = async (req: Request, res: Response) => {
     const { file_id: id } = req.params as unknown as FileParam;
     const removed = await removeStorageFile(id, req.user!.id);
     if (removed) {
-        emitStorageEvent('storage:owned:remove', [req.user!.id], { id });
-        emitStorageEvent('storage:received:remove', removed.shared_ids, { id });
+        emitStorageEvent('storage:owned:remove', [req.user!.id], { id, ...(await storageOf(req.user!.id)) });
+        emitStorageEvent('storage:received:remove', removed.recipient_ids, { id });
     }
     return res.status(204).end();
 };

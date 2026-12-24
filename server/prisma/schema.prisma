@@ -479,7 +479,7 @@ model Employee {
   accounts                  EmployeeAccount[]
   settings                  EmployeeSetting[]
   storage_files             StorageFile[]
-  storage_shares            StorageFileShare[]
+  storage_file_recipients   StorageFileRecipient[]
 
   @@index([created_at])
   @@index([deleted_at, created_at])
@@ -1036,17 +1036,17 @@ model PerformanceLeaderboard {
 }
 
 model StorageFile {
-  id          String             @id() @default(cuid())
+  id          String                 @id() @default(cuid())
   employee_id String
-  employee    Employee           @relation(fields: [employee_id], references: [id])
+  employee    Employee               @relation(fields: [employee_id], references: [id])
   data        String
-  name        String             @db.VarChar(100)
-  mime        String             @db.VarChar(100)
+  name        String                 @db.VarChar(100)
+  mime        String                 @db.VarChar(100)
   size        Int
-  public      Boolean            @default(false)
-  created_at  DateTime           @default(now())
-  updated_at  DateTime           @default(now()) @updatedAt()
-  shares      StorageFileShare[]
+  public      Boolean                @default(false)
+  created_at  DateTime               @default(now())
+  updated_at  DateTime               @default(now()) @updatedAt()
+  recipients  StorageFileRecipient[]
 
   @@unique([employee_id, data])
   @@index([employee_id, created_at, id])
@@ -1059,17 +1059,17 @@ model StorageFile {
   @@index([updated_at])
 }
 
-model StorageFileShare {
-  id          String      @id() @default(cuid())
-  file_id     String
-  file        StorageFile @relation(fields: [file_id], references: [id], onDelete: Cascade)
-  employee_id String
-  employee    Employee    @relation(fields: [employee_id], references: [id])
-  created_at  DateTime    @default(now())
-  updated_at  DateTime    @default(now()) @updatedAt()
+model StorageFileRecipient {
+  id           String      @id() @default(cuid())
+  file_id      String
+  file         StorageFile @relation(fields: [file_id], references: [id], onDelete: Cascade)
+  recipient_id String
+  recipient    Employee    @relation(fields: [recipient_id], references: [id])
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @default(now()) @updatedAt()
 
-  @@unique([file_id, employee_id])
-  @@index([employee_id, created_at])
+  @@unique([file_id, recipient_id])
+  @@index([recipient_id, created_at])
   @@index([created_at])
   @@index([updated_at])
 }

@@ -9,7 +9,7 @@ export const shapeStorageFile = (row: StorageFileRow) => ({
     size: row.size,
     mime: row.mime,
     public: row.public,
-    shared_ids: row.shares.map((share) => share.employee_id),
+    recipient_ids: row.recipients.map((recipient) => recipient.recipient_id),
     created_at: row.created_at,
     updated_at: row.updated_at,
 });
@@ -26,12 +26,7 @@ export const shapeReceivedStorageFile = (file: ReturnType<typeof shapeStorageFil
 });
 
 export const storageSummary = (quota: StorageQuotaRow | null, used: number) => {
-    const limit = storageBytes(Math.min(quota?.storage ?? 0, CLOUD_STORAGE_MAX));
-    return {
-        enabled: !!quota && quota.deleted_at === null && quota.permissions.length > 0,
-        limit,
-        used,
-        left: Math.max(limit - used, 0),
-        max: storageBytes(CLOUD_STORAGE_MAX),
-    };
+    if (!quota || quota.deleted_at !== null || quota.permissions.length === 0) return null;
+    const limit = storageBytes(Math.min(quota.storage ?? 0, CLOUD_STORAGE_MAX));
+    return { used, left: Math.max(limit - used, 0), limit, total: storageBytes(CLOUD_STORAGE_MAX) };
 };

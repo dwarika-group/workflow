@@ -47,22 +47,22 @@ const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) =
     const people =
         tab === 'owned'
             ? Prisma.sql`file.id IN (
-                SELECT share.file_id FROM "StorageFileShare" share
-                JOIN "Employee" employee ON employee.id = share.employee_id
+                SELECT recipient.file_id FROM "StorageFileRecipient" recipient
+                JOIN "Employee" employee ON employee.id = recipient.recipient_id
                 WHERE ${searchPersonSql(Prisma.sql`employee`, pattern)}
             )`
             : Prisma.sql`file.employee_id IN (
                 SELECT employee.id FROM "Employee" employee WHERE ${searchPersonSql(Prisma.sql`employee`, pattern)}
             )`;
-    const hasShares = Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileShare" share WHERE share.file_id = file.id)`;
+    const hasRecipients = Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileRecipient" recipient WHERE recipient.file_id = file.id)`;
     return Prisma.sql`(
         lower(file.name) LIKE ${pattern}
         OR lower(file.mime) LIKE ${pattern}
         OR ${dateMatches(Prisma.sql`file.created_at`, term, pattern)}
         OR ${people}
         ${tab === 'owned' && 'public'.includes(term) ? Prisma.sql`OR file.public` : Prisma.empty}
-        ${tab === 'owned' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasShares})` : Prisma.empty}
-        ${tab === 'owned' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasShares})` : Prisma.empty}
+        ${tab === 'owned' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasRecipients})` : Prisma.empty}
+        ${tab === 'owned' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasRecipients})` : Prisma.empty}
         ${tab === 'received' && 'received'.includes(term) ? Prisma.sql`OR TRUE` : Prisma.empty}
     )`;
 };
@@ -78,7 +78,7 @@ export async function findOrderedStorageFileIds(
     const scope =
         tab === 'owned'
             ? Prisma.sql`file.employee_id = ${employeeId}`
-            : Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileShare" share WHERE share.file_id = file.id AND share.employee_id = ${employeeId})`;
+            : Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileRecipient" recipient WHERE recipient.file_id = file.id AND recipient.recipient_id = ${employeeId})`;
     const range = year
         ? Prisma.sql`AND file.created_at >= ${new Date(`${year}-01-01T00:00:00.000Z`)} AND file.created_at < ${new Date(`${year + 1}-01-01T00:00:00.000Z`)}`
         : Prisma.empty;
@@ -121,13 +121,13 @@ export const createStorageFileRows = (
 
 export type StorageUpdateWrite =
     | { status: 'missing' }
-    | { status: 'foreign'; shared: boolean }
+    | { status: 'foreign'; isRecipient: boolean }
     | { status: 'saved'; row: StorageFileRow; before: string[]; after: string[] };
 
 export const updateStorageFileRow = (
     id: string,
     employeeId: string,
-    { name, public: isPublic, shared_ids }: { name?: string; public?: boolean; shared_ids?: string[] },
+    { name, public: isPublic, recipient_ids }: { name?: string; public?: boolean; recipient_ids?: string[] },
 ): Promise<StorageUpdateWrite> =>
     prisma.$transaction(async (tx): Promise<StorageUpdateWrite> => {
         const [locked] = await tx.$queryRaw<
@@ -135,19 +135,21 @@ export const updateStorageFileRow = (
         >`SELECT employee_id FROM "StorageFile" WHERE id = ${id} FOR UPDATE`;
         if (!locked) return { status: 'missing' };
         const before = (
-            await tx.storageFileShare.findMany({
+            await tx.storageFileRecipient.findMany({
                 where: { file_id: id },
-                select: { employee_id: true },
+                select: { recipient_id: true },
                 orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
             })
-        ).map((share) => share.employee_id);
-        if (locked.employee_id !== employeeId) return { status: 'foreign', shared: before.includes(employeeId) };
-        if (shared_ids) {
-            await tx.storageFileShare.deleteMany({ where: { file_id: id, employee_id: { notIn: shared_ids } } });
-            await tx.storageFileShare.createMany({
-                data: shared_ids
-                    .filter((sharedId) => !before.includes(sharedId))
-                    .map((sharedId) => ({ file_id: id, employee_id: sharedId })),
+        ).map((recipient) => recipient.recipient_id);
+        if (locked.employee_id !== employeeId) return { status: 'foreign', isRecipient: before.includes(employeeId) };
+        if (recipient_ids) {
+            await tx.storageFileRecipient.deleteMany({
+                where: { file_id: id, recipient_id: { notIn: recipient_ids } },
+            });
+            await tx.storageFileRecipient.createMany({
+                data: recipient_ids
+                    .filter((recipientId) => !before.includes(recipientId))
+                    .map((recipientId) => ({ file_id: id, recipient_id: recipientId })),
                 skipDuplicates: true,
             });
         }
@@ -160,23 +162,30 @@ export const updateStorageFileRow = (
             },
             select: STORAGE_FILE_SELECT,
         });
-        return { status: 'saved', row, before, after: row.shares.map((share) => share.employee_id) };
+        return { status: 'saved', row, before, after: row.recipients.map((recipient) => recipient.recipient_id) };
     });
 
 export type StorageDeleteWrite =
     | { status: 'missing' }
-    | { status: 'foreign'; shared: boolean }
-    | { status: 'removed'; data: string; shared_ids: string[] };
+    | { status: 'foreign'; isRecipient: boolean }
+    | { status: 'removed'; data: string; recipient_ids: string[] };
 
 export const deleteStorageFileRow = (id: string, employeeId: string): Promise<StorageDeleteWrite> =>
     prisma.$transaction(async (tx): Promise<StorageDeleteWrite> => {
         const file = await tx.storageFile.findUnique({
             where: { id },
-            select: { employee_id: true, data: true, shares: { select: { employee_id: true } } },
+            select: { employee_id: true, data: true, recipients: { select: { recipient_id: true } } },
         });
         if (!file) return { status: 'missing' };
         if (file.employee_id !== employeeId)
-            return { status: 'foreign', shared: file.shares.some((share) => share.employee_id === employeeId) };
+            return {
+                status: 'foreign',
+                isRecipient: file.recipients.some((recipient) => recipient.recipient_id === employeeId),
+            };
         if (!(await tx.storageFile.deleteMany({ where: { id } })).count) return { status: 'missing' };
-        return { status: 'removed', data: file.data, shared_ids: file.shares.map((share) => share.employee_id) };
+        return {
+            status: 'removed',
+            data: file.data,
+            recipient_ids: file.recipients.map((recipient) => recipient.recipient_id),
+        };
     });

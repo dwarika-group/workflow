@@ -18,25 +18,25 @@ export const FILE_LINK_LABEL = 'File Link';
 
 export const shareDraftOf = (file: StorageFileData): ShareDialogDraft => ({
     isPublic: file.public,
-    sharedIds: file.shared_ids,
+    recipientIds: file.recipient_ids,
 });
 
 export const isShareDraftEdited = (draft: ShareDialogDraft, baseline: ShareDialogDraft): boolean =>
     draft.isPublic !== baseline.isPublic ||
-    draft.sharedIds.length !== baseline.sharedIds.length ||
-    draft.sharedIds.some((id) => !baseline.sharedIds.includes(id));
+    draft.recipientIds.length !== baseline.recipientIds.length ||
+    draft.recipientIds.some((id) => !baseline.recipientIds.includes(id));
 
 export const shareOptions = (employees: Employee[], file: StorageFileData): Employee[] =>
     employees.filter(
         (employee) =>
             !employee.is_deleted &&
-            (hasModuleAccess(employee.permissions, 'STORAGE') || file.shared_ids.includes(employee.id)),
+            (hasModuleAccess(employee.permissions, 'STORAGE') || file.recipient_ids.includes(employee.id)),
     );
 
 export const selectedEmployees = (
-    sharedIds: readonly string[],
+    recipientIds: readonly string[],
     getEmployeeById: (id: string) => Employee | undefined,
 ): Employee[] =>
-    sharedIds
+    recipientIds
         .map((id) => getEmployeeById(id))
         .filter((employee): employee is Employee => !!employee && !employee.is_deleted);

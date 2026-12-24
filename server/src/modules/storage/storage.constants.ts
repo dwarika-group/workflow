@@ -37,8 +37,8 @@ export const STORAGE_FILE_SELECT = {
     mime: true,
     size: true,
     public: true,
-    shares: {
-        select: { employee_id: true },
+    recipients: {
+        select: { recipient_id: true },
         orderBy: [{ created_at: 'asc' as const }, { id: 'asc' as const }],
     },
     created_at: true,
@@ -55,7 +55,7 @@ export const storageAccessSelect = (viewerId: string | null) => ({
     employee: {
         select: { deleted_at: true, permissions: { where: { name: 'STORAGE' as const }, select: { id: true } } },
     },
-    shares: { where: { employee_id: viewerId ?? '' }, select: { id: true } },
+    recipients: { where: { recipient_id: viewerId ?? '' }, select: { id: true } },
 });
 
 export const STORAGE_QUOTA_SELECT = {

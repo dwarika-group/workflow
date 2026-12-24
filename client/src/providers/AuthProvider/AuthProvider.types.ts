@@ -8,11 +8,10 @@ export interface Permission {
 }
 
 export interface StorageSummary {
-    enabled: boolean;
-    limit: number;
     used: number;
     left: number;
-    max: number;
+    limit: number;
+    total: number;
 }
 
 export interface AuthUser {

@@ -30,6 +30,7 @@ import { fieldErrorProps } from 'utils/fieldErrors';
 import type { EmployeeSettingKey } from './EmployeeDialog.model';
 import type { EmployeeDialogViewModel } from './EmployeeDialog.viewmodel';
 import { APP_SPACING } from 'config/theme';
+import { EmployeeStorageGauge } from './EmployeeStorageGauge';
 
 export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }) {
     const {
@@ -51,6 +52,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
         setPermissionType,
         setPermissionAmount,
         maxStorageGb,
+        employeeStorage,
         storageAmountOptions,
         profileAvatarSrc,
     } = vm;
@@ -145,6 +147,7 @@ export function EmployeeDialogGeneralTab({ vm }: { vm: EmployeeDialogViewModel }
                         </Box>
                     )}
                 </Box>
+                {employeeStorage && <EmployeeStorageGauge storage={employeeStorage} />}
             </Stack>
 
             <Box>

@@ -5,7 +5,7 @@ export interface StorageFileData {
     size: number;
     mime: string;
     public: boolean;
-    shared_ids: string[];
+    recipient_ids: string[];
     created_at: string;
     updated_at: string;
 }

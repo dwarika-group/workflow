@@ -408,6 +408,10 @@ export function useEmployeeLayoutViewModel() {
                       ? toFormData(employee)
                       : undefined,
             isOwner: employee?.is_owner ?? false,
+            storage:
+                instance.mode === 'create' || !employee
+                    ? undefined
+                    : (items.find(({ id }) => id === employee.id) ?? employee).storage,
         };
     };
 

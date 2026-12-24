@@ -10,6 +10,7 @@ import {
     createEmployee as createEmployeeRecord,
     read,
     readSessionEmployee,
+    readWithStorage,
     updateEmployee,
 } from 'modules/employees/employees.service';
 import { iUpdate, type CreateBody, type UpdateBody } from 'modules/employees/employees.validation';
@@ -122,13 +123,8 @@ describe('storage permission', () => {
         const employee = await createEmployee(scope, 'storage session');
         const summary = async () => (await readSessionEmployee((await resolveUser(employee.id))!)).storage;
 
-        expect(await summary()).toEqual({
-            enabled: false,
-            limit: 0,
-            used: 0,
-            left: 0,
-            max: storageBytes(CLOUD_STORAGE_MAX),
-        });
+        expect(await summary()).toBeUndefined();
+        expect((await readWithStorage(employee.id)).storage).toBeUndefined();
 
         await save(employee.id, { permissions: [{ module: 'STORAGE', type: 'WRITE', amount: 1 }] });
         await prisma.storageFile.create({
@@ -141,12 +137,12 @@ describe('storage permission', () => {
             },
         });
         expect(await summary()).toEqual({
-            enabled: true,
-            limit: STORAGE_GB,
             used: 100,
             left: STORAGE_GB - 100,
-            max: storageBytes(CLOUD_STORAGE_MAX),
+            limit: STORAGE_GB,
+            total: storageBytes(CLOUD_STORAGE_MAX),
         });
+        expect((await readWithStorage(employee.id)).storage).toEqual(await summary());
     });
 
     it('carries the amount on the Storage permission only', async () => {

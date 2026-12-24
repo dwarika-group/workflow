@@ -30,13 +30,7 @@ import type { StorageModifyPayload } from 'features/storage/service/StorageServi
 import type { StorageFileData, StorageItemData } from 'features/storage/series/Main/StorageItem.types';
 import type { ShareDialogPayload } from 'features/storage/dialog/Share';
 import { STORAGE_STORE, updateStorageFiles } from './StorageLayout.cache';
-import {
-    TABS,
-    API_TAB_KEY,
-    adjustStorageSummary,
-    isReceivedStorageFile,
-    orderStorageFiles,
-} from './StorageLayout.model';
+import { TABS, API_TAB_KEY, isReceivedStorageFile, orderStorageFiles } from './StorageLayout.model';
 import type { StorageTabId } from './StorageLayout.model';
 import type { SearchState, StorageRenameInstance, StorageShareInstance } from './StorageLayout.types';
 import { useFileDrop } from './useFileDrop';
@@ -61,7 +55,11 @@ export function useStorageLayoutViewModel() {
     const { user, updateUser } = useAuthContext();
     const employeeId = user?.id ?? null;
 
-    const ownedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.OWNED);
+    const storedOwnedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.OWNED);
+    const ownedFiles = useMemo(
+        () => storedOwnedFiles.filter((file) => 'recipient_ids' in file && Array.isArray(file.recipient_ids)),
+        [storedOwnedFiles],
+    );
     const receivedFiles = useStoredList<StorageItemData>(employeeId, STORAGE_STORE.RECEIVED);
     const [currentPage, setCurrentPage] = useState<TabRecord<number>>({ OWNED: 1, RECEIVED: 1 });
     const [hasNextPage, setHasNextPage] = useState<TabRecord<boolean>>({ OWNED: false, RECEIVED: false });
@@ -116,11 +114,6 @@ export function useStorageLayoutViewModel() {
     useEffect(() => {
         employeeIdRef.current = employeeId;
     }, [employeeId]);
-
-    const adjustStorage = (delta: number) => {
-        const storage = userRef.current?.storage;
-        if (storage) updateUser({ storage: adjustStorageSummary(storage, delta) });
-    };
 
     const [storedSearchResults, setSearchResults] = useState<SearchState | null>(null);
     const [submittedSearch, setSubmittedSearch] = useState<{ query: string } | null>(null);
@@ -386,7 +379,7 @@ export function useStorageLayoutViewModel() {
             size: file.size,
             mime: file.type,
             public: false,
-            shared_ids: [],
+            recipient_ids: [],
             created_at: createdAt,
             updated_at: createdAt,
         }));
@@ -401,10 +394,10 @@ export function useStorageLayoutViewModel() {
             message: 'Files will be uploaded',
             failure: 'Failed to upload files',
             commit: () => StorageService.create(files),
-            onSuccess: (created) => {
+            onSuccess: ({ files: created, storage }) => {
                 created.forEach((file) => rememberChange('OWNED', file.id, file));
                 setFiles('OWNED', (prev) => settleTempItems(prev, tempIds, created));
-                adjustStorage(created.reduce((sum, file) => sum + file.size, 0));
+                if (storage) updateUser({ storage });
             },
             revert: () => setFiles('OWNED', (prev) => prev.filter((file) => !tempIds.includes(file.id))),
             pending: [{ employeeId, store: STORAGE_STORE.OWNED, ids: tempIds }],
@@ -484,13 +477,13 @@ export function useStorageLayoutViewModel() {
         commitModify(
             instance.fileId,
             payload,
-            (file) => ({ ...file, public: payload.public, shared_ids: payload.shared_ids }),
+            (file) => ({ ...file, public: payload.public, recipient_ids: payload.recipient_ids }),
             { message: 'File sharing will be updated', failure: 'Failed to update file sharing' },
             (error) =>
                 shareDialog.open({
                     fileId: instance.fileId,
                     file: findOwnedFile(instance.fileId) ?? instance.file,
-                    draft: { isPublic: payload.public, sharedIds: payload.shared_ids },
+                    draft: { isPublic: payload.public, recipientIds: payload.recipient_ids },
                     serverErrors: serverFieldErrorsOf(error),
                 }),
         );
@@ -509,10 +502,7 @@ export function useStorageLayoutViewModel() {
             message: 'File will be removed',
             failure: 'Failed to remove file',
             commit: () => StorageService.remove(id),
-            onSuccess: (removed) => {
-                removeFile('OWNED', id);
-                if (removed !== undefined) adjustStorage(-target.size);
-            },
+            onSuccess: () => removeFile('OWNED', id),
             pending: [{ employeeId, store: STORAGE_STORE.OWNED, ids: [id] }],
             revert: () => {
                 if (listIndex !== -1) setFiles('OWNED', (list) => restoreById(list, target, listIndex));

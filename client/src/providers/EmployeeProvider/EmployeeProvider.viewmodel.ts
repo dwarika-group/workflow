@@ -15,6 +15,8 @@ import {
     type StoredEmployee,
 } from './EmployeeProvider.cache';
 import { applyEmployeeActivities } from './employeePresence';
+import { storageForPermissions, withStorageForPermissions } from './employeeStorage';
+import type { StorageSummary } from 'providers/AuthProvider';
 import { EmployeeService, fromSocketEmployee, mapEmployeeRecords } from 'services/EmployeeService';
 import type {
     Employee,
@@ -82,7 +84,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
 
     const patchEmployee = useCallback(
         (id: string, patch: Partial<Employee>) => {
-            setEmployees((prev) => prev.map((e) => (e.id !== id ? e : { ...e, ...patch })));
+            setEmployees((prev) => prev.map((e) => (e.id !== id ? e : withStorageForPermissions({ ...e, ...patch }))));
         },
         [setEmployees],
     );
@@ -100,10 +102,13 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                         retryTimer = setTimeout(sync, 1000);
                         return;
                     }
-                    void updateStoredEmployees(employeeId, (prev) => [
-                        ...list,
-                        ...prev.filter(({ is_pending }) => is_pending),
-                    ]);
+                    void updateStoredEmployees(employeeId, (prev) => {
+                        const storageById = new Map(prev.map(({ id, storage }) => [id, storage]));
+                        return [
+                            ...list.map((e) => withStorageForPermissions({ ...e, storage: storageById.get(e.id) })),
+                            ...prev.filter(({ is_pending }) => is_pending),
+                        ];
+                    });
                     list.forEach((e) => {
                         if (e.avatar_url) void fetchProtectedBlob(e.avatar_url, employeeId);
                     });
@@ -149,6 +154,15 @@ export function useEmployeeViewModel(): EmployeeContextValue {
         [setEmployees],
     );
 
+    const selfStorage = user?.storage;
+    useEffect(() => {
+        if (employeeId && selfStorage) patchEmployee(employeeId, { storage: selfStorage });
+    }, [employeeId, selfStorage, patchEmployee]);
+
+    const applySelfStorage = (storage: StorageSummary | undefined) => {
+        if (storage) updateUser({ storage });
+    };
+
     const applyUpdatedEmployee = useCallback(
         (mapped: Employee) => {
             const patch = Object.fromEntries(
@@ -160,9 +174,17 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             if (avatarUrl !== undefined) latestAvatarUrlsRef.current.set(mapped.id, avatarUrl);
             const applyPatch = (fields: Partial<Employee>) => {
                 setEmployees((prev) =>
-                    prev.map((e) => (e.id !== mapped.id ? e : { ...e, ...fields, is_detailed: false })),
+                    prev.map((e) =>
+                        e.id !== mapped.id ? e : withStorageForPermissions({ ...e, ...fields, is_detailed: false }),
+                    ),
                 );
-                if (mapped.id === employeeIdRef.current) updateUser(fields);
+                if (mapped.id !== employeeIdRef.current) return;
+                const current = employeesRef.current.find((e) => e.id === mapped.id);
+                const storage = storageForPermissions(
+                    fields.storage ?? current?.storage,
+                    fields.permissions ?? current?.permissions,
+                );
+                updateUser({ ...fields, storage });
             };
             if (employeeIdRef.current) {
                 const ownerId = employeeIdRef.current;
@@ -232,6 +254,8 @@ export function useEmployeeViewModel(): EmployeeContextValue {
                     records: mapEmployeeRecords(employee_id, records),
                 } as Employee);
             },
+            'storage:owned:create': ({ storage }) => applySelfStorage(storage),
+            'storage:owned:remove': ({ storage }) => applySelfStorage(storage),
             'employees:activity': ({ employees: updates }) => {
                 setEmployees((prev) => applyEmployeeActivities(prev, updates));
             },

@@ -1,7 +1,6 @@
 import FolderIcon from '@mui/icons-material/FolderTwoTone';
 import ReceivedIcon from '@mui/icons-material/FolderSharedTwoTone';
 import type { ReceivedStorageFileData, StorageItemData } from 'features/storage/series/Main/StorageItem.types';
-import type { StorageSummary } from 'providers/AuthProvider';
 import type { TimeFilters } from 'providers/LayoutProvider';
 import { API_ORIGIN } from 'services/apiOrigin';
 import { storageFileUrl } from 'utils/attachmentUrl';
@@ -25,7 +24,7 @@ export const storageStatusLabel = (
 ): 'Private' | 'Shared' | 'Public' | 'Received' | 'Unavailable' => {
     if (isReceivedStorageFile(item)) return item.suspended ? 'Unavailable' : 'Received';
     if (item.public) return 'Public';
-    return item.shared_ids.length ? 'Shared' : 'Private';
+    return item.recipient_ids.length ? 'Shared' : 'Private';
 };
 
 export const storageFileLink = (fileId: string): string =>
@@ -37,8 +36,3 @@ export function orderStorageFiles(items: StorageItemData[], { order }: TimeFilte
     const direction = order === 'OLD' ? 1 : -1;
     return [...byId.values()].sort((a, b) => direction * (date(a) - date(b) || a.id.localeCompare(b.id)));
 }
-
-export const adjustStorageSummary = (summary: StorageSummary, delta: number): StorageSummary => {
-    const used = Math.max(summary.used + delta, 0);
-    return { ...summary, used, left: Math.max(summary.limit - used, 0) };
-};

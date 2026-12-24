@@ -22,6 +22,7 @@ import { CLOUD_STORAGE_MAX } from 'config/env.config';
 import { normalizeStorageAmount } from 'util/storageLimits';
 import { invalidateAllStorageSearches } from 'modules/storage/storage.cache';
 import { readStorageSummary } from 'modules/storage/storage.service';
+import type { StorageSummary } from 'modules/storage/storage.types';
 import { invalidateSchedule } from 'util/office.util';
 import { invalidateEmployeeSummary } from 'modules/attendance/records/records.service';
 import { invalidateLeaderboard } from 'modules/performance/leaderboard/leaderboard.service';
@@ -162,6 +163,8 @@ const throwIfDuplicate = (e: unknown): never => {
     throw e;
 };
 
+const withStorage = (storage: StorageSummary | null): { storage?: StorageSummary } => (storage ? { storage } : {});
+
 export const readSessionEmployee = async ({ id, note }: Pick<AuthUser, 'id' | 'note'>) => {
     const shaped = (await readCachedItems(EMPLOYEE_ITEM_KEY, [id], findRegistryByIds, shapeListEmployee)).get(id);
     if (!shaped) throw err(MISSING_EMPLOYEE, 404);
@@ -169,7 +172,7 @@ export const readSessionEmployee = async ({ id, note }: Pick<AuthUser, 'id' | 'n
     const visible = employee!.permissions.some(({ module }) => module === 'EMPLOYEES')
         ? employee!
         : withoutPrivateFields(employee!);
-    return { ...visible, note, storage: await readStorageSummary(id) };
+    return { ...visible, note, ...withStorage(await readStorageSummary(id)) };
 };
 
 export type SessionEmployee = Awaited<ReturnType<typeof readSessionEmployee>>;
@@ -195,6 +198,11 @@ export const read = async (id: string): Promise<ShapedEmployee> => {
     });
     const [employee] = await withLatestEmployeeActivity([shaped]);
     return employee!;
+};
+
+export const readWithStorage = async (id: string) => {
+    const [employee, storage] = await Promise.all([read(id), readStorageSummary(id)]);
+    return { ...employee, ...withStorage(storage) };
 };
 
 export const createEmployee = async (

@@ -2,12 +2,12 @@ import type { StorageFileData } from 'features/storage/series/Main/StorageItem.t
 
 export interface ShareDialogPayload {
     public: boolean;
-    shared_ids: string[];
+    recipient_ids: string[];
 }
 
 export interface ShareDialogDraft {
     isPublic: boolean;
-    sharedIds: string[];
+    recipientIds: string[];
 }
 
 export interface ShareDialogProps {

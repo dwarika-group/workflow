@@ -32,10 +32,15 @@ interface StoredRow {
     size: number;
     mime: string;
     public?: boolean;
-    shared_ids?: string[];
+    recipient_ids?: string[];
     suspended?: boolean;
     created_at: string;
     updated_at: string;
+}
+
+interface Uploaded {
+    files: StoredRow[];
+    storage?: { used: number; left: number; limit: number; total: number };
 }
 
 interface ListBody {
@@ -121,7 +126,7 @@ const json = async <T>(res: Response) => (await res.json()) as { success: boolea
 const uploadOne = async (session: Session, name: string, bytes = 'storage-bytes', type = 'application/pdf') => {
     const res = await session.upload([{ name, bytes, type }]);
     expect(res.status).toBe(201);
-    return (await json<StoredRow[]>(res)).data[0]!;
+    return (await json<Uploaded>(res)).data.files[0]!;
 };
 
 const listOf = async (session: Session, query: string) => {
@@ -136,8 +141,8 @@ const searchOf = async (session: Session, query: string) => {
     return (await json<ListBody>(res)).data.files.map(({ id }) => id);
 };
 
-const share = (owner: Session, id: string, sharedIds: string[]) =>
-    owner.call('PUT', `/${id}/modify`, { shared_ids: sharedIds });
+const share = (owner: Session, id: string, recipientIds: string[]) =>
+    owner.call('PUT', `/${id}/modify`, { recipient_ids: recipientIds });
 
 const anonymous = (route: string) => fetch(`${baseUrl}${route}`);
 
@@ -169,17 +174,24 @@ describe('storage uploads', () => {
             { name: 'photo.png', bytes: 'png-image-bytes', type: 'image/png' },
         ]);
         expect(res.status).toBe(201);
-        const body = await json<StoredRow[]>(res);
+        const body = await json<Uploaded>(res);
         expect(body.message).toBe('Files uploaded.');
-        expect(body.data).toEqual([
+        expect(body.data.storage).toMatchObject({ used: 24, left: STORAGE_GB - 24, limit: STORAGE_GB });
+        expect(body.data.files).toEqual([
             expect.objectContaining({
                 name: 'report.pdf',
                 size: 9,
                 mime: 'application/pdf',
                 public: false,
-                shared_ids: [],
+                recipient_ids: [],
             }),
-            expect.objectContaining({ name: 'photo.png', size: 15, mime: 'image/png', public: false, shared_ids: [] }),
+            expect.objectContaining({
+                name: 'photo.png',
+                size: 15,
+                mime: 'image/png',
+                public: false,
+                recipient_ids: [],
+            }),
         ]);
         const rows = await prisma.storageFile.findMany({
             where: { employee_id: owner.employee.id },
@@ -193,6 +205,7 @@ describe('storage uploads', () => {
         }
         expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:create', {
             file: expect.objectContaining({ name: 'report.pdf' }),
+            storage: body.data.storage,
         });
     });
 
@@ -200,9 +213,9 @@ describe('storage uploads', () => {
         const owner = await signin('storage names');
         const res = await owner.upload([{ name: 'résumé 文件.pdf' }]);
         expect(res.status).toBe(201);
-        const body = await json<StoredRow[]>(res);
+        const body = await json<Uploaded>(res);
         expect(body.message).toBe('File uploaded.');
-        expect(body.data[0]!.name).toBe('résumé 文件.pdf');
+        expect(body.data.files[0]!.name).toBe('résumé 文件.pdf');
 
         const plain = await uploadOne(owner, 'README', 'readme', 'application/octet-stream');
         expect(plain.name).toBe('README');
@@ -260,7 +273,7 @@ describe('storage lists and search', () => {
         expect(ids(received.files)).toEqual([first.id]);
         expect(received.files[0]).toMatchObject({ id: first.id, employee_id: owner.employee.id, suspended: false });
         expect(received.files[0]).not.toHaveProperty('public');
-        expect(received.files[0]).not.toHaveProperty('shared_ids');
+        expect(received.files[0]).not.toHaveProperty('recipient_ids');
         expect(ids((await listOf(recipient, 'tab=owned')).files)).toEqual([foreign.id]);
     });
 
@@ -271,7 +284,7 @@ describe('storage lists and search', () => {
         const holiday = await uploadOne(owner, 'holiday-plan.pdf');
         const brochure = await uploadOne(owner, 'brochure.pdf');
         await share(owner, holiday.id, [recipient.employee.id]);
-        await owner.call('PUT', `/${brochure.id}/modify`, { public: true, shared_ids: [recipient.employee.id] });
+        await owner.call('PUT', `/${brochure.id}/modify`, { public: true, recipient_ids: [recipient.employee.id] });
 
         expect(await searchOf(owner, 'tab=owned&q=quarterly')).toEqual([quarterly.id]);
         expect(await searchOf(owner, 'tab=owned&q=private')).toEqual([quarterly.id]);
@@ -303,7 +316,7 @@ describe('storage modify and show', () => {
         expect(renamed.status).toBe(200);
         const body = await json<StoredRow>(renamed);
         expect(body.message).toBe('File updated.');
-        expect(body.data).toMatchObject({ name: 'final.pdf', shared_ids: [recipient.employee.id] });
+        expect(body.data).toMatchObject({ name: 'final.pdf', recipient_ids: [recipient.employee.id] });
 
         const byRecipient = await recipient.call('PUT', `/${file.id}/modify`, { name: 'mine.pdf' });
         expect(byRecipient.status).toBe(403);
@@ -315,7 +328,7 @@ describe('storage modify and show', () => {
         const shown = await json<StoredRow>(await recipient.call('GET', `/${file.id}/show`));
         expect(shown.data).toMatchObject({ id: file.id, name: 'final.pdf', suspended: false });
         expect(shown.data).not.toHaveProperty('public');
-        expect(shown.data).not.toHaveProperty('shared_ids');
+        expect(shown.data).not.toHaveProperty('recipient_ids');
     });
 
     it('refuses sharing with yourself or a deactivated employee', async () => {
@@ -329,7 +342,7 @@ describe('storage modify and show', () => {
         expect((await json(self)).message).toBe('Cannot share file with yourself.');
         const deactivated = await share(owner, file.id, [gone.id]);
         expect(deactivated.status).toBe(422);
-        expect((await json(deactivated)).message).toBe('Shared employee no longer exists.');
+        expect((await json(deactivated)).message).toBe('Recipient no longer exists.');
     });
 
     it('shows the owner shape, hides private files and serves public downloads with the current name', async () => {
@@ -338,7 +351,7 @@ describe('storage modify and show', () => {
         const file = await uploadOne(owner, 'notes.pdf', 'note-bytes');
 
         const own = await json<StoredRow>(await owner.call('GET', `/${file.id}/show`));
-        expect(own.data).toMatchObject({ id: file.id, public: false, shared_ids: [], mime: 'application/pdf' });
+        expect(own.data).toMatchObject({ id: file.id, public: false, recipient_ids: [], mime: 'application/pdf' });
 
         const hidden = await stranger.call('GET', `/${file.id}/show`);
         expect(hidden.status).toBe(404);
@@ -410,7 +423,7 @@ describe('storage suspension', () => {
         const owner = await signin('storage suspended owner');
         const recipient = await signin('storage suspended recipient');
         const file = await uploadOne(owner, 'suspended.pdf');
-        await owner.call('PUT', `/${file.id}/modify`, { public: true, shared_ids: [recipient.employee.id] });
+        await owner.call('PUT', `/${file.id}/modify`, { public: true, recipient_ids: [recipient.employee.id] });
         await expectRestored(owner, recipient, file.id);
 
         await prisma.employeePermission.deleteMany({ where: { employee_id: owner.employee.id, name: 'STORAGE' } });
@@ -425,7 +438,7 @@ describe('storage suspension', () => {
         const owner = await signin('storage deactivated owner');
         const recipient = await signin('storage deactivated recipient');
         const file = await uploadOne(owner, 'deactivated.pdf');
-        await owner.call('PUT', `/${file.id}/modify`, { public: true, shared_ids: [recipient.employee.id] });
+        await owner.call('PUT', `/${file.id}/modify`, { public: true, recipient_ids: [recipient.employee.id] });
 
         await prisma.employee.update({ where: { id: owner.employee.id }, data: { deleted_at: new Date() } });
         await invalidateUser(owner.employee.id);
@@ -445,7 +458,7 @@ describe('storage remove', () => {
         await share(owner, file.id, [recipient.employee.id]);
         const { data } = (await prisma.storageFile.findUnique({ where: { id: file.id }, select: { data: true } }))!;
         const stored = path.join(UPLOADS, owner.employee.id, data);
-        expect((await readStorageSummary(owner.employee.id)).used).toBe(12);
+        expect((await readStorageSummary(owner.employee.id))?.used).toBe(12);
 
         const byRecipient = await recipient.call('DELETE', `/${file.id}/remove`);
         expect(byRecipient.status).toBe(403);
@@ -453,10 +466,13 @@ describe('storage remove', () => {
 
         emitToUsers.mockClear();
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
-        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:remove', { id: file.id });
+        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:remove', {
+            id: file.id,
+            storage: expect.objectContaining({ used: 0, left: STORAGE_GB }),
+        });
         expect(emitToUsers).toHaveBeenCalledWith([recipient.employee.id], 'storage:received:remove', { id: file.id });
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
-        expect((await readStorageSummary(owner.employee.id)).used).toBe(0);
+        expect((await readStorageSummary(owner.employee.id))?.used).toBe(0);
 
         expect(await redis.hget(DELETION_JOBS, `storage/${owner.employee.id}/${data}`)).not.toBeNull();
         expect(fs.existsSync(stored)).toBe(true);
@@ -477,11 +493,11 @@ describe('storage sockets', () => {
         emitToUsers.mockClear();
         await owner.call('PUT', `/${file.id}/modify`, {
             name: 'socket renamed.pdf',
-            shared_ids: [kept.employee.id, added.employee.id],
+            recipient_ids: [kept.employee.id, added.employee.id],
         });
         const received = expect.objectContaining({ id: file.id, name: 'socket renamed.pdf', suspended: false });
         expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:modify', {
-            file: expect.objectContaining({ id: file.id, shared_ids: [kept.employee.id, added.employee.id] }),
+            file: expect.objectContaining({ id: file.id, recipient_ids: [kept.employee.id, added.employee.id] }),
         });
         expect(emitToUsers).toHaveBeenCalledWith([added.employee.id], 'storage:received:create', { file: received });
         expect(emitToUsers).toHaveBeenCalledWith([kept.employee.id], 'storage:received:modify', { file: received });
@@ -489,7 +505,7 @@ describe('storage sockets', () => {
         for (const [, event, payload] of emitToUsers.mock.calls as [string[], string, { file?: object }][]) {
             if (event.startsWith('storage:received:') && payload.file) {
                 expect(payload.file).not.toHaveProperty('public');
-                expect(payload.file).not.toHaveProperty('shared_ids');
+                expect(payload.file).not.toHaveProperty('recipient_ids');
             }
         }
     });

@@ -97,7 +97,7 @@ describe('storage cache', () => {
             id: file.id,
             name: 'cached.pdf',
             public: false,
-            shared_ids: [],
+            recipient_ids: [],
         });
 
         expect((await listStorageFiles(owner.id)).files.map(({ id }) => id)).toEqual([file.id]);
@@ -114,11 +114,11 @@ describe('storage cache', () => {
 
         expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([]);
         expect(await redis.exists(receivedKey(recipient.id))).toBe(1);
-        await modifyStorageFile(file.id, owner.id, { shared_ids: [recipient.id] });
+        await modifyStorageFile(file.id, owner.id, { recipient_ids: [recipient.id] });
         expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
         expect((await listStorageFiles(recipient.id, 'received')).files.map(({ id }) => id)).toEqual([file.id]);
 
-        await modifyStorageFile(file.id, owner.id, { shared_ids: [] });
+        await modifyStorageFile(file.id, owner.id, { recipient_ids: [] });
         expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
         expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([]);
     });
@@ -129,12 +129,12 @@ describe('storage cache', () => {
         const file = await upload(owner.id, 'public.pdf');
         await expect(authorizeStorageFile(file.id, null)).rejects.toMatchObject({ code: 404 });
 
-        await modifyStorageFile(file.id, owner.id, { public: true, shared_ids: [recipient.id] });
+        await modifyStorageFile(file.id, owner.id, { public: true, recipient_ids: [recipient.id] });
         const anonymous = await authorizeStorageFile(file.id, null);
         expect(await readStorageFile(anonymous, null)).toMatchObject({ id: file.id, suspended: false });
         expect(await readStorageFile(await authorizeStorageFile(file.id, owner.id), owner.id)).toMatchObject({
             public: true,
-            shared_ids: [recipient.id],
+            recipient_ids: [recipient.id],
         });
 
         expect((await listStorageFiles(recipient.id, 'received')).files).toEqual([
@@ -152,11 +152,11 @@ describe('storage cache', () => {
         const owner = await storageEmployee('cache remove owner');
         const recipient = await storageEmployee('cache remove recipient');
         const file = await upload(owner.id, 'remove.pdf');
-        await modifyStorageFile(file.id, owner.id, { shared_ids: [recipient.id] });
+        await modifyStorageFile(file.id, owner.id, { recipient_ids: [recipient.id] });
         await listStorageFiles(owner.id);
         await listStorageFiles(recipient.id, 'received');
 
-        expect(await removeStorageFile(file.id, owner.id)).toEqual({ id: file.id, shared_ids: [recipient.id] });
+        expect(await removeStorageFile(file.id, owner.id)).toEqual({ id: file.id, recipient_ids: [recipient.id] });
         expect(await redis.exists(STORAGE_ITEM_KEY(file.id))).toBe(0);
         expect(await redis.exists(ownedKey(owner.id))).toBe(0);
         expect(await redis.exists(receivedKey(recipient.id))).toBe(0);

@@ -49,13 +49,13 @@ export default function ShareDialog(props: ShareDialogProps) {
                     <EmployeePicker
                         pickerMode="multiple"
                         displayMode="modify"
-                        label="Shared with"
+                        label="Recipients"
                         value={selected}
                         onChange={setSelected}
                         options={options}
                         filterIds={[file.employee_id]}
                         filterMode="removed"
-                        {...fieldErrorProps(fieldErrors, 'shared_ids', false, '')}
+                        {...fieldErrorProps(fieldErrors, 'recipient_ids', false, '')}
                     />
                     <Collapse in={draft.isPublic} unmountOnExit>
                         <CopyField

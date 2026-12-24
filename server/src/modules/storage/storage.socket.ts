@@ -1,11 +1,11 @@
 import { emitToUsers } from 'core/emitter';
 import logger from 'util/logger.util';
-import type { ShapedReceivedStorageFile, ShapedStorageFile } from './storage.types';
+import type { ShapedReceivedStorageFile, ShapedStorageFile, StorageSummary } from './storage.types';
 
 type StorageEvents = {
-    'storage:owned:create': { file: ShapedStorageFile };
+    'storage:owned:create': { file: ShapedStorageFile; storage?: StorageSummary };
     'storage:owned:modify': { file: ShapedStorageFile };
-    'storage:owned:remove': { id: string };
+    'storage:owned:remove': { id: string; storage?: StorageSummary };
     'storage:received:create': { file: ShapedReceivedStorageFile };
     'storage:received:modify': { file: ShapedReceivedStorageFile };
     'storage:received:remove': { id: string };

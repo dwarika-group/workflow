@@ -87,7 +87,7 @@ If the download fails, the message _Failed to download file_ appears.
 
 Select **Share** to open the **Share file** form.
 
-- Pick colleagues in the **Shared with** field. Only active employees who have Storage switched on are listed.
+- Pick colleagues in the **Recipients** field. Only active employees who have Storage switched on are listed.
 - Remove a colleague from the field to stop sharing with them.
 - People you share with can only view and download the file. They cannot rename, share or remove it, and they cannot see who else it is shared with or its public link.
 - Files they receive do not count towards their storage.

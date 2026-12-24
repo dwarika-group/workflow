@@ -1,3 +1,4 @@
+import type { StorageSummary } from 'providers/AuthProvider';
 import type { OperationReconciliation } from 'services/apiClient';
 import type { ProjectFormEntry } from 'features/pipelines/projects/series/ProjectItem.types';
 import type { FormFieldConfig } from 'components/FormEngine';
@@ -58,7 +59,7 @@ interface SocketStorageFile {
     size: number;
     mime: string;
     public: boolean;
-    shared_ids: string[];
+    recipient_ids: string[];
     created_at: string;
     updated_at: string;
 }
@@ -325,9 +326,9 @@ export interface ServerToClientEvents {
     'timetables:leave:modify': (data: { leave: SocketLeave }) => void;
     'timetables:leave:withdraw': (data: { id: string }) => void;
     'timetables:week:modify': (data: { week: SocketWeek }) => void;
-    'storage:owned:create': (data: { file: SocketStorageFile }) => void;
+    'storage:owned:create': (data: { file: SocketStorageFile; storage?: StorageSummary }) => void;
     'storage:owned:modify': (data: { file: SocketStorageFile }) => void;
-    'storage:owned:remove': (data: { id: string }) => void;
+    'storage:owned:remove': (data: { id: string; storage?: StorageSummary }) => void;
     'storage:received:create': (data: { file: SocketReceivedStorageFile }) => void;
     'storage:received:modify': (data: { file: SocketReceivedStorageFile }) => void;
     'storage:received:remove': (data: { id: string }) => void;

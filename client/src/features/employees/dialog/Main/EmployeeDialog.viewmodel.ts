@@ -1,4 +1,5 @@
 import { useBindDialogItems } from 'components/Dialog/itemBinding';
+import { CLOUD_STORAGE_MAX } from 'config/env';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { ChangeEvent } from 'react';
 import { useContentDialogRows, useDialogSourceSync } from 'components';
@@ -26,7 +27,6 @@ import { readFileIntoMemory } from 'utils/files';
 import {
     TABS,
     MODULE_ORDER,
-    storageMaxGb,
     storageAmountChoices,
     storagePermission,
     normalizePermissionAmounts,
@@ -83,7 +83,7 @@ export function useEmployeeDialogViewModel({
     const authUser = useOptionalAuthContext()?.user;
     const ownerId = authUser?.id ?? null;
     const employeeStorage = storage;
-    const maxStorageGb = storageMaxGb(authUser?.storage?.total ?? storage?.total);
+    const maxStorageGb = CLOUD_STORAGE_MAX;
     const storageAmountOptions = useMemo(() => storageAmountChoices(maxStorageGb), [maxStorageGb]);
     const { enqueue } = useToastContext();
     const { isOpen: isPreviewOpen, open: openPreviewDialog, close: closePreviewDialog } = usePreviewContext();

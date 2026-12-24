@@ -28,5 +28,5 @@ export const shapeReceivedStorageFile = (file: ReturnType<typeof shapeStorageFil
 export const storageSummary = (quota: StorageQuotaRow | null, used: number) => {
     if (!quota || quota.deleted_at !== null || quota.permissions.length === 0) return null;
     const limit = storageBytes(Math.min(quota.storage ?? 0, CLOUD_STORAGE_MAX));
-    return { used, left: Math.max(limit - used, 0), limit, total: storageBytes(CLOUD_STORAGE_MAX) };
+    return { used, left: Math.max(limit - used, 0), limit };
 };

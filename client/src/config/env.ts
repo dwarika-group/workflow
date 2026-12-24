@@ -11,6 +11,7 @@ export const {
     TOAST_TTL,
     TIMELINE_TABS,
     PAGINATION_MAX,
+    CLOUD_STORAGE_MAX,
     LS_KEY,
     FEEDBACK_FORM,
     COMMIT_ID,

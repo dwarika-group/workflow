@@ -98,10 +98,11 @@ jobs:
                   VITE_COUNTRY_CODE: ${{ vars[format('{0}_VITE_COUNTRY_CODE', inputs.prefix)] }}
                   VITE_TIMELINE_TABS: ${{ vars[format('{0}_VITE_TIMELINE_TABS', inputs.prefix)] }}
                   VITE_PAGINATION_MAX: ${{ vars[format('{0}_VITE_PAGINATION_MAX', inputs.prefix)] }}
+                  VITE_CLOUD_STORAGE_MAX: ${{ vars[format('{0}_VITE_CLOUD_STORAGE_MAX', inputs.prefix)] }}
               run: |
                   case "$CLIENT_DOMAIN" in ""|*[!a-z0-9.-]*) echo "::error::The ${PREFIX}_CLIENT_DOMAIN variable must be a bare domain such as app.example.com"; exit 1;; esac
                   missing=""
-                  for name in VITE_APP_NAME VITE_ORG_NAME VITE_ORG_TYPE VITE_TOAST_TTL VITE_TIMEZONE VITE_LS_KEY VITE_COUNTRY_CODE VITE_TIMELINE_TABS VITE_PAGINATION_MAX; do test -n "${!name}" || missing="$missing $name"; done
+                  for name in VITE_APP_NAME VITE_ORG_NAME VITE_ORG_TYPE VITE_TOAST_TTL VITE_TIMEZONE VITE_LS_KEY VITE_COUNTRY_CODE VITE_TIMELINE_TABS VITE_PAGINATION_MAX VITE_CLOUD_STORAGE_MAX; do test -n "${!name}" || missing="$missing $name"; done
                   test -z "$missing" || { echo "::error::These are empty or missing in GitHub for $TARGET (their names start with ${PREFIX}_):$missing"; exit 1; }
                   export VITE_API_URL="https://api.$CLIENT_DOMAIN"
                   npm ci

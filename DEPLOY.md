@@ -75,7 +75,7 @@ Every value exists twice, once for each environment, and its GitHub name starts 
 
     _Check:_ the setting saves without a warning. If the options are greyed out, the organization's own Actions settings control them.
 
-- [x] **Open the secrets and variables page.** Go to **Settings** → **Secrets and variables** → **Actions**. Everything below is added here as a repository secret or variable (see _Adding a secret or a variable_ in the Reference for the exact clicks, and the lists of all 108 entries in Part 9). The pipeline does not use GitHub Environments, because GitHub only offers them for private repositories on paid plans. The `STAGING_` and `PRODUCTION_` prefixes do the same job.
+- [x] **Open the secrets and variables page.** Go to **Settings** → **Secrets and variables** → **Actions**. Everything below is added here as a repository secret or variable (see _Adding a secret or a variable_ in the Reference for the exact clicks, and the lists of all 112 entries in Part 9). The pipeline does not use GitHub Environments, because GitHub only offers them for private repositories on paid plans. The `STAGING_` and `PRODUCTION_` prefixes do the same job.
 
     _Check:_ you see the tabs **Secrets** and **Variables**.
 
@@ -89,14 +89,15 @@ Every value exists twice, once for each environment, and its GitHub name starts 
     - `STAGING_VITE_COUNTRY_CODE` and `PRODUCTION_VITE_COUNTRY_CODE`
     - `STAGING_VITE_TIMELINE_TABS` and `PRODUCTION_VITE_TIMELINE_TABS`
     - `STAGING_VITE_PAGINATION_MAX` and `PRODUCTION_VITE_PAGINATION_MAX`
+    - `STAGING_VITE_CLOUD_STORAGE_MAX` and `PRODUCTION_VITE_CLOUD_STORAGE_MAX`, the same number as that environment's `CLOUD_STORAGE_MAX` (Part 8)
 
     If you already added these without a prefix, delete those entries first. Do not add `VITE_APP_KEY`, `VITE_API_URL`, `VITE_API_HOST`, `VITE_API_PORT` or `VITE_COMMIT_ID`. The pipeline gives every build a new app key and sets `VITE_API_URL` to `https://api.` followed by the web address, the commit id comes from git, and the host and port only serve the local dev server. They stay in your local `client/.env` for reference.
 
-    _Check:_ 18 variables are listed.
+    _Check:_ 20 variables are listed.
 
 - [ ] **Add the two domain variables.** On the **Variables** tab add `STAGING_CLIENT_DOMAIN` with the staging web address and `PRODUCTION_CLIENT_DOMAIN` with the production web address, both without `https://`.
 
-    _Check:_ both names are listed, 20 variables in all.
+    _Check:_ both names are listed, 22 variables in all.
 
 - [ ] **Create the six long-lived secrets.** Each environment has its own two JWT secrets, which sign the logins, and its own Redis password. They must be different in staging and production, so that a staging login can never open production. Print six random values. Nothing is written to a file:
 
@@ -120,7 +121,7 @@ Each environment has its own Firebase project, so the key that deploys staging c
 
 - [ ] **Save the two project ids.** In each project open **Settings** → **Project settings** (older consoles: the gear icon) → **General** and copy the **Project ID**. It can differ from the name. On the **Variables** tab add `STAGING_FIREBASE_PROJECT_ID` and `PRODUCTION_FIREBASE_PROJECT_ID`.
 
-    _Check:_ both variables are listed (22 variables now), and each holds the id of the matching project.
+    _Check:_ both variables are listed (24 variables now), and each holds the id of the matching project.
 
 - [ ] **Start connecting the domains.** In the staging project open Hosting, click **Add custom domain**, enter the staging web address and click **Continue**. Do the same in the production project with the production web address. Each shows a TXT record that proves you own the name.
 
@@ -196,7 +197,7 @@ Both environments live in one Neon project. Its first branch is production. A se
     - `PRODUCTION_DB_DIRECT_PORT`: `5432`
     - `PRODUCTION_DB_NAME`: the production database name
 
-    _Check:_ the `_DB_HOST` values contain `-pooler`, the `_DB_DIRECT_HOST` values do not, and the ten names are listed (32 variables now).
+    _Check:_ the `_DB_HOST` values contain `-pooler`, the `_DB_DIRECT_HOST` values do not, and the ten names are listed (34 variables now).
 
 - [ ] **Save the users and passwords as secrets.** On the **Secrets** tab click **New repository secret** once for each name: `STAGING_DB_USER` and `STAGING_DB_PASSWORD` from the `staging` branch, `PRODUCTION_DB_USER` and `PRODUCTION_DB_PASSWORD` from the `production` branch. Use the passwords you set in the reset step.
 
@@ -336,11 +337,12 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | `LEADERBOARD_RANKS_MAX` | `100`                                     | `100`                                        |
     | `LEADERBOARD_DAYS_MAX`  | `100`                                     | `100`                                        |
     | `ORPHAN_DELETE_TTL`     | `3600`                                    | `3600`                                       |
+    | `CLOUD_STORAGE_MAX`     | `5`                                       | `5`                                          |
     | `TIMEZONE`              | `Asia/Kolkata`                            | `Asia/Kolkata`                               |
 
-    `APP_NAME` sets the sender name and subject of notification emails. `ORG_NAME` signs birthday greetings sent by email and WhatsApp. `APP_PORT` must stay `5001`, the same as `internal_port` in `server/fly.toml` and `server/fly.staging.toml`: Fly sends traffic to that port, so changing only one of them takes the API offline. `RATE_LIMIT_MAX` is how many API requests one person's device may make per hour. `LEADERBOARD_RANKS_MAX` is how many people the leaderboard ranks, at least 3. `LEADERBOARD_DAYS_MAX` is how many past days of points count towards the leaderboard score; older points are kept but left out. `DEVICE_MAX` is how many attendance devices the app allows. `ORPHAN_DELETE_TTL` is how many seconds an uploaded file that was never saved is kept before it is deleted. `JWT_ACCESS_TTL` and `JWT_REFRESH_TTL` are how long the short and the long login last. `REDIS_HOST` is the `.internal` name of that environment's Redis app. To change a value later, edit the variable and run the workflow again.
+    `APP_NAME` sets the sender name and subject of notification emails. `ORG_NAME` signs birthday greetings sent by email and WhatsApp. `APP_PORT` must stay `5001`, the same as `internal_port` in `server/fly.toml` and `server/fly.staging.toml`: Fly sends traffic to that port, so changing only one of them takes the API offline. `RATE_LIMIT_MAX` is how many API requests one person's device may make per hour. `LEADERBOARD_RANKS_MAX` is how many people the leaderboard ranks, at least 3. `LEADERBOARD_DAYS_MAX` is how many past days of points count towards the leaderboard score; older points are kept but left out. `DEVICE_MAX` is how many attendance devices the app allows. `ORPHAN_DELETE_TTL` is how many seconds an uploaded file that was never saved is kept before it is deleted. `CLOUD_STORAGE_MAX` is the largest Storage size, in GB, an employee can be given; keep it equal to that environment's `VITE_CLOUD_STORAGE_MAX`. `JWT_ACCESS_TTL` and `JWT_REFRESH_TTL` are how long the short and the long login last. `REDIS_HOST` is the `.internal` name of that environment's Redis app. To change a value later, edit the variable and run the workflow again.
 
-    _Check:_ the **Variables** tab lists 80 names, and the 48 new ones all start with `STAGING_` or `PRODUCTION_`.
+    _Check:_ the **Variables** tab lists 84 names, and the 50 new ones all start with `STAGING_` or `PRODUCTION_`.
 
 - [ ] **Save the API deploy tokens.** The pipeline uses them to set the API's secrets and to deploy it.
 
@@ -355,92 +357,96 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
 
 ## Part 9: Finish GitHub
 
-- [ ] **Check the full list.** Open **Settings** → **Secrets and variables** → **Actions**. The repository must have exactly these 108 entries, grouped by type. The rule: a host, port or name is a **Variable** and goes on the **Variables** tab, and a password, key, token or ID is a **Secret** and goes on the **Secrets** tab. GitHub never shows a secret again, so for secrets you only check the names.
+- [ ] **Check the full list.** Open **Settings** → **Secrets and variables** → **Actions**. The repository must have exactly these 112 entries, grouped by type. The rule: a host, port or name is a **Variable** and goes on the **Variables** tab, and a password, key, token or ID is a **Secret** and goes on the **Secrets** tab. GitHub never shows a secret again, so for secrets you only check the names.
 
-    **Variables (80)**
+    **Variables (84)**
 
-    | No. | Name                               | What it holds                                                                                        | Added in |
-    | --- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
-    | 1   | `STAGING_VITE_APP_NAME`            | the app name used in the browser title and installation metadata                                     | Part 1   |
-    | 2   | `STAGING_VITE_ORG_TYPE`            | the line shown under that name, from `client/.env.example`                                           | Part 1   |
-    | 3   | `STAGING_VITE_LS_KEY`              | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
-    | 4   | `STAGING_VITE_TIMEZONE`            | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
-    | 5   | `STAGING_VITE_TOAST_TTL`           | milliseconds each toast stays active, including the Undo window, for example `15000`                 | Part 1   |
-    | 6   | `STAGING_VITE_COUNTRY_CODE`        | the phone country code offered first, for example `+91`                                              | Part 1   |
-    | 7   | `STAGING_VITE_TIMELINE_TABS`       | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
-    | 8   | `STAGING_VITE_PAGINATION_MAX`      | how many items each list loads at a time, for example `100`                                          | Part 1   |
-    | 9   | `PRODUCTION_VITE_APP_NAME`         | the app name used in the browser title and installation metadata                                     | Part 1   |
-    | 10  | `PRODUCTION_VITE_ORG_TYPE`         | the line shown under that name, from `client/.env.example`                                           | Part 1   |
-    | 11  | `PRODUCTION_VITE_LS_KEY`           | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
-    | 12  | `PRODUCTION_VITE_TIMEZONE`         | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
-    | 13  | `PRODUCTION_VITE_TOAST_TTL`        | milliseconds each toast stays active, including the Undo window, for example `15000`                 | Part 1   |
-    | 14  | `PRODUCTION_VITE_COUNTRY_CODE`     | the phone country code offered first, for example `+91`                                              | Part 1   |
-    | 15  | `PRODUCTION_VITE_TIMELINE_TABS`    | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
-    | 16  | `PRODUCTION_VITE_PAGINATION_MAX`   | how many items each list loads at a time, for example `100`                                          | Part 1   |
-    | 17  | `STAGING_CLIENT_DOMAIN`            | the staging web address, for example `staging.workflow.example.com`                                  | Part 1   |
-    | 18  | `PRODUCTION_CLIENT_DOMAIN`         | the production web address, for example `production.workflow.example.com`                            | Part 1   |
-    | 19  | `STAGING_FIREBASE_PROJECT_ID`      | the Firebase project id of staging                                                                   | Part 2   |
-    | 20  | `PRODUCTION_FIREBASE_PROJECT_ID`   | the Firebase project id of production                                                                | Part 2   |
-    | 21  | `STAGING_DB_HOST`                  | the staging Neon pooled host (contains `-pooler`)                                                    | Part 3   |
-    | 22  | `STAGING_DB_PORT`                  | `5432`                                                                                               | Part 3   |
-    | 23  | `STAGING_DB_DIRECT_HOST`           | the staging Neon direct host                                                                         | Part 3   |
-    | 24  | `STAGING_DB_DIRECT_PORT`           | `5432`                                                                                               | Part 3   |
-    | 25  | `STAGING_DB_NAME`                  | the database inside the staging branch, usually `neondb`                                             | Part 3   |
-    | 26  | `PRODUCTION_DB_HOST`               | the production Neon pooled host (contains `-pooler`)                                                 | Part 3   |
-    | 27  | `PRODUCTION_DB_PORT`               | `5432`                                                                                               | Part 3   |
-    | 28  | `PRODUCTION_DB_DIRECT_HOST`        | the production Neon direct host                                                                      | Part 3   |
-    | 29  | `PRODUCTION_DB_DIRECT_PORT`        | `5432`                                                                                               | Part 3   |
-    | 30  | `PRODUCTION_DB_NAME`               | the database inside the production branch, usually `neondb`                                          | Part 3   |
-    | 31  | `STAGING_APP_NAME`                 | the sender name and subject of notification emails                                                   | Part 8   |
-    | 32  | `STAGING_APP_DEBUG`                | `false`, no debug output                                                                             | Part 8   |
-    | 33  | `STAGING_APP_PORT`                 | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
-    | 34  | `STAGING_APP_HTTPS`                | `true`, the API is served over HTTPS                                                                 | Part 8   |
-    | 35  | `STAGING_CLIENT_PORT`              | `443`, the port of the web address                                                                   | Part 8   |
-    | 36  | `STAGING_CLIENT_HTTPS`             | `true`, the web address uses HTTPS                                                                   | Part 8   |
-    | 37  | `STAGING_JWT_ACCESS_TTL`           | `15m`, how long an access token lasts                                                                | Part 8   |
-    | 38  | `STAGING_JWT_REFRESH_TTL`          | `30d`, how long a refresh token lasts                                                                | Part 8   |
-    | 39  | `STAGING_DB_SSL`                   | `true`, Neon needs an encrypted connection                                                           | Part 8   |
-    | 40  | `STAGING_REDIS_HOST`               | the `.internal` name of the staging Redis app                                                        | Part 8   |
-    | 41  | `STAGING_REDIS_PORT`               | `6379`, the port of Redis                                                                            | Part 8   |
-    | 42  | `STAGING_REDIS_TLS`                | `false`, Redis is only reached over Fly's private network                                            | Part 8   |
-    | 43  | `STAGING_REDIS_DB`                 | `0`, the Redis database number                                                                       | Part 8   |
-    | 44  | `STAGING_REDIS_TTL`                | `3600`, seconds a cached result stays in Redis                                                       | Part 8   |
-    | 45  | `STAGING_RATE_LIMIT_MAX`           | `3600`, API requests one device may make per hour                                                    | Part 8   |
-    | 46  | `STAGING_ATTENDANCE_MIN`           | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
-    | 47  | `STAGING_PAGINATION_MAX`           | `100`, how many rows one page of a list returns                                                      | Part 8   |
-    | 48  | `STAGING_TIMEZONE`                 | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
-    | 49  | `PRODUCTION_APP_NAME`              | the sender name and subject of notification emails                                                   | Part 8   |
-    | 50  | `PRODUCTION_APP_DEBUG`             | `false`, no debug output                                                                             | Part 8   |
-    | 51  | `PRODUCTION_APP_PORT`              | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
-    | 52  | `PRODUCTION_APP_HTTPS`             | `true`, the API is served over HTTPS                                                                 | Part 8   |
-    | 53  | `PRODUCTION_CLIENT_PORT`           | `443`, the port of the web address                                                                   | Part 8   |
-    | 54  | `PRODUCTION_CLIENT_HTTPS`          | `true`, the web address uses HTTPS                                                                   | Part 8   |
-    | 55  | `PRODUCTION_JWT_ACCESS_TTL`        | `15m`, how long an access token lasts                                                                | Part 8   |
-    | 56  | `PRODUCTION_JWT_REFRESH_TTL`       | `30d`, how long a refresh token lasts                                                                | Part 8   |
-    | 57  | `PRODUCTION_DB_SSL`                | `true`, Neon needs an encrypted connection                                                           | Part 8   |
-    | 58  | `PRODUCTION_REDIS_HOST`            | the `.internal` name of the production Redis app                                                     | Part 8   |
-    | 59  | `PRODUCTION_REDIS_PORT`            | `6379`, the port of Redis                                                                            | Part 8   |
-    | 60  | `PRODUCTION_REDIS_TLS`             | `false`, Redis is only reached over Fly's private network                                            | Part 8   |
-    | 61  | `PRODUCTION_REDIS_DB`              | `0`, the Redis database number                                                                       | Part 8   |
-    | 62  | `PRODUCTION_REDIS_TTL`             | `3600`, seconds a cached result stays in Redis                                                       | Part 8   |
-    | 63  | `PRODUCTION_RATE_LIMIT_MAX`        | `3600`, API requests one device may make per hour                                                    | Part 8   |
-    | 64  | `PRODUCTION_ATTENDANCE_MIN`        | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
-    | 65  | `PRODUCTION_PAGINATION_MAX`        | `100`, how many rows one page of a list returns                                                      | Part 8   |
-    | 66  | `PRODUCTION_TIMEZONE`              | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
-    | 67  | `STAGING_VITE_ORG_NAME`            | the organization name shown on the staging sign-in screen and app bar                                | Part 1   |
-    | 68  | `PRODUCTION_VITE_ORG_NAME`         | the organization name shown on the production sign-in screen and app bar                             | Part 1   |
-    | 69  | `STAGING_ORG_NAME`                 | the organization name used to sign staging birthday greetings                                        | Part 8   |
-    | 70  | `PRODUCTION_ORG_NAME`              | the organization name used to sign production birthday greetings                                     | Part 8   |
-    | 71  | `STAGING_REPEATING_MAX`            | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
-    | 72  | `PRODUCTION_REPEATING_MAX`         | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
-    | 73  | `STAGING_DEVICE_MAX`               | `100`, how many attendance devices the app allows                                                    | Part 8   |
-    | 74  | `PRODUCTION_DEVICE_MAX`            | `100`, how many attendance devices the app allows                                                    | Part 8   |
-    | 75  | `STAGING_LEADERBOARD_RANKS_MAX`    | `100`, how many people the leaderboard ranks, at least 3                                             | Part 8   |
-    | 76  | `PRODUCTION_LEADERBOARD_RANKS_MAX` | `100`, how many people the leaderboard ranks, at least 3                                             | Part 8   |
-    | 77  | `STAGING_LEADERBOARD_DAYS_MAX`     | `100`, how many past days of points count towards the leaderboard                                    | Part 8   |
-    | 78  | `PRODUCTION_LEADERBOARD_DAYS_MAX`  | `100`, how many past days of points count towards the leaderboard                                    | Part 8   |
-    | 79  | `STAGING_ORPHAN_DELETE_TTL`        | `3600`, seconds an uploaded file that was never saved is kept                                        | Part 8   |
-    | 80  | `PRODUCTION_ORPHAN_DELETE_TTL`     | `3600`, seconds an uploaded file that was never saved is kept                                        | Part 8   |
+    | No. | Name                                | What it holds                                                                                        | Added in |
+    | --- | ----------------------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
+    | 1   | `STAGING_VITE_APP_NAME`             | the app name used in the browser title and installation metadata                                     | Part 1   |
+    | 2   | `STAGING_VITE_ORG_TYPE`             | the line shown under that name, from `client/.env.example`                                           | Part 1   |
+    | 3   | `STAGING_VITE_LS_KEY`               | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
+    | 4   | `STAGING_VITE_TIMEZONE`             | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
+    | 5   | `STAGING_VITE_TOAST_TTL`            | milliseconds each toast stays active, including the Undo window, for example `15000`                 | Part 1   |
+    | 6   | `STAGING_VITE_COUNTRY_CODE`         | the phone country code offered first, for example `+91`                                              | Part 1   |
+    | 7   | `STAGING_VITE_TIMELINE_TABS`        | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
+    | 8   | `STAGING_VITE_PAGINATION_MAX`       | how many items each list loads at a time, for example `100`                                          | Part 1   |
+    | 9   | `PRODUCTION_VITE_APP_NAME`          | the app name used in the browser title and installation metadata                                     | Part 1   |
+    | 10  | `PRODUCTION_VITE_ORG_TYPE`          | the line shown under that name, from `client/.env.example`                                           | Part 1   |
+    | 11  | `PRODUCTION_VITE_LS_KEY`            | the prefix of the data the browser saves, from `client/.env.example`                                 | Part 1   |
+    | 12  | `PRODUCTION_VITE_TIMEZONE`          | the time zone the app shows, for example `Asia/Kolkata`                                              | Part 1   |
+    | 13  | `PRODUCTION_VITE_TOAST_TTL`         | milliseconds each toast stays active, including the Undo window, for example `15000`                 | Part 1   |
+    | 14  | `PRODUCTION_VITE_COUNTRY_CODE`      | the phone country code offered first, for example `+91`                                              | Part 1   |
+    | 15  | `PRODUCTION_VITE_TIMELINE_TABS`     | how many Timeline tabs can be open, for example `3`                                                  | Part 1   |
+    | 16  | `PRODUCTION_VITE_PAGINATION_MAX`    | how many items each list loads at a time, for example `100`                                          | Part 1   |
+    | 17  | `STAGING_CLIENT_DOMAIN`             | the staging web address, for example `staging.workflow.example.com`                                  | Part 1   |
+    | 18  | `PRODUCTION_CLIENT_DOMAIN`          | the production web address, for example `production.workflow.example.com`                            | Part 1   |
+    | 19  | `STAGING_FIREBASE_PROJECT_ID`       | the Firebase project id of staging                                                                   | Part 2   |
+    | 20  | `PRODUCTION_FIREBASE_PROJECT_ID`    | the Firebase project id of production                                                                | Part 2   |
+    | 21  | `STAGING_DB_HOST`                   | the staging Neon pooled host (contains `-pooler`)                                                    | Part 3   |
+    | 22  | `STAGING_DB_PORT`                   | `5432`                                                                                               | Part 3   |
+    | 23  | `STAGING_DB_DIRECT_HOST`            | the staging Neon direct host                                                                         | Part 3   |
+    | 24  | `STAGING_DB_DIRECT_PORT`            | `5432`                                                                                               | Part 3   |
+    | 25  | `STAGING_DB_NAME`                   | the database inside the staging branch, usually `neondb`                                             | Part 3   |
+    | 26  | `PRODUCTION_DB_HOST`                | the production Neon pooled host (contains `-pooler`)                                                 | Part 3   |
+    | 27  | `PRODUCTION_DB_PORT`                | `5432`                                                                                               | Part 3   |
+    | 28  | `PRODUCTION_DB_DIRECT_HOST`         | the production Neon direct host                                                                      | Part 3   |
+    | 29  | `PRODUCTION_DB_DIRECT_PORT`         | `5432`                                                                                               | Part 3   |
+    | 30  | `PRODUCTION_DB_NAME`                | the database inside the production branch, usually `neondb`                                          | Part 3   |
+    | 31  | `STAGING_APP_NAME`                  | the sender name and subject of notification emails                                                   | Part 8   |
+    | 32  | `STAGING_APP_DEBUG`                 | `false`, no debug output                                                                             | Part 8   |
+    | 33  | `STAGING_APP_PORT`                  | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
+    | 34  | `STAGING_APP_HTTPS`                 | `true`, the API is served over HTTPS                                                                 | Part 8   |
+    | 35  | `STAGING_CLIENT_PORT`               | `443`, the port of the web address                                                                   | Part 8   |
+    | 36  | `STAGING_CLIENT_HTTPS`              | `true`, the web address uses HTTPS                                                                   | Part 8   |
+    | 37  | `STAGING_JWT_ACCESS_TTL`            | `15m`, how long an access token lasts                                                                | Part 8   |
+    | 38  | `STAGING_JWT_REFRESH_TTL`           | `30d`, how long a refresh token lasts                                                                | Part 8   |
+    | 39  | `STAGING_DB_SSL`                    | `true`, Neon needs an encrypted connection                                                           | Part 8   |
+    | 40  | `STAGING_REDIS_HOST`                | the `.internal` name of the staging Redis app                                                        | Part 8   |
+    | 41  | `STAGING_REDIS_PORT`                | `6379`, the port of Redis                                                                            | Part 8   |
+    | 42  | `STAGING_REDIS_TLS`                 | `false`, Redis is only reached over Fly's private network                                            | Part 8   |
+    | 43  | `STAGING_REDIS_DB`                  | `0`, the Redis database number                                                                       | Part 8   |
+    | 44  | `STAGING_REDIS_TTL`                 | `3600`, seconds a cached result stays in Redis                                                       | Part 8   |
+    | 45  | `STAGING_RATE_LIMIT_MAX`            | `3600`, API requests one device may make per hour                                                    | Part 8   |
+    | 46  | `STAGING_ATTENDANCE_MIN`            | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
+    | 47  | `STAGING_PAGINATION_MAX`            | `100`, how many rows one page of a list returns                                                      | Part 8   |
+    | 48  | `STAGING_TIMEZONE`                  | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
+    | 49  | `PRODUCTION_APP_NAME`               | the sender name and subject of notification emails                                                   | Part 8   |
+    | 50  | `PRODUCTION_APP_DEBUG`              | `false`, no debug output                                                                             | Part 8   |
+    | 51  | `PRODUCTION_APP_PORT`               | `5001`, must equal `internal_port` in the Fly file                                                   | Part 8   |
+    | 52  | `PRODUCTION_APP_HTTPS`              | `true`, the API is served over HTTPS                                                                 | Part 8   |
+    | 53  | `PRODUCTION_CLIENT_PORT`            | `443`, the port of the web address                                                                   | Part 8   |
+    | 54  | `PRODUCTION_CLIENT_HTTPS`           | `true`, the web address uses HTTPS                                                                   | Part 8   |
+    | 55  | `PRODUCTION_JWT_ACCESS_TTL`         | `15m`, how long an access token lasts                                                                | Part 8   |
+    | 56  | `PRODUCTION_JWT_REFRESH_TTL`        | `30d`, how long a refresh token lasts                                                                | Part 8   |
+    | 57  | `PRODUCTION_DB_SSL`                 | `true`, Neon needs an encrypted connection                                                           | Part 8   |
+    | 58  | `PRODUCTION_REDIS_HOST`             | the `.internal` name of the production Redis app                                                     | Part 8   |
+    | 59  | `PRODUCTION_REDIS_PORT`             | `6379`, the port of Redis                                                                            | Part 8   |
+    | 60  | `PRODUCTION_REDIS_TLS`              | `false`, Redis is only reached over Fly's private network                                            | Part 8   |
+    | 61  | `PRODUCTION_REDIS_DB`               | `0`, the Redis database number                                                                       | Part 8   |
+    | 62  | `PRODUCTION_REDIS_TTL`              | `3600`, seconds a cached result stays in Redis                                                       | Part 8   |
+    | 63  | `PRODUCTION_RATE_LIMIT_MAX`         | `3600`, API requests one device may make per hour                                                    | Part 8   |
+    | 64  | `PRODUCTION_ATTENDANCE_MIN`         | `100`, the minimum number of activity entries a day needs before its attendance result is worked out | Part 8   |
+    | 65  | `PRODUCTION_PAGINATION_MAX`         | `100`, how many rows one page of a list returns                                                      | Part 8   |
+    | 66  | `PRODUCTION_TIMEZONE`               | `Asia/Kolkata`, the time zone of the system device and the scheduled jobs                            | Part 8   |
+    | 67  | `STAGING_VITE_ORG_NAME`             | the organization name shown on the staging sign-in screen and app bar                                | Part 1   |
+    | 68  | `PRODUCTION_VITE_ORG_NAME`          | the organization name shown on the production sign-in screen and app bar                             | Part 1   |
+    | 69  | `STAGING_ORG_NAME`                  | the organization name used to sign staging birthday greetings                                        | Part 8   |
+    | 70  | `PRODUCTION_ORG_NAME`               | the organization name used to sign production birthday greetings                                     | Part 8   |
+    | 71  | `STAGING_REPEATING_MAX`             | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
+    | 72  | `PRODUCTION_REPEATING_MAX`          | `100`, repeating tasks one doer or project may have per frequency                                    | Part 8   |
+    | 73  | `STAGING_DEVICE_MAX`                | `100`, how many attendance devices the app allows                                                    | Part 8   |
+    | 74  | `PRODUCTION_DEVICE_MAX`             | `100`, how many attendance devices the app allows                                                    | Part 8   |
+    | 75  | `STAGING_LEADERBOARD_RANKS_MAX`     | `100`, how many people the leaderboard ranks, at least 3                                             | Part 8   |
+    | 76  | `PRODUCTION_LEADERBOARD_RANKS_MAX`  | `100`, how many people the leaderboard ranks, at least 3                                             | Part 8   |
+    | 77  | `STAGING_LEADERBOARD_DAYS_MAX`      | `100`, how many past days of points count towards the leaderboard                                    | Part 8   |
+    | 78  | `PRODUCTION_LEADERBOARD_DAYS_MAX`   | `100`, how many past days of points count towards the leaderboard                                    | Part 8   |
+    | 79  | `STAGING_ORPHAN_DELETE_TTL`         | `3600`, seconds an uploaded file that was never saved is kept                                        | Part 8   |
+    | 80  | `PRODUCTION_ORPHAN_DELETE_TTL`      | `3600`, seconds an uploaded file that was never saved is kept                                        | Part 8   |
+    | 81  | `STAGING_CLOUD_STORAGE_MAX`         | `5`, the largest Storage size in GB the API allows                                                   | Part 8   |
+    | 82  | `PRODUCTION_CLOUD_STORAGE_MAX`      | `5`, the largest Storage size in GB the API allows                                                   | Part 8   |
+    | 83  | `STAGING_VITE_CLOUD_STORAGE_MAX`    | `5`, the largest Storage size in GB the employee dialog offers                                       | Part 1   |
+    | 84  | `PRODUCTION_VITE_CLOUD_STORAGE_MAX` | `5`, the largest Storage size in GB the employee dialog offers                                       | Part 1   |
 
     **Secrets (28)**
 
@@ -475,7 +481,7 @@ The Docker image contains no configuration, and nothing is passed to `docker bui
     | 27  | `STAGING_FLY_API_TOKEN`               | the deploy token of `dwarika-workflow-api-staging`                             | Part 8   |
     | 28  | `PRODUCTION_FLY_API_TOKEN`            | the deploy token of `dwarika-workflow-api-production`                          | Part 8   |
 
-    _Check:_ the **Variables** tab lists 80 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
+    _Check:_ the **Variables** tab lists 84 names and the **Secrets** tab lists 28. Do not add anything else: the app key is made by the pipeline. If a value is missing or empty, the first deploy stops and names it. From now on every push to `development` deploys to staging.
 
 ## Part 10: Launch staging
 

@@ -42,6 +42,7 @@ export function readClientEnv(source: EnvSource) {
         TOAST_TTL: integer('VITE_TOAST_TTL', 1),
         TIMELINE_TABS: integer('VITE_TIMELINE_TABS', 1),
         PAGINATION_MAX: integer('VITE_PAGINATION_MAX', 1),
+        CLOUD_STORAGE_MAX: integer('VITE_CLOUD_STORAGE_MAX', 1),
         LS_KEY: required('VITE_LS_KEY'),
         FEEDBACK_FORM: text('VITE_FEEDBACK_FORM'),
         COMMIT_ID: text('VITE_COMMIT_ID'),

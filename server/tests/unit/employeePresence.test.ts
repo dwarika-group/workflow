@@ -88,7 +88,7 @@ vi.mock('modules/authenticate/pin/pin.service', () => ({
     pinStatus: async () => ({}),
 }));
 vi.mock('modules/storage/storage.service', () => ({
-    readStorageSummary: async () => ({ used: 0, left: 0, limit: 0, total: 0 }),
+    readStorageSummary: async () => ({ used: 0, left: 0, limit: 0 }),
 }));
 
 import { employeePresence, getActivityStatus, LATEST_ACTIVITY_SELECT } from 'util/activity.util';

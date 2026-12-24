@@ -11,7 +11,6 @@ export interface StorageSummary {
     used: number;
     left: number;
     limit: number;
-    total: number;
 }
 
 export interface AuthUser {

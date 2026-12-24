@@ -40,7 +40,7 @@ interface StoredRow {
 
 interface Uploaded {
     files: StoredRow[];
-    storage?: { used: number; left: number; limit: number; total: number };
+    storage?: { used: number; left: number; limit: number };
 }
 
 interface ListBody {

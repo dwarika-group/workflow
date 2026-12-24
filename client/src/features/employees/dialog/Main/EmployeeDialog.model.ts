@@ -1,4 +1,4 @@
-import { STORAGE_GB, normalizeStorageAmount, storageAmountOptions } from '@shared/storage-limits';
+import { normalizeStorageAmount, storageAmountOptions } from '@shared/storage-limits';
 import type { SettingDef } from 'components';
 import type { Permission } from 'providers/AuthProvider';
 import type {
@@ -15,8 +15,6 @@ import { PERMISSIONS } from 'providers/AuthProvider';
 import type { TabId } from './EmployeeDialog.types';
 
 export const MODULE_ORDER = PERMISSIONS.map((m) => m.id as Permission['module']);
-
-export const storageMaxGb = (max: number | undefined): number => Math.floor((max ?? 0) / STORAGE_GB);
 
 export const storageAmountChoices = (maxGb: number) =>
     storageAmountOptions(maxGb).map((value) => ({ value, label: `${value} GB` }));

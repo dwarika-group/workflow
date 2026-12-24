@@ -34,6 +34,7 @@ export default defineConfig({
             VITE_TOAST_TTL: '15000',
             VITE_TIMELINE_TABS: '3',
             VITE_PAGINATION_MAX: '100',
+            VITE_CLOUD_STORAGE_MAX: '5',
             VITE_LS_KEY: 'test',
         },
     },

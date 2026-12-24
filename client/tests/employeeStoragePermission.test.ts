@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { STORAGE_GB } from '../../server/src/util/storageLimits';
+import { CLOUD_STORAGE_MAX } from 'config/env';
 import { mapPermissions, PERMISSIONS } from 'providers/AuthProvider/AuthProvider.model';
 import { MODULES } from 'routes/NavigationContext/NavigationContext.model';
 import {
@@ -7,7 +7,6 @@ import {
     normalizePermissionAmounts,
     ownerPermissions,
     storageAmountChoices,
-    storageMaxGb,
 } from 'features/employees/dialog/Main/EmployeeDialog.model';
 
 vi.mock('providers/AuthProvider', async () => ({
@@ -21,9 +20,8 @@ vi.mock('hooks/useProtectedFile', () => ({ fetchProtectedBlob: vi.fn() }));
 const MAX_GB = 5;
 
 describe('employee storage permission', () => {
-    it('offers every whole GB from 1 GB up to the signed-in maximum', () => {
-        expect(storageMaxGb(MAX_GB * STORAGE_GB)).toBe(MAX_GB);
-        expect(storageMaxGb(undefined)).toBe(0);
+    it('offers every whole GB from 1 GB up to the client maximum', () => {
+        expect(CLOUD_STORAGE_MAX).toBe(MAX_GB);
         expect(storageAmountChoices(MAX_GB)).toEqual([
             { value: 1, label: '1 GB' },
             { value: 2, label: '2 GB' },

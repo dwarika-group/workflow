@@ -1,4 +1,5 @@
 import { STORAGE_GB } from '@shared/storage-limits';
+import { CLOUD_STORAGE_MAX } from 'config/env';
 import type { Permission, StorageSummary } from 'providers/AuthProvider';
 
 export const storageForPermissions = (
@@ -8,7 +9,7 @@ export const storageForPermissions = (
     if (!storage || !permissions) return storage;
     const amount = permissions.find(({ module }) => module === 'STORAGE')?.amount;
     if (amount === undefined) return undefined;
-    const limit = Math.min(amount * STORAGE_GB, storage.total);
+    const limit = Math.min(amount, CLOUD_STORAGE_MAX) * STORAGE_GB;
     return { ...storage, left: Math.max(limit - storage.used, 0), limit };
 };
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { prisma } from 'config/database.config';
 import { CLOUD_STORAGE_MAX } from 'config/env.config';
 import { generateFilename } from 'util/file.util';
-import { STORAGE_GB, STORAGE_MESSAGES, storageBytes } from 'util/storageLimits';
+import { STORAGE_GB, STORAGE_MESSAGES } from 'util/storageLimits';
 import { EMPLOYEE_SETTING_TYPE } from 'util/types.util';
 import { invalidatePermissions, invalidateUser } from 'util/token.util';
 import { resolvePermissions, resolveUser } from 'util/user.util';
@@ -140,7 +140,6 @@ describe('storage permission', () => {
             used: 100,
             left: STORAGE_GB - 100,
             limit: STORAGE_GB,
-            total: storageBytes(CLOUD_STORAGE_MAX),
         });
         expect((await readWithStorage(employee.id)).storage).toEqual(await summary());
     });

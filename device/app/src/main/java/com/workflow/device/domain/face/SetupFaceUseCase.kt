@@ -65,6 +65,7 @@ class SetupFaceUseCase @Inject constructor(
         val embedding = encoder.embed(frame.crop) ?: return Checked(null, real, 0.0)
         val score = server.maxOf { MatchFaceUseCase.confidence(embedding, it) }
         return Checked(SetupCandidate(embedding, SetupPolicy.pose(frame.yaw, frame.pitch), frame.quality), real, score)
+            .also { if (score < threshold) log.setup("Face setup frame rejected: server photo score ${"%.3f".format(score)}") }
     }
 
     private fun median(values: List<Double>): Double? {

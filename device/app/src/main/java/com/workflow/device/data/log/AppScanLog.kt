@@ -1,5 +1,6 @@
 package com.workflow.device.data.log
 
+import com.workflow.device.domain.face.EmployeeScore
 import com.workflow.device.domain.face.FrameScore
 import com.workflow.device.domain.face.MatchResult
 import com.workflow.device.domain.face.ScanLog
@@ -8,6 +9,27 @@ import java.util.Locale
 import javax.inject.Inject
 
 class AppScanLog @Inject constructor() : ScanLog {
+    override fun frame(index: Int, real: Float?, ranking: List<EmployeeScore>?) {
+        val liveness = real?.let { "real ${format(it.toDouble())}" } ?: "real n/a"
+        if (ranking == null) {
+            AppLog.info("Face frame ${index + 1}: $liveness, no face embedding")
+            return
+        }
+        if (ranking.isEmpty()) {
+            AppLog.info("Face frame ${index + 1}: $liveness, no employees with photos")
+            return
+        }
+        AppLog.info("Face frame ${index + 1}: $liveness, ${ranking.size} employees compared")
+        ranking.take(TOP_EMPLOYEES).forEachIndexed { rank, score ->
+            val best = score.photos.indexOf(score.confidence) + 1
+            AppLog.info(
+                "  #${rank + 1} ${score.entry.employeeName} (${score.entry.employeeId}): best ${format(score.confidence)} " +
+                    "on photo $best of ${score.photos.size}, threshold ${format(ThresholdPolicy.threshold(score.photos.size))}, " +
+                    "photos [${score.photos.joinToString(", ") { format(it) }}]",
+            )
+        }
+    }
+
     override fun result(scores: List<FrameScore?>, result: MatchResult) {
         val scored = scores.filterNotNull()
         val votes = scored.groupBy { it.entry.employeeName }
@@ -37,4 +59,8 @@ class AppScanLog @Inject constructor() : ScanLog {
     }
 
     private fun format(value: Double) = String.format(Locale.US, "%.3f", value)
+
+    private companion object {
+        const val TOP_EMPLOYEES = 3
+    }
 }

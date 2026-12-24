@@ -39,9 +39,7 @@ class DevicePositionMonitor @Inject constructor(
     private val listener = object : LocationListener {
         override fun onLocationChanged(location: Location) {
             val next = lock.onFix(GeoFix(location.latitude, location.longitude, location.accuracy.toDouble()))
-            if (next::class != mutable.value::class) {
-                AppLog.info("Location: ${next::class.simpleName}, accuracy ${location.accuracy.toInt()} m from ${location.provider}")
-            }
+            AppLog.info("Location fix: accuracy ${location.accuracy.toInt()} m from ${location.provider} -> $next")
             synchronized(this@DevicePositionMonitor) { mutable.value = next }
         }
 

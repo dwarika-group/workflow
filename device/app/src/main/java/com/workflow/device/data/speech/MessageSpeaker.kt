@@ -69,6 +69,7 @@ class MessageSpeaker @Inject constructor(
         val tts = engine ?: return
         utterances.forEachIndexed { index, utterance ->
             apply(tts, utterance.voice)
+            AppLog.info("Speech: \"${utterance.text}\" as ${utterance.voice}, voice ${tts.voice?.name}, rate $SPEECH_RATE, pitch ${pitchFor(utterance.voice)}")
             val mode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             tts.speak(utterance.text, mode, null, "$UTTERANCE_PREFIX$index")
         }

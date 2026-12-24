@@ -54,6 +54,7 @@ class PunchRepository @Inject constructor(
         val device = devices.device() ?: return@withContext SendOutcome.EMPTY
         val batch = queue.pending(QueueBackoffPolicy.BATCH_SIZE)
         if (batch.isEmpty()) return@withContext SendOutcome.EMPTY
+        AppLog.info("Queue: sending ${batch.size} punches (ids ${batch.map { it.id }})")
         val body = batch.map { PunchDto(it.employeeId, it.status, it.checkedAt) }
         val response = try {
             apis.device(device.api).createRecords(device.id, body)

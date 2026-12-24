@@ -38,6 +38,7 @@ fun Screensaver(videos: List<String>, modifier: Modifier = Modifier) {
             factory = { context ->
                 VideoView(context).apply {
                     setOnPreparedListener { player ->
+                        AppLog.info("Screensaver video ${player.videoWidth}x${player.videoHeight}, ${player.duration} ms")
                         if (player.videoWidth > 0 && player.videoHeight > 0) {
                             videoSize = IntSize(player.videoWidth, player.videoHeight)
                         }

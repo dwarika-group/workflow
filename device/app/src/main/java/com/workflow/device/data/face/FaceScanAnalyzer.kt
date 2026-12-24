@@ -13,6 +13,7 @@ import com.workflow.device.domain.face.LightingPolicy
 import com.workflow.device.domain.face.ScanPolicy
 import com.workflow.device.domain.face.SetupFrame
 import com.workflow.device.domain.face.SetupPolicy
+import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -58,6 +59,19 @@ class FaceScanAnalyzer(
             val crop = FaceAligner.align(square, face)
             val stats = LightingMeter.measure(square, face.boundingBox, crop)
             val issue = LightingPolicy.issue(stats)
+            AppLog.info(
+                String.format(
+                    Locale.US,
+                    "Light: background clipped %.3f, background %.0f, face %.0f, face clipped %.3f, sides %.2f, sharpness %.1f -> %s",
+                    stats.backgroundClipped,
+                    stats.backgroundMean,
+                    stats.faceMean,
+                    stats.faceClipped,
+                    stats.halfDifference,
+                    stats.sharpness,
+                    issue ?: "ok",
+                ),
+            )
             listener.onLighting(issue)
             if (issue != null) {
                 lose()
@@ -75,6 +89,7 @@ class FaceScanAnalyzer(
                 return
             }
             lastFrameAt = now
+            AppLog.info("Face frame ${captured + 1} of $FRAMES_PER_SCAN captured, face ${face.boundingBox.width()} px, yaw ${face.headEulerAngleY.toInt()}, roll ${face.headEulerAngleZ.toInt()}")
             listener.onFaceFrame(
                 captured,
                 BitmapFaceCrop(crop, LivenessCrop.near(square, face.boundingBox), LivenessCrop.far(square, face.boundingBox)),

@@ -29,9 +29,13 @@ class FaceScan internal constructor(
         frames += jobScope.async(worker) {
             val real = liveness.realScore(crop)
             val embedding = encoder.embed(crop)
-            if (embedding == null) return@async Frame(null, null, emptyList(), real)
+            if (embedding == null) {
+                log.frame(index, real, null)
+                return@async Frame(null, null, emptyList(), real)
+            }
             val face = CapturedFace(embedding)
             val ranking = MatchFaceUseCase.rank(face, entries.await())
+            log.frame(index, real, ranking)
             Frame(embedding, face, ranking, real)
         }
         frames.size

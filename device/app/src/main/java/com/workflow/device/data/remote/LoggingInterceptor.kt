@@ -16,7 +16,7 @@ class LoggingInterceptor : Interceptor {
             AppLog.warn("HTTP $label failed after ${elapsed(started)} ms", error)
             throw error
         }
-        if (!response.isSuccessful) AppLog.warn("HTTP $label -> ${response.code} in ${elapsed(started)} ms")
+        AppLog.info("HTTP $label -> ${response.code} in ${elapsed(started)} ms")
         return response
     }
 

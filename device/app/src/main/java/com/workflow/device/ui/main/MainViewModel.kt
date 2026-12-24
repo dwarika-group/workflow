@@ -122,6 +122,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun onResume() {
+        AppLog.info("Screen resumed")
         checkPermissions()
     }
 
@@ -192,6 +193,7 @@ class MainViewModel @Inject constructor(
             }
             if (index == 0) {
                 cancelScan()
+                AppLog.info("Face scan started")
                 scan = matchFace.start(viewModelScope)
             }
             val current = scan ?: return@launch
@@ -208,10 +210,12 @@ class MainViewModel @Inject constructor(
     }
 
     fun onFaceLost() {
+        AppLog.info("Face lost")
         viewModelScope.launch { cancelScan() }
     }
 
     fun onFacePresence(present: Boolean) {
+        AppLog.info(if (present) "Face entered the frame" else "Face left the frame")
         viewModelScope.launch {
             faceReleaseJob?.cancel()
             if (present) {
@@ -388,6 +392,7 @@ class MainViewModel @Inject constructor(
     }
 
     private fun showFeedback(message: KioskMessage) {
+        AppLog.info("Feedback: $message")
         feedbackJob?.cancel()
         local.update { it.copy(feedback = message) }
         feedbackJob = viewModelScope.launch {
@@ -398,7 +403,7 @@ class MainViewModel @Inject constructor(
 
     private fun checkPermissions() {
         val missing = permissions.missing()
-        if (missing != local.value.missing) AppLog.info("Permissions missing: ${missing.ifEmpty { "none" }}")
+        AppLog.info("Permissions missing: ${missing.ifEmpty { "none" }}")
         local.update { it.copy(missing = missing) }
         if (AppPermission.PRECISE_LOCATION !in missing) position.start()
     }
@@ -529,6 +534,7 @@ private fun describe(state: MainUiState): String = buildString {
     append(", faceScan=").append(state.faceScanEnabled)
     append(", faceInView=").append(state.faceInView)
     append(", setupCapture=").append(state.setupCaptureEnabled)
+    append(", setupProgress=").append(state.setupProgress)
     append(", screensaver=").append(state.screensaverOn)
     append(", videos=").append(state.screensavers.size)
     append(", message=").append(state.message)

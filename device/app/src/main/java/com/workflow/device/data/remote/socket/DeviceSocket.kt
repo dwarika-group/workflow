@@ -1,7 +1,9 @@
 package com.workflow.device.data.remote.socket
 
 import io.socket.client.IO
+import io.socket.client.Manager
 import io.socket.client.Socket
+import io.socket.engineio.client.Transport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,8 +74,10 @@ class DeviceSocket @Inject constructor(
         options.callFactory = client
         options.webSocketFactory = client
         val next = IO.socket(origin.resolve(NAMESPACE), options)
+        AppLog.info("Socket connecting to ${origin.host}$NAMESPACE")
+        watchManager(next.io())
         next.on(Socket.EVENT_CONNECT) {
-            AppLog.info("Socket connected")
+            AppLog.info("Socket connected (id ${next.id()})")
             syncRequests.trySend(Unit)
             screensaverRequests.trySend(Unit)
         }
@@ -83,6 +87,7 @@ class DeviceSocket @Inject constructor(
             if (reason == SERVER_DISCONNECT) recover()
         }
         next.on(Socket.EVENT_CONNECT_ERROR) { args ->
+            AppLog.warn("Socket connect error: ${describeError(args.firstOrNull())}")
             if (args.firstOrNull() is JSONObject) {
                 AppLog.warn("Socket login was refused")
                 recover()
@@ -104,6 +109,31 @@ class DeviceSocket @Inject constructor(
         }
         socket = next
         next.connect()
+    }
+
+    private fun watchManager(manager: Manager) {
+        MANAGER_EVENTS.forEach(manager::off)
+        manager.on(Manager.EVENT_OPEN) { AppLog.info("Socket engine opened") }
+        manager.on(Manager.EVENT_CLOSE) { args -> AppLog.info("Socket engine closed (${args.firstOrNull()})") }
+        manager.on(Manager.EVENT_ERROR) { args -> AppLog.warn("Socket engine error: ${describeError(args.firstOrNull())}") }
+        manager.on(Manager.EVENT_RECONNECT_ATTEMPT) { args -> AppLog.info("Socket reconnect attempt ${args.firstOrNull() ?: ""}".trim()) }
+        manager.on(Manager.EVENT_RECONNECT) { args -> AppLog.info("Socket reconnected after ${args.firstOrNull() ?: "?"} attempts") }
+        manager.on(Manager.EVENT_RECONNECT_ERROR) { args -> AppLog.warn("Socket reconnect error: ${describeError(args.firstOrNull())}") }
+        manager.on(Manager.EVENT_RECONNECT_FAILED) { AppLog.warn("Socket reconnect gave up") }
+        manager.on(Manager.EVENT_TRANSPORT) { args ->
+            val transport = args.firstOrNull() as? Transport ?: return@on
+            AppLog.info("Socket transport: ${transport.name}")
+            transport.on(Transport.EVENT_ERROR) { error -> AppLog.warn("Socket ${transport.name} error: ${describeError(error.firstOrNull())}") }
+            transport.on(Transport.EVENT_CLOSE) { AppLog.info("Socket ${transport.name} closed") }
+        }
+    }
+
+    private fun describeError(error: Any?): String = when (error) {
+        null -> "unknown"
+        is JSONObject -> error.optString("message").ifEmpty { "refused by the server" }
+        is Throwable -> listOfNotNull(error.javaClass.simpleName, error.message, error.cause?.let { "${it.javaClass.simpleName}: ${it.message}" })
+            .joinToString(": ")
+        else -> error.toString()
     }
 
     @Synchronized
@@ -140,6 +170,16 @@ class DeviceSocket @Inject constructor(
         const val EVENT_SCREENSAVER_CREATE = "screensavers:create"
         const val EVENT_SCREENSAVER_MODIFY = "screensavers:modify"
         const val EVENT_SCREENSAVER_REMOVE = "screensavers:remove"
+        val MANAGER_EVENTS = listOf(
+            Manager.EVENT_OPEN,
+            Manager.EVENT_CLOSE,
+            Manager.EVENT_ERROR,
+            Manager.EVENT_RECONNECT_ATTEMPT,
+            Manager.EVENT_RECONNECT,
+            Manager.EVENT_RECONNECT_ERROR,
+            Manager.EVENT_RECONNECT_FAILED,
+            Manager.EVENT_TRANSPORT,
+        )
         const val RECOVERY_START_MS = 5_000L
         const val RECOVERY_MAX_MS = 60_000L
     }

@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.workflow.device.data.face.FaceAnalyzerFactory
 import com.workflow.device.data.face.FaceFrameListener
 import com.workflow.device.data.scan.QrAnalyzerFactory
+import com.workflow.device.data.log.AppLog
 import com.workflow.device.data.sound.SoundEffects
 import com.workflow.device.data.speech.MessageSpeaker
 import com.workflow.device.data.system.AndroidHomeRole
@@ -143,6 +144,14 @@ fun MainScreen(
         animationSpec = tween(ViewfinderDefaults.FADE_MILLIS),
         label = "screen-background",
     )
+    LaunchedEffect(state.faceInView, state.screensaverOn) {
+        val level = when {
+            state.faceInView -> "scan"
+            state.screensaverOn -> "screensaver"
+            else -> "clock"
+        }
+        AppLog.info("Brightness: $level")
+    }
     LaunchedEffect(window) {
         window ?: return@LaunchedEffect
         snapshotFlow { brightness }.collect { level ->

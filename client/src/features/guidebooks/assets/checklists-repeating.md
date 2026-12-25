@@ -280,7 +280,7 @@ Two scheduled jobs support the Checklists section.
 
 A scheduled job runs every night at **midnight**, in the app's configured timezone. It creates new task occurrences for all active repeating rules.
 
-- Job-created occurrences send a **Task Assigned** alert with the full task name when **Task Reminders** is on. The occurrences added immediately when you first create a rule stay silent.
+- Job-created occurrences send a **Task Assigned** alert with the full task name when **Task Reminders** is on, unless you assigned the task to yourself. The occurrences added immediately when you first create a rule stay silent.
 
 How it works for each active rule:
 
@@ -301,7 +301,7 @@ So new occurrences of a repeating task appear in your **Repeating** tab automati
 
 ## 7.2 Assignment alerts and pending-task reminders
 
-With **Task Reminders** on, you receive alerts for tasks delegated to you, revisions to those tasks and repeating occurrences created by the scheduler. One-time tasks you assign yourself, completed backdated tasks and occurrences created immediately when you set up a repeating rule stay silent.
+With **Task Reminders** on, you receive alerts for tasks delegated to you, revisions to those tasks and repeating occurrences created by the scheduler. Tasks you assign yourself, including repeating ones, completed backdated tasks and occurrences created immediately when you set up a repeating rule stay silent.
 
 The app checks for reminders at 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 in the app’s time zone. You receive reminders only during your shift. An unsent reminder expires at the end of its scheduled hour. Each reminder adds up your open **Checklists** tasks and active **Chainlists** steps, including work due later. Completed work stays out of the count, including tasks waiting for verification. If nothing is pending, there is no reminder.
 
@@ -309,7 +309,7 @@ You receive reminders when **Task Reminders** is on in your employee settings, t
 
 Reminders arrive on WhatsApp and by email if your profile has an email address. Look for **Task Reminder** in the email subject. A message might read “Reminder: you have 5 pending tasks, don’t forget to complete them before time.”
 
-If someone assigns you a Checklist task, you receive a separate **Task Assigned** message with the full task name, such as “Assigned: Review the delivery schedule with the site team”. The **Task Reminders** setting controls assignment alerts too.
+If someone assigns you a Checklist task, you receive a separate **Task Assigned** message with the full task name, such as “Assigned: Review the delivery schedule with the site team”. The **Task Reminders** setting controls assignment alerts too. Assignment and revision alerts are sent only during your duty hours. An alert due on your leave day, outside your shift or when the office is closed is not sent.
 
 # Chapter 8 — Real-Time Updates
 

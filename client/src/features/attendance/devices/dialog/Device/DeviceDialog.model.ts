@@ -34,8 +34,8 @@ const OTHER_COUNTRY = 'Other';
 
 export const DEVICE_DIALOG_TABS: { id: DeviceDialogTab; label: string }[] = [
     { id: 'general', label: 'General' },
-    { id: 'pairing', label: 'Pairing' },
     { id: 'vitals', label: 'Vitals' },
+    { id: 'pairing', label: 'Pairing' },
 ];
 
 export const DEVICE_SETUP_STEPS = [
@@ -46,8 +46,6 @@ export const DEVICE_SETUP_STEPS = [
 ] as const;
 
 export const DEVICE_REPAIR_WARNING = 'Note: Pairing again disconnects the old device.';
-
-export const DEVICE_DISABLED_MESSAGE = 'Device is disabled.';
 
 export const DEVICE_STATUS_OPTIONS = [
     { value: 'ENABLED', label: 'Enabled' },

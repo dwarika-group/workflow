@@ -11,7 +11,7 @@ import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/se
 import { api, failureMessage } from 'services/apiClient';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { useDevicePresence } from 'features/attendance/devices/useDevicePresence';
+import { useDeviceConnected, useDevicePresence } from 'features/attendance/devices/useDevicePresence';
 import { useDeviceVitals } from 'features/attendance/devices/useDeviceVitals';
 import type { DeviceRingerMode, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import { flattenFieldErrors } from 'utils/fieldErrors';
@@ -31,7 +31,6 @@ import {
     readScreensaverDimensions,
     screensaverPreviewKey,
     DEVICE_DIALOG_TABS,
-    DEVICE_DISABLED_MESSAGE,
     DEVICE_STATUS_OPTIONS,
 } from './DeviceDialog.model';
 import { useDeviceScreensavers } from './useDeviceScreensavers';
@@ -233,6 +232,7 @@ export function useDeviceDialogViewModel({
 
     const qrDeviceId = isView && initialData && !isTempDeviceId(initialData.id) ? initialData.id : null;
     const presence = useDevicePresence(qrDeviceId ?? '', initialData?.activity);
+    const deviceConnected = useDeviceConnected(qrDeviceId ?? '', initialData?.activity);
     const vitalsDeviceId = isOpen && qrDeviceId && presence.status !== 'offline' ? qrDeviceId : null;
     const {
         vitals,
@@ -242,7 +242,7 @@ export function useDeviceDialogViewModel({
         changingRinger,
         changeRinger,
         resetFailure: resetVitalsFailure,
-    } = useDeviceVitals(vitalsDeviceId, selectedTab === 'vitals');
+    } = useDeviceVitals(vitalsDeviceId, selectedTab === 'vitals', deviceConnected);
     const isDeviceDisabled = initialData?.status === 'DISABLED';
     const pairingDeviceId = isOpen && !isDeviceDisabled ? qrDeviceId : null;
 
@@ -287,9 +287,9 @@ export function useDeviceDialogViewModel({
     }, [pairingDeviceId]);
 
     const shownQrCode = qrCode && qrCode.deviceId === qrDeviceId ? qrCode : null;
-    const qrCodeSrc = isDeviceDisabled ? null : (shownQrCode?.src ?? null);
-    const qrCodeError = isDeviceDisabled ? DEVICE_DISABLED_MESSAGE : (shownQrCode?.error ?? null);
-    const showQrCode = qrDeviceId !== null;
+    const qrCodeSrc = shownQrCode?.src ?? null;
+    const qrCodeError = shownQrCode?.error ?? null;
+    const showQrCode = qrDeviceId !== null && !isDeviceDisabled;
     const showVitals = vitalsDeviceId !== null && !vitalsFailed;
     const visibleTabs = DEVICE_DIALOG_TABS.filter(
         ({ id }) => (id !== 'pairing' || showQrCode) && (id !== 'vitals' || showVitals),

@@ -19,13 +19,26 @@ interface DeviceVitalsState {
     resetFailure: () => void;
 }
 
-export function useDeviceVitals(deviceId: string | null, active: boolean): DeviceVitalsState {
+export function useDeviceVitals(deviceId: string | null, active: boolean, connected: boolean): DeviceVitalsState {
     const [received, setReceived] = useState<{ deviceId: string; vitals: DeviceVitals } | null>(null);
     const [failedId, setFailedId] = useState<string | null>(null);
     const [changingVolume, setChangingVolume] = useState(false);
     const [changingRinger, setChangingRinger] = useState(false);
     const failed = deviceId !== null && failedId === deviceId;
     const watching = deviceId !== null && active && !failed;
+
+    useEffect(() => {
+        if (connected) setFailedId(null);
+    }, [connected]);
+
+    useEffect(() => {
+        if (!deviceId) return;
+        const clear = () => setFailedId(null);
+        socket.on('connect', clear);
+        return () => {
+            socket.off('connect', clear);
+        };
+    }, [deviceId]);
 
     useEffect(() => {
         if (!watching || !deviceId) return;

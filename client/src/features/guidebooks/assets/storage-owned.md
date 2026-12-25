@@ -23,12 +23,13 @@ The lists update live. When you upload, rename, share or remove a file, or when 
 
 Each card on **Owned** has an options menu:
 
-| Option       | When it appears | Access needed |
-| ------------ | --------------- | ------------- |
-| **Rename**   | Always          | Storage on    |
-| **Download** | Always          | Storage on    |
-| **Share**    | Always          | Storage on    |
-| **Remove**   | Always          | Storage on    |
+| Option       | When it appears        | Access needed |
+| ------------ | ---------------------- | ------------- |
+| **Preview**  | Files the app can open | Storage on    |
+| **Rename**   | Always                 | Storage on    |
+| **Download** | Always                 | Storage on    |
+| **Share**    | Always                 | Storage on    |
+| **Remove**   | Always                 | Storage on    |
 
 Who can do what:
 
@@ -108,6 +109,13 @@ Select **Remove** and confirm with **Yes** in the dialog (_Do you really want to
 
 A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File will be removed_. Tap **Undo** to bring the card back. When the window closes, the file is removed for good, for you and for everyone it was shared with. Its space is freed at once.
 
+## 3.6 Preview
+
+Select **Preview** to open the file inside the app. It shows only for files the app can open, such as photos, videos, audio, PDFs, Office files, text, code and notebooks.
+
+- The preview has no options menu. Use **Download** on the card to save the file.
+- If the file cannot be loaded, the message _Failed to load file_ appears.
+
 # Chapter 4 — When Storage Is Turned Off
 
 Storage can be switched off for an employee in Employees (3.10), and an employee can be deactivated. Either way:
@@ -121,7 +129,7 @@ When Storage is switched back on, everything works again exactly as before, incl
 
 # Chapter 5 — Searching and Sorting
 
-Type up to 50 characters in **Search files…** and press **Enter**. The results follow the tab you’re viewing. Clear the search box to return to the regular list.
+Type up to 50 characters in **Search owned files…** and press **Enter**. The results follow the tab you’re viewing. Clear the search box to return to the regular list.
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"quarterly report" pdf**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 

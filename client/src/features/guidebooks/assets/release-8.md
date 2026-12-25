@@ -5,10 +5,11 @@
 - An upload that is too big or needs more space than you have left is refused with a message, and nothing is uploaded.
 - Uploaded files appear on **Owned** straight away, with their options greyed out until the upload finishes.
 - Each file card shows a file-type icon, the name, the size, the upload date and a **Private**, **Shared** or **Public** chip.
-- On **Owned**, each card's menu has **Preview**, **Rename**, **Download**, **Share** and **Remove**. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
+- On **Owned**, each card's menu has **Rename**, **Download**, **Share** and **Remove**, plus **Preview** for files the app can open. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
 - In **Share file**, pick active colleagues with Storage switched on in **Recipients**. They can preview and download the file, and it doesn't count against their space.
 - Turn on **Public Link** in **Share file** to get a **File Link** anyone can download from without logging in. Turning it off stops the link, and turning it back on brings back the same link.
 - Cards on **Received** show the owner's name and a **Received** chip, and offer **Preview** and **Download**.
+- Previewing a Storage file opens it inside the app with no options menu. Use **Download** on the card to save it.
 - If the owner's Storage is switched off or the owner is deactivated, their shared files turn grey, show **Unavailable** and their public links stop working. Nothing is deleted, and it all works again when Storage is switched back on.
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
@@ -25,14 +26,28 @@
 - With one file open, the arrow keys and **Page Up** / **Page Down** move between its pages, sheets or slides.
 
 - Each attendance device has an **Enabled** or **Disabled** **Status**, next to **Name** in the device dialog, and the device list can be searched by status.
-- A disabled device's preview shows **Device is disabled.** in place of the pairing QR code.
+- A disabled device's preview has no **Pairing** tab.
+
+- Device cards in Attendance **Devices** show an **Online**, **Idle** or **Offline** dot on their icon, like employee photos, and it updates live.
+- A device is **Online** for 5 minutes after it sends check-ins, and **Idle** while it stays connected without sending any. Otherwise it is **Offline**, with a tooltip such as **Offline: since 2 hours**.
+- A device's **Preview** has **General**, **Pairing** and **Vitals** tabs. **Pairing** holds the QR code, the setup steps and the note about pairing again.
+- **Vitals** shows the paired device's live state, updated every second, while it is **Online** or **Idle**. The tab goes away if the device stops answering.
+- **Vitals** lists **Battery**, **Charging**, **Temperature**, **Health**, **Volume**, **Sound**, **Angle**, **Direction**, **Widget**, **Clock**, **Sync**, **Network**, **Speed**, **Address**, **Location**, **Queue**, **Uptime**, **Memory**, **Storage**, **System** and **Device**.
+- Tap **+** or **−** on **Volume** to change the device's volume in steps of 10%. The button on **Sound** switches it from **Ring** to **Vibrate** to **Silent** and back.
+- **Sync** shows whether the device clock is **Accurate**, **Ahead** or **Behind**, and **Direction** shows degrees with a compass point, such as **90° E**.
+- While a face is in front of the device camera, **Faces in view** lists the recognised employee with photo, name and designation.
 
 - Attendance devices suggest a likely match, with photo, name and designation, for employees who have not set up their face. **Confirm** starts a 5-second face setup that asks you to **Turn your head slowly in a circle**.
 - A progress line fills around the camera frame during face setup, and finishing it records attendance with the usual greeting.
-- Face setup starts again if the face leaves the frame or too few good shots are taken, and is cancelled when no face is seen for 10 seconds.
+- Face setup starts again if the face leaves the frame, too few good shots are taken, or the shots don't match the employee's profile photo. It is cancelled when no face is seen for 10 seconds.
+- Face setup pauses for a moment while a tip shows, then carries on, and its progress line fills smoothly.
 - Devices check the light on every scan and show one tip at a time, such as **Too much light behind you**, **There is glare on your face** or **Your face is too dark to scan**.
-- Attendance devices play a success sound on check-in or check-out, a warning sound when a scan is already recorded, and an error sound when a face is not recognised.
+- Attendance devices play a success sound on check-in or check-out, a warning sound when a scan is already recorded, and an error sound when a face is not recognised or is not a real face.
 - The device app icon has a themed version that follows the phone's wallpaper colours.
+- Below 25% battery and not charging, a device shows **Battery is low and will die soon**, plays an alert and asks to be charged once a minute. The message turns red below 10%.
+- The device clock shows the device's name under the date.
+- Devices ask for Do Not Disturb access with **DND permission needed** and an **Allow** button. Check-ins wait until it is allowed.
+- A GPS icon shows in the camera frame while the device shows **Waiting for the GPS signal**.
 
 ### Changed
 
@@ -49,18 +64,29 @@
 - Paired fields in dialogs line up in equal columns and stack one above the other on phones, including the small picker in front of a row, such as task priority in Checklists.
 - Turning off **System Owner** for the last owner shows **At least one system owner must remain in the app** under the toggle straight away, and **Save** stays disabled.
 - The Employees guidebook explains the **Storage** permission and its **Size** menu.
+- Employees show as **Online** for 5 minutes after their last activity, and **Idle** while the app stays open on any of their devices. Once it is closed everywhere, they show **Offline** straight away.
 
 - Device cards in Attendance **Devices** are as wide as Employees cards. Their chip shows the status, and the country moves next to the time zone, for example "India · Asia/Kolkata".
 - A disabled device is logged out at once and can't pair, send check-ins or load employees, photos or screensavers. Enabled again, it must be paired again.
+- A paired device picks up a new name or time zone as soon as it is saved, and its clock follows the new time zone.
 
 - The Android attendance app is now called **Device**, with a new icon of a white attendance device on black. It installs as a separate app, so each tablet pairs again and the old **Attendance** app is uninstalled by hand.
 - Devices mark attendance automatically only for employees who have finished face setup.
 - Face matching is stricter: most scan frames must agree on one employee, with a clear lead over the next closest.
-- Devices learn a new photo only after a very confident scan. Each employee keeps 1 profile photo, 30 setup photos and up to 69 learned photos, oldest learned first out.
+- Devices learn a new photo only after a very confident scan. Each employee keeps 1 profile photo, 20 to 30 setup photos and up to 69 learned photos, oldest learned first out.
 - Devices speak more slowly in a slightly lower, better-quality voice, starting after the sound ends.
 - Device messages and pairing refusal reasons no longer end with a full stop.
 - The device screen is brighter during the screensaver than on the idle clock, and goes to full brightness when a face is in view.
 - The coloured border around the device camera frame is thicker and scales with the screen size.
+- The device camera frame is larger, with rounder corners and a soft glow. Its border colour fades from one colour to the next.
+- The device camera is zoomed in further, so faces look bigger in the frame.
+- The Device app always stays upright in portrait, even when the tablet is turned on its side.
+- The idle clock on devices shows the date under the time, for example **FRI DEC 25, 2026**.
+- The tick, hand and face icons pop into the device camera frame with a small bounce.
+- Device messages show in a dark rounded bar that slides up from the bottom. A new message waits until the old one has slid away.
+- **Confirm** and **Allow** on devices are coloured buttons inside the message bar.
+- After a check-in or check-out, the device shows the employee's photo, name and designation, then any greeting, then **You are successfully clocked IN** or **You are successfully clocked OUT**.
+- Check-in, check-out and scan results stay on the device screen for 3 seconds.
 
 ### Fixed
 

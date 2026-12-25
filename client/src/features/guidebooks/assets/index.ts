@@ -62,7 +62,7 @@ const guides: GuideDefinition[] = [
         title: 'Checklists',
         description:
             'Create, assign and track one-time and repeating tasks. Set due dates, complete your work and review tasks you delegated.',
-        date: '23-12-2026',
+        date: '25-12-2026',
         type: 'others',
         permission: 'CHECKLISTS',
     },
@@ -98,7 +98,7 @@ const guides: GuideDefinition[] = [
         title: 'Attendance',
         description:
             'Review monthly punch records, absences and leave. Download reports and manage the devices used to check in.',
-        date: '23-12-2026',
+        date: '25-12-2026',
         type: 'others',
         permission: 'ATTENDANCE',
     },
@@ -107,7 +107,7 @@ const guides: GuideDefinition[] = [
         title: 'Employees',
         description:
             'Add employees and manage their profiles, documents and permissions. See who is online and update account access as needed.',
-        date: '24-12-2026',
+        date: '25-12-2026',
         type: 'others',
         permission: 'EMPLOYEES',
     },
@@ -134,7 +134,7 @@ const guides: GuideDefinition[] = [
         title: 'Storage',
         description:
             'Upload files to your own storage space and share them with colleagues or a public link. Download files shared with you in one place.',
-        date: '24-12-2026',
+        date: '25-12-2026',
         type: 'others',
         permission: 'STORAGE',
     },
@@ -142,10 +142,10 @@ const guides: GuideDefinition[] = [
         key: 'release-8',
         title: 'Release 8',
         description:
-            'Store files in the new Storage module, preview Office, code and notebook files, and set up faces on attendance devices.',
-        date: '26-12-2026',
+            'Store files in the new Storage module, preview Office, code and notebook files, set up faces on attendance devices and check their live vitals.',
+        date: '25-12-2026',
         file: 'release-8.md',
-        changes: 59,
+        changes: 84,
         type: 'changelog',
     },
     {

@@ -182,16 +182,16 @@ export function DeviceDialogVitals({
                 <VitalField label="Clock" value={formatDeviceTime(vitals)} />
             </FieldRow>
             <FieldRow>
-                <VitalField label="Sync" value={formatClockOffset(vitals)} />
-                <VitalField label="Network" value={formatNetwork(vitals)} />
-            </FieldRow>
-            <FieldRow>
-                <VitalField label="Speed" value={formatNetworkSpeed(vitals)} />
-                <VitalField label="Address" value={vitals.network_ip ?? '—'} />
-            </FieldRow>
-            <FieldRow>
-                <VitalField label="Location" value={formatLocation(vitals)} />
                 <VitalField label="Queue" value={String(vitals.queued_punches)} />
+                <VitalField label="Sync" value={formatClockOffset(vitals)} />
+            </FieldRow>
+            <FieldRow>
+                <VitalField label="Network" value={formatNetwork(vitals)} />
+                <VitalField label="Speed" value={formatNetworkSpeed(vitals)} />
+            </FieldRow>
+            <FieldRow>
+                <VitalField label="Address" value={vitals.network_ip ?? '—'} />
+                <VitalField label="Location" value={formatLocation(vitals)} />
             </FieldRow>
             <FieldRow>
                 <VitalField label="Temperature" value={formatThermal(vitals)} />

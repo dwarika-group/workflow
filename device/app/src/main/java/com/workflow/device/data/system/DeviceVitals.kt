@@ -188,10 +188,12 @@ class DeviceVitals @Inject constructor(
 
     private fun volumePercent(): Int? {
         val manager = audio ?: return null
-        val min = manager.getStreamMinVolume(AudioManager.STREAM_MUSIC)
-        val max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        if (max <= min) return null
-        return ((manager.getStreamVolume(AudioManager.STREAM_MUSIC) - min) * 100.0 / (max - min)).roundToInt()
+        val stream = AudioManager.STREAM_MUSIC
+        return VolumeStep.percent(
+            manager.getStreamVolume(stream),
+            manager.getStreamMinVolume(stream),
+            manager.getStreamMaxVolume(stream),
+        )
     }
 
     private fun ringerMode(): String? = when (audio?.ringerMode) {

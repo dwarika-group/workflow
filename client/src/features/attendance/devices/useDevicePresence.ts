@@ -10,3 +10,8 @@ export function useDevicePresence(deviceId: string, stored: PresenceActivity | u
     const activity = latestActivity(stored, live);
     return useMemo(() => getPresenceDetails(activity, now), [activity, now]);
 }
+
+export function useDeviceConnected(deviceId: string, stored: PresenceActivity | undefined): boolean {
+    const live = useSyncExternalStore(subscribeDeviceActivities, () => readDeviceActivity(deviceId));
+    return latestActivity(stored, live)?.connected ?? false;
+}

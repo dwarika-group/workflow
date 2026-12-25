@@ -30,7 +30,7 @@ Both access levels can add their own leaves and change or withdraw their own ent
 
 Deactivated employees are not listed. With Read access, you can select a device for your own report. Managing those devices requires Write access to Attendance.
 
-Each device in the list is an Android phone running the Attendance app, set up in the **Devices** tab.
+Each device in the list is an Android phone running the **Device** app, set up in the **Devices** tab.
 
 The device list also has a **System** entry.
 

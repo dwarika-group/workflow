@@ -1,10 +1,11 @@
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { DialogInstances } from 'components';
 import { DialogItemScope } from 'components/Dialog/DialogItemScope';
-import { PageLayout } from 'layouts/PageLayout';
+import { PageLayout, PagePlaceholder } from 'layouts/PageLayout';
 import { BOTTOM_NAV_OFFSET } from 'providers/LayoutProvider/LayoutProvider.model';
 import EmptyVector from 'features/storage/vector/EmptyVector';
+import DropVector from 'features/storage/vector/DropVector';
 import { RenameDialog } from 'features/storage/dialog/Rename';
 import { ShareDialog } from 'features/storage/dialog/Share';
 import { StorageItemRecord } from 'features/storage/record/Main';
@@ -76,13 +77,15 @@ export default function StorageLayout() {
                                     alignItems: 'center',
                                     justifyContent: 'center',
                                     border: `2px dashed ${theme.palette.primary.main}`,
-                                    bgcolor: alpha(theme.palette.primary.main, 0.08),
-                                    backdropFilter: 'blur(6px)',
+                                    bgcolor: 'background.default',
+                                    backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.08)}, ${alpha(theme.palette.primary.main, 0.08)})`,
                                 })}
                             >
-                                <Typography variant="h6" color="primary">
-                                    Drop files to upload
-                                </Typography>
+                                <PagePlaceholder
+                                    vector={<DropVector />}
+                                    title="Drop files to upload"
+                                    description="Release to upload them to Owned"
+                                />
                             </Box>
                         )}
                         <DialogInstances of={renameDialog} live={renameNameOf}>

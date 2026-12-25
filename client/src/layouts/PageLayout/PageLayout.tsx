@@ -1,15 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-    Badge,
-    BottomNavigation,
-    BottomNavigationAction,
-    Box,
-    Fab,
-    Paper,
-    Tooltip,
-    Typography,
-    Zoom,
-} from '@mui/material';
+import { Badge, BottomNavigation, BottomNavigationAction, Box, Fab, Paper, Tooltip, Zoom } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { DESKTOP_BREAKPOINT } from 'hooks/useResponsive';
 import AddIcon from '@mui/icons-material/AddTwoTone';
@@ -24,6 +14,7 @@ import {
     FAB_GAP_MOBILE,
 } from 'providers/LayoutProvider/LayoutProvider.model';
 import { useNavigationContext } from 'routes/NavigationContext';
+import { PagePlaceholder } from './PagePlaceholder';
 
 interface PageLayoutProps {
     children?: ReactNode;
@@ -37,24 +28,6 @@ interface PageLayoutProps {
     onLoadMore?: () => Promise<void> | void;
     disableScroll?: boolean;
 }
-
-const imageContainerSx = {
-    width: 300,
-    height: 'clamp(60px, 22vh, 150px)',
-    overflow: 'hidden',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    '& img, & svg': {
-        width: 'auto',
-        height: 'auto',
-        maxWidth: '100%',
-        maxHeight: '100%',
-        display: 'block',
-    },
-    '& img': { objectFit: 'contain' },
-} as const;
 
 export function PageLayout({
     children,
@@ -94,35 +67,14 @@ export function PageLayout({
             }}
         >
             {showPlaceholder && (
-                <Box
-                    sx={{
-                        flex: 1,
-                        minHeight: 0,
-                        overflowY: 'auto',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        p: 4,
-                        gap: 3,
-                    }}
-                >
-                    {placeholder!.vector && <Box sx={imageContainerSx}>{placeholder!.vector}</Box>}
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: 1,
-                        }}
-                    >
-                        <Typography variant="h6">{placeholder!.title}</Typography>
-                        <Typography variant="body2" sx={{ opacity: 0.75 }}>
-                            {placeholder!.canWrite
-                                ? placeholder!.writeModeDescription
-                                : placeholder!.readModeDescription}
-                        </Typography>
-                    </Box>
+                <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex' }}>
+                    <PagePlaceholder
+                        vector={placeholder!.vector}
+                        title={placeholder!.title}
+                        description={
+                            placeholder!.canWrite ? placeholder!.writeModeDescription : placeholder!.readModeDescription
+                        }
+                    />
                 </Box>
             )}
             <Box

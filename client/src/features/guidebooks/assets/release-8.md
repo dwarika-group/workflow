@@ -1,7 +1,7 @@
 ### Added
 
 - A new **Storage** module gives each employee their own space for files, with an **Owned** tab for your own files and a **Received** tab for files colleagues shared with you.
-- Tap **+** to pick files, or drag them onto **Owned** where a **Drop files to upload** frame shows over a blurred view of the tab. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
+- Tap **+** to pick files, or drag them onto **Owned** where a **Drop files to upload** screen with a picture covers the tab. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
 - An upload that is too big or needs more space than you have left is refused with a message, and nothing is uploaded.
 - Uploaded files appear on **Owned** straight away, with their options greyed out until the upload finishes.
 - Each file card shows a file-type icon, the name, the size, the upload date and a **Private**, **Shared** or **Public** chip.

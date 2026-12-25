@@ -77,6 +77,7 @@ export default function StorageLayout() {
                                     justifyContent: 'center',
                                     border: `2px dashed ${theme.palette.primary.main}`,
                                     bgcolor: alpha(theme.palette.primary.main, 0.08),
+                                    backdropFilter: 'blur(6px)',
                                 })}
                             >
                                 <Typography variant="h6" color="primary">

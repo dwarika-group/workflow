@@ -26,6 +26,7 @@ import {
     screensaverRowServerErrors,
     readScreensaverDimensions,
     screensaverPreviewKey,
+    DEVICE_DIALOG_TABS,
     DEVICE_DISABLED_MESSAGE,
     DEVICE_STATUS_OPTIONS,
 } from './DeviceDialog.model';
@@ -36,7 +37,12 @@ import {
     screensaverDimensionProblem,
     screensaverFileProblem,
 } from '@shared/device-screensavers';
-import type { DeviceDialogProps, DeviceInitialForm, DeviceScreensaverEntry } from './DeviceDialog.types';
+import type {
+    DeviceDialogProps,
+    DeviceDialogTab,
+    DeviceInitialForm,
+    DeviceScreensaverEntry,
+} from './DeviceDialog.types';
 import type { AttendanceDeviceStatus } from 'features/attendance/shared/service/AttendanceService';
 
 const EMPTY_FORM: DeviceInitialForm = {
@@ -73,6 +79,7 @@ export function useDeviceDialogViewModel({
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [qrCode, setQrCode] = useState<DeviceQrCode | null>(null);
     const [isDownloading, setIsDownloading] = useState(false);
+    const [selectedTab, setSelectedTab] = useState<DeviceDialogTab>('general');
 
     const frozenMode = useFrozenWhileOpen(mode, isOpen);
     const isView = frozenMode === 'view';
@@ -199,6 +206,7 @@ export function useDeviceDialogViewModel({
         setCheckingScreensaverIndexes(new Set());
         initialFormRef.current = initialData ? deviceFormFromDevice(initialData, liveScreensavers) : EMPTY_FORM;
         setQrCode(null);
+        setSelectedTab('general');
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
@@ -264,6 +272,8 @@ export function useDeviceDialogViewModel({
     const qrCodeSrc = isDeviceDisabled ? null : (shownQrCode?.src ?? null);
     const qrCodeError = isDeviceDisabled ? DEVICE_DISABLED_MESSAGE : (shownQrCode?.error ?? null);
     const showQrCode = qrDeviceId !== null;
+    const visibleTabs = DEVICE_DIALOG_TABS.filter(({ id }) => id !== 'pairing' || showQrCode);
+    const activeTab = useFrozenWhileOpen(showQrCode ? selectedTab : 'general', isOpen);
 
     const handleDownloadApp = async () => {
         if (isDownloading) return;
@@ -528,7 +538,9 @@ export function useDeviceDialogViewModel({
         handleScreensaverUpload,
         handleScreensaverRowRemove,
         handleScreensaverRowChange,
-        showQrCode,
+        visibleTabs,
+        activeTab,
+        handleTabChange: setSelectedTab,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,

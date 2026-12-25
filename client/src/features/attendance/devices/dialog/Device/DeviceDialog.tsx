@@ -30,7 +30,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         fieldErrors,
         clearFieldError,
         handleSave,
-        showQrCode,
+        visibleTabs,
+        activeTab,
+        handleTabChange,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,
@@ -49,6 +51,15 @@ export default function DeviceDialog(props: DeviceDialogProps) {
             contentRef={contentRef}
             title={
                 frozenMode === 'view' ? 'Preview device' : frozenMode === 'create' ? 'Create device' : 'Modify device'
+            }
+            tabs={
+                visibleTabs.length > 1
+                    ? {
+                          items: visibleTabs.map(({ id, label }) => ({ value: id, label })),
+                          value: activeTab,
+                          onChange: handleTabChange,
+                      }
+                    : undefined
             }
             type={frozenMode === 'edit' ? 'modify' : 'create'}
             skipDirtyCheck={forceEnable}
@@ -70,60 +81,64 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                 current={pendingScreensaverList}
                 initialRef={noPendingRef}
             />
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING }}>
-                <FieldRow>
-                    <TextField
-                        fullWidth
-                        required={!isView}
-                        disabled={isView}
-                        label="Name"
-                        placeholder="eg. Front Gate Scanner"
-                        value={deviceName}
-                        onChange={(e) => {
-                            setDeviceName(e.target.value);
-                            clearFieldError('name');
-                        }}
-                        {...fieldErrorProps(fieldErrors, 'name', false, '')}
-                        slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
-                    />
-                    <OptionPicker
-                        fullWidth
-                        required={!isView}
-                        disabled={isView}
-                        label="Status"
-                        options={statusOptions}
-                        value={status}
-                        onChange={(value) => {
-                            setStatus(value as typeof status);
-                            clearFieldError('status');
-                        }}
-                        {...fieldErrorProps(fieldErrors, 'status', false, '')}
-                    />
-                </FieldRow>
-                <FieldRow>
-                    <OptionPicker
-                        fullWidth
-                        required={!isView}
-                        disabled={isView}
-                        label="Country"
-                        options={countryOptions}
-                        value={country}
-                        onChange={handleCountryChange}
-                    />
-                    <OptionPicker
-                        fullWidth
-                        required={!isView}
-                        disabled={isView || !country}
-                        label="Time zone"
-                        options={timezoneOptions}
-                        value={timezone}
-                        onChange={handleTimezoneChange}
-                        {...fieldErrorProps(fieldErrors, 'timezone', false, '')}
-                    />
-                </FieldRow>
-                <DeviceDialogScreensavers vm={vm} />
-                {showQrCode && (
-                    <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'center' }}>
+            {activeTab === 'general' && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: APP_SPACING }}>
+                    <FieldRow>
+                        <TextField
+                            fullWidth
+                            required={!isView}
+                            disabled={isView}
+                            label="Name"
+                            placeholder="eg. Front Gate Scanner"
+                            value={deviceName}
+                            onChange={(e) => {
+                                setDeviceName(e.target.value);
+                                clearFieldError('name');
+                            }}
+                            {...fieldErrorProps(fieldErrors, 'name', false, '')}
+                            slotProps={{ htmlInput: { maxLength: DEVICE_NAME_MAX } }}
+                        />
+                        <OptionPicker
+                            fullWidth
+                            required={!isView}
+                            disabled={isView}
+                            label="Status"
+                            options={statusOptions}
+                            value={status}
+                            onChange={(value) => {
+                                setStatus(value as typeof status);
+                                clearFieldError('status');
+                            }}
+                            {...fieldErrorProps(fieldErrors, 'status', false, '')}
+                        />
+                    </FieldRow>
+                    <FieldRow>
+                        <OptionPicker
+                            fullWidth
+                            required={!isView}
+                            disabled={isView}
+                            label="Country"
+                            options={countryOptions}
+                            value={country}
+                            onChange={handleCountryChange}
+                        />
+                        <OptionPicker
+                            fullWidth
+                            required={!isView}
+                            disabled={isView || !country}
+                            label="Time zone"
+                            options={timezoneOptions}
+                            value={timezone}
+                            onChange={handleTimezoneChange}
+                            {...fieldErrorProps(fieldErrors, 'timezone', false, '')}
+                        />
+                    </FieldRow>
+                    <DeviceDialogScreensavers vm={vm} />
+                </Box>
+            )}
+            {activeTab === 'pairing' && (
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: APP_SPACING }}>
+                    <Box sx={{ display: 'flex', gap: APP_SPACING, alignItems: 'center', maxWidth: '100%' }}>
                         {qrCodeSrc ? (
                             <Box
                                 component="img"
@@ -189,19 +204,18 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                                     </Typography>
                                 ))}
                             </Box>
-                            <Typography
-                                role="note"
-                                variant="caption"
-                                component="p"
-                                noWrap
-                                sx={{ m: 0, color: 'error.main' }}
-                            >
-                                {DEVICE_REPAIR_WARNING}
-                            </Typography>
                         </Box>
                     </Box>
-                )}
-            </Box>
+                    <Typography
+                        role="note"
+                        variant="caption"
+                        component="p"
+                        sx={{ m: 0, color: 'error.main', textAlign: 'center' }}
+                    >
+                        {DEVICE_REPAIR_WARNING}
+                    </Typography>
+                </Box>
+            )}
         </ContentDialog>
     );
 }

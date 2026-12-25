@@ -15,27 +15,30 @@ import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class BatteryState(val percent: Int?, val charging: Boolean)
+
 @Singleton
 class BatteryMonitor @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    val percent: Flow<Int?> = callbackFlow {
+    val state: Flow<BatteryState> = callbackFlow {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                trySend(percentOf(intent))
+                trySend(stateOf(intent))
             }
         }
         val sticky = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        if (sticky != null) trySend(percentOf(sticky))
+        if (sticky != null) trySend(stateOf(sticky))
         awaitClose { context.unregisterReceiver(receiver) }
     }
         .distinctUntilChanged()
-        .onEach { AppLog.info("Battery: ${it ?: "unknown"}%") }
+        .onEach { AppLog.info("Battery: ${it.percent ?: "unknown"}%, ${if (it.charging) "charging" else "not charging"}") }
 
-    private fun percentOf(intent: Intent): Int? {
+    private fun stateOf(intent: Intent): BatteryState {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        if (level < 0 || scale <= 0) return null
-        return level * 100 / scale
+        val percent = if (level < 0 || scale <= 0) null else level * 100 / scale
+        val charging = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return BatteryState(percent, charging)
     }
 }

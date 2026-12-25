@@ -12,7 +12,12 @@ import type {
     AttendanceDevice,
     AttendanceDeviceScreensaver,
 } from 'features/attendance/shared/service/AttendanceService';
-import type { DeviceInitialForm, DeviceScreensaverChanges, DeviceScreensaverEntry } from './DeviceDialog.types';
+import type {
+    DeviceDialogTab,
+    DeviceInitialForm,
+    DeviceScreensaverChanges,
+    DeviceScreensaverEntry,
+} from './DeviceDialog.types';
 
 export interface DeviceTimezoneOption {
     name: string;
@@ -26,6 +31,11 @@ export interface DeviceCountryOption {
 }
 
 const OTHER_COUNTRY = 'Other';
+
+export const DEVICE_DIALOG_TABS: { id: DeviceDialogTab; label: string }[] = [
+    { id: 'general', label: 'General' },
+    { id: 'pairing', label: 'Pairing' },
+];
 
 export const DEVICE_SETUP_STEPS = [
     'Install the app and open it once done.',

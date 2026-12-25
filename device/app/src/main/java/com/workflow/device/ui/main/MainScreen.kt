@@ -91,8 +91,9 @@ fun MainScreen(
         }
         speaker.speak(spoken)
     }
-    val batteryPercent by battery.percent.collectAsStateWithLifecycle(initialValue = null)
-    val lowBattery = batteryPercent?.let { it < LOW_BATTERY_PERCENT } == true
+    val batteryState by battery.state.collectAsStateWithLifecycle(initialValue = null)
+    val batteryPercent = batteryState?.percent
+    val lowBattery = batteryState?.charging == false && batteryPercent?.let { it < LOW_BATTERY_PERCENT } == true
     val lowBatteryText = stringResource(R.string.message_low_battery)
     val lowBatterySpeech = stringResource(R.string.speech_low_battery)
     val currentMessage by rememberUpdatedState(state.message)

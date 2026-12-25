@@ -19,6 +19,7 @@ import { createEmployee, createScope } from '../fixtures';
 const emitDeviceEvent = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('modules/attendance/devices/devices.socket', () => ({
     emitDeviceEvent,
+    emitDeviceModify: () => {},
     disconnectDeviceSockets: async () => {},
 }));
 

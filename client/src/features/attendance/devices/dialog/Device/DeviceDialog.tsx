@@ -5,6 +5,7 @@ import type { DeviceDialogProps } from './DeviceDialog.types';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN } from '@shared/device-limits';
 import { useDeviceDialogViewModel } from './DeviceDialog.viewmodel';
 import { DeviceDialogScreensavers } from './DeviceDialogScreensavers';
+import { DeviceDialogVitals } from './DeviceDialogVitals';
 import { DEVICE_REPAIR_WARNING, DEVICE_SETUP_STEPS } from './DeviceDialog.model';
 import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { APP_SPACING } from 'config/theme';
@@ -33,6 +34,10 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         visibleTabs,
         activeTab,
         handleTabChange,
+        vitals,
+        vitalsFaces,
+        changingVolume,
+        handleVolume,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,
@@ -215,6 +220,14 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                         {DEVICE_REPAIR_WARNING}
                     </Typography>
                 </Box>
+            )}
+            {activeTab === 'vitals' && (
+                <DeviceDialogVitals
+                    vitals={vitals}
+                    faces={vitalsFaces}
+                    changingVolume={changingVolume}
+                    onVolume={(direction) => void handleVolume(direction)}
+                />
             )}
         </ContentDialog>
     );

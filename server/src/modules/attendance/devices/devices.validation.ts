@@ -3,7 +3,7 @@ import type { ValidationSchema } from 'middleware/validation.middleware';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN, DEVICE_TIMEZONE_MAX } from 'util/deviceLimits';
 import { DEVICE_SCREENSAVER_FILE, DEVICE_SCREENSAVER_NAME_MAX, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
 import { NAIVE_TIMESTAMP } from 'modules/attendance/records/records.validation';
-import { DEVICE_PUNCH_BATCH_MAX } from './devices.constants';
+import { DEVICE_PUNCH_BATCH_MAX, DEVICE_VITALS_FACES_MAX } from './devices.constants';
 
 export { iDeviceParam } from 'modules/attendance/attendance.validation';
 export type { DeviceParam } from 'modules/attendance/attendance.validation';
@@ -77,3 +77,45 @@ export type DeviceFormBody = z.infer<typeof deviceFormSchema>;
 export type ListQuery = z.infer<typeof listSchema>;
 export type SearchQuery = z.infer<typeof searchSchema>;
 export type DeviceOrder = ListQuery['order'];
+
+const count = z.number().int().nonnegative();
+
+export const deviceVitalsSchema = z.object({
+    battery_percent: z.number().int().min(0).max(100).optional(),
+    battery_charging: z.boolean(),
+    battery_source: z.enum(['AC', 'USB', 'WIRELESS', 'DOCK']).optional(),
+    battery_temperature: z.number().min(-100).max(200).optional(),
+    battery_health: z.enum(['GOOD', 'OVERHEAT', 'DEAD', 'OVER_VOLTAGE', 'COLD', 'FAILURE']).optional(),
+    battery_voltage: z.number().int().positive().max(100_000).optional(),
+    volume_percent: z.number().int().min(0).max(100).optional(),
+    ringer_mode: z.enum(['RING', 'VIBRATE', 'SILENT']).optional(),
+    tilt_angle: z.number().min(0).max(180).optional(),
+    screen_heading: z.number().min(0).max(360).optional(),
+    thermal_status: z.enum(['NONE', 'LIGHT', 'MODERATE', 'SEVERE', 'CRITICAL', 'EMERGENCY', 'SHUTDOWN']).optional(),
+    widget: z.enum(['CLOCK', 'CAMERA', 'SCREENSAVER']),
+    faces: z.array(z.string().min(1).max(64)).max(DEVICE_VITALS_FACES_MAX),
+    device_time: count,
+    timezone: z.string().min(1).max(DEVICE_TIMEZONE_MAX),
+    network_type: z.enum(['WIFI', 'CELLULAR', 'ETHERNET', 'OTHER', 'NONE']),
+    network_signal: z.number().int().min(-200).max(0).optional(),
+    network_level: z.number().int().min(0).max(4).optional(),
+    network_speed: count.optional(),
+    network_ip: z.string().max(64).optional(),
+    location_status: z.enum(['UNAVAILABLE', 'OFF', 'SEARCHING', 'LOCKED', 'OUTSIDE']),
+    location_distance: count.optional(),
+    queued_punches: count,
+    memory_free: count.optional(),
+    memory_total: count.optional(),
+    storage_free: count.optional(),
+    storage_total: count.optional(),
+    uptime: count,
+    model: z.string().max(100),
+    android_version: z.string().max(20),
+    app_version: z.string().max(50).optional(),
+});
+
+export type DeviceVitals = z.infer<typeof deviceVitalsSchema>;
+
+export const deviceVitalsTargetSchema = z.object({ id: z.string().cuid() });
+
+export const deviceVolumeSchema = z.object({ id: z.string().cuid(), direction: z.enum(['UP', 'DOWN']) });

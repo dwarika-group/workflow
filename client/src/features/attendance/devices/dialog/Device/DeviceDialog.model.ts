@@ -35,6 +35,7 @@ const OTHER_COUNTRY = 'Other';
 export const DEVICE_DIALOG_TABS: { id: DeviceDialogTab; label: string }[] = [
     { id: 'general', label: 'General' },
     { id: 'pairing', label: 'Pairing' },
+    { id: 'vitals', label: 'Vitals' },
 ];
 
 export const DEVICE_SETUP_STEPS = [

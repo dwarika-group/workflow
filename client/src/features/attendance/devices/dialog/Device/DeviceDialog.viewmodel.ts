@@ -10,6 +10,10 @@ import { useToastContext } from 'providers/ToastProvider';
 import { AttendanceService, isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { api, failureMessage } from 'services/apiClient';
 import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
+import { useEmployeeContext } from 'providers/EmployeeProvider';
+import { useDevicePresence } from 'features/attendance/devices/useDevicePresence';
+import { useDeviceVitals } from 'features/attendance/devices/useDeviceVitals';
+import type { DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { readFileIntoMemory } from 'utils/files';
 import {
@@ -207,6 +211,7 @@ export function useDeviceDialogViewModel({
         initialFormRef.current = initialData ? deviceFormFromDevice(initialData, liveScreensavers) : EMPTY_FORM;
         setQrCode(null);
         setSelectedTab('general');
+        resetVitalsFailure();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
@@ -225,6 +230,15 @@ export function useDeviceDialogViewModel({
     }, [isOpen, isPreviewOpen]);
 
     const qrDeviceId = isView && initialData && !isTempDeviceId(initialData.id) ? initialData.id : null;
+    const presence = useDevicePresence(qrDeviceId ?? '', initialData?.activity);
+    const vitalsDeviceId = isOpen && qrDeviceId && presence.status !== 'offline' ? qrDeviceId : null;
+    const {
+        vitals,
+        failed: vitalsFailed,
+        changingVolume,
+        changeVolume,
+        resetFailure: resetVitalsFailure,
+    } = useDeviceVitals(vitalsDeviceId, selectedTab === 'vitals');
     const isDeviceDisabled = initialData?.status === 'DISABLED';
     const pairingDeviceId = isOpen && !isDeviceDisabled ? qrDeviceId : null;
 
@@ -272,8 +286,27 @@ export function useDeviceDialogViewModel({
     const qrCodeSrc = isDeviceDisabled ? null : (shownQrCode?.src ?? null);
     const qrCodeError = isDeviceDisabled ? DEVICE_DISABLED_MESSAGE : (shownQrCode?.error ?? null);
     const showQrCode = qrDeviceId !== null;
-    const visibleTabs = DEVICE_DIALOG_TABS.filter(({ id }) => id !== 'pairing' || showQrCode);
-    const activeTab = useFrozenWhileOpen(showQrCode ? selectedTab : 'general', isOpen);
+    const showVitals = vitalsDeviceId !== null && !vitalsFailed;
+    const visibleTabs = DEVICE_DIALOG_TABS.filter(
+        ({ id }) => (id !== 'pairing' || showQrCode) && (id !== 'vitals' || showVitals),
+    );
+    const activeTab = useFrozenWhileOpen(
+        visibleTabs.some(({ id }) => id === selectedTab) ? selectedTab : 'general',
+        isOpen,
+    );
+    const { employees } = useEmployeeContext();
+    const vitalsFaces = useMemo(() => {
+        if (!vitals?.faces.length) return [];
+        const byId = new Map(employees.map((employee) => [employee.id, employee]));
+        return vitals.faces.flatMap((id) => {
+            const employee = byId.get(id);
+            return employee ? [employee] : [];
+        });
+    }, [vitals, employees]);
+
+    const handleVolume = async (direction: DeviceVolumeDirection) => {
+        if (!(await changeVolume(direction))) enqueue({ message: 'Failed to change the volume', immediate: true });
+    };
 
     const handleDownloadApp = async () => {
         if (isDownloading) return;
@@ -541,6 +574,10 @@ export function useDeviceDialogViewModel({
         visibleTabs,
         activeTab,
         handleTabChange: setSelectedTab,
+        vitals,
+        vitalsFaces,
+        changingVolume,
+        handleVolume,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,

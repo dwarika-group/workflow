@@ -40,6 +40,9 @@ import com.workflow.device.domain.face.LearnFaceUseCase
 import com.workflow.device.domain.face.LivenessCheck
 import com.workflow.device.domain.face.MatchFaceUseCase
 import com.workflow.device.domain.face.ScanPolicy
+import com.workflow.device.domain.system.KioskView
+import com.workflow.device.domain.system.KioskViewSink
+import com.workflow.device.domain.system.KioskWidget
 import com.workflow.device.domain.location.PositionMonitor
 import com.workflow.device.domain.location.PositionState
 import com.workflow.device.domain.pairing.DevicePairing
@@ -134,6 +137,8 @@ class MainViewModelTest {
         override fun instant(): Instant = Instant.parse("2026-12-22T03:30:00Z")
     }
 
+    private val views = mutableListOf<KioskView>()
+
     private val zone = object : DeviceZone {
         override suspend fun zoneId(): ZoneId = ZoneId.of("Asia/Kolkata")
     }
@@ -161,6 +166,11 @@ class MainViewModelTest {
         zone = zone,
         screensavers = object : ScreensaverSource {
             override val videos: StateFlow<List<String>> = this@MainViewModelTest.videos
+        },
+        kioskView = object : KioskViewSink {
+            override fun publish(view: KioskView) {
+                views += view
+            }
         },
     )
 
@@ -438,6 +448,34 @@ class MainViewModelTest {
         advanceUntilIdle()
         assertTrue(recorded.isEmpty())
         assertTrue(learned.isEmpty())
+    }
+
+    @Test
+    fun reportsTheWidgetAndTheRecognisedFace() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
+        advanceTimeBy(100)
+        assertEquals(KioskView(KioskWidget.CLOCK), views.last())
+        vm.onFacePresence(true)
+        advanceTimeBy(100)
+        assertEquals(KioskView(KioskWidget.CAMERA), views.last())
+        vm.scan(1f, 0f)
+        advanceTimeBy(100)
+        assertEquals(KioskView(KioskWidget.CAMERA, listOf("emp-a")), views.last())
+        vm.onFacePresence(false)
+        advanceTimeBy(MainViewModel.FACE_RELEASE.toMillis() + 100)
+        assertEquals(KioskView(KioskWidget.CLOCK), views.last())
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() + 100)
+        assertEquals(KioskView(KioskWidget.SCREENSAVER), views.last())
+    }
+
+    @Test
+    fun unknownFacesAreNotReported() = test { vm ->
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
+        advanceUntilIdle()
+        vm.onFacePresence(true)
+        vm.scan(0f, 1f)
+        advanceTimeBy(100)
+        assertEquals(KioskView(KioskWidget.CAMERA), views.last())
     }
 
     @Test

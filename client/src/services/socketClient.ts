@@ -13,6 +13,7 @@ import type { Frequency } from 'components';
 import type { EmployeeActivity, EmployeeActivityUpdate } from 'providers/EmployeeProvider/employeePresence';
 
 import type { DeviceActivityUpdate } from 'features/attendance/devices/devicePresence';
+import type { DeviceVitals, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import type { PinRemoval } from './PinService';
 
 export interface SocketEmployee {
@@ -300,6 +301,8 @@ export interface ServerToClientEvents {
     'attendance:device:modify': (data: { device: AttendanceDevice }) => void;
     'attendance:device:remove': (data: { id: string }) => void;
     'attendance:device:activity': (data: { devices: DeviceActivityUpdate[] }) => void;
+    'attendance:device:vitals': (data: { id: string; vitals: DeviceVitals }) => void;
+    'attendance:device:vitals:end': (data: { id: string }) => void;
     'attendance:device:screensavers:create': (data: {
         device_id: string;
         screensaver: AttendanceDeviceScreensaver;
@@ -420,6 +423,12 @@ const socketOptions = { autoConnect: false, withCredentials: true, path: '/api/v
 interface ClientToServerEvents {
     'chainlists:form:watch': (target: { projectId: string; blueprintId: string } | null) => void;
     'employees:lock-undo': (ack?: (recorded: boolean) => void) => void;
+    'attendance:device:vitals:watch': (target: { id: string }, ack?: (watching: boolean) => void) => void;
+    'attendance:device:vitals:unwatch': (target: { id: string }) => void;
+    'attendance:device:vitals:volume': (
+        target: { id: string; direction: DeviceVolumeDirection },
+        ack?: (changed: boolean) => void,
+    ) => void;
 }
 
 const rawSocket: Socket<ServerToClientEvents, ClientToServerEvents> = API_ORIGIN

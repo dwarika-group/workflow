@@ -4,7 +4,7 @@ import type {
     DeviceFormData,
 } from 'features/attendance/shared/service/AttendanceService';
 
-export type DeviceDialogTab = 'general' | 'pairing';
+export type DeviceDialogTab = 'general' | 'pairing' | 'vitals';
 
 export interface DeviceScreensaverEntry {
     id?: string;

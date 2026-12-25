@@ -44,10 +44,22 @@ export type PresenceKind = 'employee' | 'device';
 
 type PresenceListener = (kind: PresenceKind, id: string) => void;
 
+type SocketHandler = (socket: Socket) => void;
+
 let io: Server | undefined;
 let resolvePublicForm: PublicFormResolver | undefined;
 let verifyDeviceSocket: DeviceSocketVerifier | undefined;
 let presenceListener: PresenceListener | undefined;
+const userSocketHandlers: SocketHandler[] = [];
+const deviceSocketHandlers: SocketHandler[] = [];
+
+export const onUserSocket = (handler: SocketHandler): void => {
+    userSocketHandlers.push(handler);
+};
+
+export const onDeviceSocket = (handler: SocketHandler): void => {
+    deviceSocketHandlers.push(handler);
+};
 
 export const setPresenceListener = (listener: PresenceListener): void => {
     presenceListener = listener;
@@ -156,6 +168,7 @@ export const setup = (httpServer: HttpServer): Server => {
             logger.info(`[Socket] ${socket.id} disconnected (${reason})`);
             if (socket.userId && roomSize('/', userRoom) === 0) notifyPresence('employee', socket.userId);
         });
+        userSocketHandlers.forEach((handler) => handler(socket));
     });
 
     const devices = io.of(DEVICE_NAMESPACE);
@@ -180,6 +193,7 @@ export const setup = (httpServer: HttpServer): Server => {
             logger.info(`[Socket] ${socket.id} disconnected (${reason})`);
             if (roomSize(DEVICE_NAMESPACE, room) === 0) notifyPresence('device', deviceId);
         });
+        deviceSocketHandlers.forEach((handler) => handler(socket));
     });
 
     io.of(PUBLIC_NAMESPACE).on('connection', (socket) => {
@@ -212,6 +226,8 @@ export const getIo = (): Server | undefined => io;
 export const isEmployeeConnected = (employeeId: string): boolean => roomSize('/', `user:${employeeId}`) > 0;
 
 export const isDeviceConnected = (room: string): boolean => roomSize(DEVICE_NAMESPACE, room) > 0;
+
+export const userRoomSize = (room: string): number => roomSize('/', room);
 
 export const getPublicNamespace = () => io?.of(PUBLIC_NAMESPACE);
 

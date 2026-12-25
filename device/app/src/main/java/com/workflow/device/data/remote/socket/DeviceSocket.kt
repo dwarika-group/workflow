@@ -1,5 +1,6 @@
 package com.workflow.device.data.remote.socket
 
+import io.socket.client.Ack
 import io.socket.client.IO
 import io.socket.client.Manager
 import io.socket.client.Socket
@@ -17,6 +18,7 @@ import com.workflow.device.data.remote.ApiFactory
 import com.workflow.device.data.repository.DeviceRepository
 import com.workflow.device.data.repository.EmployeeRepository
 import com.workflow.device.data.repository.ScreensaverRepository
+import com.workflow.device.data.system.DeviceVitals
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Named
@@ -27,11 +29,13 @@ class DeviceSocket @Inject constructor(
     private val devices: DeviceRepository,
     private val employees: EmployeeRepository,
     private val screensavers: ScreensaverRepository,
+    private val vitals: DeviceVitals,
     @Named(ApiFactory.PLAIN_CLIENT) private val client: OkHttpClient,
 ) {
     private var socket: Socket? = null
     private var scope: CoroutineScope? = null
     private var recovery: Job? = null
+    private var vitalsJob: Job? = null
     private val syncRequests = Channel<Unit>(Channel.CONFLATED)
     private val screensaverRequests = Channel<Unit>(Channel.CONFLATED)
 
@@ -52,6 +56,7 @@ class DeviceSocket @Inject constructor(
 
     @Synchronized
     fun stop() {
+        stopVitals()
         recovery?.cancel()
         recovery = null
         socket?.off()
@@ -84,6 +89,7 @@ class DeviceSocket @Inject constructor(
         next.on(Socket.EVENT_DISCONNECT) { args ->
             val reason = args.firstOrNull()?.toString()
             AppLog.info("Socket disconnected ($reason)")
+            stopVitals()
             if (reason == SERVER_DISCONNECT) recover()
         }
         next.on(Socket.EVENT_CONNECT_ERROR) { args ->
@@ -111,8 +117,56 @@ class DeviceSocket @Inject constructor(
             AppLog.info("Socket event: $EVENT_SCREENSAVER_REMOVE")
             launch { screensavers.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
+        next.on(EVENT_VITALS_START) { args ->
+            AppLog.info("Socket event: $EVENT_VITALS_START")
+            startVitals(next)
+            (args.lastOrNull() as? Ack)?.call(true)
+        }
+        next.on(EVENT_VITALS_STOP) {
+            AppLog.info("Socket event: $EVENT_VITALS_STOP")
+            stopVitals()
+        }
+        next.on(EVENT_VITALS_VOLUME) { args ->
+            val raise = (args.firstOrNull() as? JSONObject)?.optString("direction") == "UP"
+            AppLog.info("Socket event: $EVENT_VITALS_VOLUME")
+            val ack = args.lastOrNull() as? Ack
+            launch {
+                vitals.adjustVolume(raise)
+                sendVitals(next)
+                ack?.call(true)
+            }
+        }
         socket = next
         next.connect()
+    }
+
+    @Synchronized
+    private fun startVitals(target: Socket) {
+        if (vitalsJob?.isActive == true) return
+        val scope = scope ?: return
+        AppLog.info("Vitals stream started")
+        vitals.start()
+        vitalsJob = scope.launch(Dispatchers.IO) {
+            while (true) {
+                sendVitals(target)
+                delay(VITALS_INTERVAL_MS)
+            }
+        }
+    }
+
+    @Synchronized
+    private fun stopVitals() {
+        val job = vitalsJob ?: return
+        vitalsJob = null
+        job.cancel()
+        vitals.stop()
+        AppLog.info("Vitals stream stopped")
+    }
+
+    private suspend fun sendVitals(target: Socket) {
+        runCatching { vitals.snapshot() }
+            .onSuccess { if (target.connected()) target.emit(EVENT_VITALS, it) }
+            .onFailure { AppLog.warn("Vitals could not be read", it) }
     }
 
     private fun watchManager(manager: Manager) {
@@ -175,6 +229,11 @@ class DeviceSocket @Inject constructor(
         const val EVENT_SCREENSAVER_CREATE = "screensavers:create"
         const val EVENT_SCREENSAVER_MODIFY = "screensavers:modify"
         const val EVENT_SCREENSAVER_REMOVE = "screensavers:remove"
+        const val EVENT_VITALS = "vitals"
+        const val EVENT_VITALS_START = "vitals:start"
+        const val EVENT_VITALS_STOP = "vitals:stop"
+        const val EVENT_VITALS_VOLUME = "vitals:volume"
+        const val VITALS_INTERVAL_MS = 1_000L
         val MANAGER_EVENTS = listOf(
             Manager.EVENT_OPEN,
             Manager.EVENT_CLOSE,

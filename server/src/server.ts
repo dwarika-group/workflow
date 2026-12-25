@@ -12,6 +12,8 @@ import { connectDatabase } from './config/database.config';
 import { connectRedis } from './config/cache.config';
 import {
     setup as setupSocketServer,
+    onDeviceSocket,
+    onUserSocket,
     setDeviceSocketVerifier,
     setPresenceListener,
     setPublicFormResolver,
@@ -19,6 +21,7 @@ import {
 import { resolvePublicFormMessage } from 'modules/chainlists/chainlists.service';
 import { verifyDeviceSocket } from 'modules/attendance/devices/devices.socket';
 import { publishDevicePresence } from 'modules/attendance/devices/devices.activity';
+import { handleVitalsDevice, handleVitalsWatcher } from 'modules/attendance/devices/devices.vitals';
 import { publishEmployeePresence } from 'modules/attendance/activity/activity.service';
 import { start as startBroadcastJob } from 'modules/broadcasts/broadcasts.job';
 import { start as startChecklistJob } from 'modules/checklists/repeating/repeating.job';
@@ -39,6 +42,8 @@ const startServer = async (): Promise<void> => {
         setupSocketServer(server);
         setPublicFormResolver(resolvePublicFormMessage);
         setDeviceSocketVerifier(verifyDeviceSocket);
+        onUserSocket(handleVitalsWatcher);
+        onDeviceSocket(handleVitalsDevice);
         setPresenceListener((kind, id) => {
             const publish = kind === 'employee' ? publishEmployeePresence(id) : publishDevicePresence(id);
             publish.catch((error: Error) =>

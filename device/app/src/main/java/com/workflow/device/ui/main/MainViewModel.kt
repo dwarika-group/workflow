@@ -49,6 +49,9 @@ import com.workflow.device.domain.screensaver.ScreensaverSource
 import com.workflow.device.domain.session.SessionSource
 import com.workflow.device.domain.session.SessionState
 import com.workflow.device.domain.system.AppPermission
+import com.workflow.device.domain.system.KioskView
+import com.workflow.device.domain.system.KioskViewSink
+import com.workflow.device.domain.system.KioskWidget
 import com.workflow.device.domain.system.PermissionStatus
 import java.time.Clock
 import java.time.Duration
@@ -72,6 +75,7 @@ class MainViewModel @Inject constructor(
     private val clock: Clock,
     private val zone: DeviceZone,
     private val screensavers: ScreensaverSource,
+    private val kioskView: KioskViewSink,
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
     private val effects = Channel<MainEffect>(Channel.BUFFERED)
@@ -118,6 +122,18 @@ class MainViewModel @Inject constructor(
         checkPermissions()
         viewModelScope.launch {
             state.map(::describe).distinctUntilChanged().collect { AppLog.info("State: $it") }
+        }
+        viewModelScope.launch {
+            combine(state, local.map { it.recognised }.distinctUntilChanged()) { current, recognised ->
+                KioskView(
+                    widget = when {
+                        current.screensaverOn -> KioskWidget.SCREENSAVER
+                        current.faceInView -> KioskWidget.CAMERA
+                        else -> KioskWidget.CLOCK
+                    },
+                    faces = if (current.faceInView) listOfNotNull(recognised) else emptyList(),
+                )
+            }.distinctUntilChanged().collect(kioskView::publish)
         }
         viewModelScope.launch {
             sessions.session.collect { session ->
@@ -243,7 +259,7 @@ class MainViewModel @Inject constructor(
                 delay(FACE_RELEASE.toMillis())
                 local.update {
                     if (it.suggestion != null) AppLog.info("Suggestion dismissed: face left the frame")
-                    it.copy(faceInView = false, suggestion = null)
+                    it.copy(faceInView = false, suggestion = null, recognised = null)
                 }
             }
             if (local.value.setup != null) {
@@ -368,6 +384,7 @@ class MainViewModel @Inject constructor(
         try {
             when (val result = current.result()) {
                 is MatchResult.Match -> {
+                    local.update { it.copy(recognised = result.employeeId) }
                     if (recordAndGreet(result.employeeId, result.employeeName, result.designation, result.gender, result.birthDate)) {
                         AppLog.info(if (result.learnable) "Learning this face for ${result.employeeName}" else "Not learning this face")
                         if (result.learnable) learnFace(result.employeeId, result.face)
@@ -377,6 +394,7 @@ class MainViewModel @Inject constructor(
                     AppLog.info("Suggesting setup for ${result.employeeName}")
                     local.update {
                         it.copy(
+                            recognised = result.employeeId,
                             suggestion = Suggestion(
                                 result.employeeId,
                                 result.employeeName,
@@ -388,8 +406,14 @@ class MainViewModel @Inject constructor(
                         )
                     }
                 }
-                is MatchResult.NoMatch -> showFeedback(KioskMessage.NotRecognised)
-                is MatchResult.NotLive -> showFeedback(KioskMessage.NotLive)
+                is MatchResult.NoMatch -> {
+                    local.update { it.copy(recognised = null) }
+                    showFeedback(KioskMessage.NotRecognised)
+                }
+                is MatchResult.NotLive -> {
+                    local.update { it.copy(recognised = null) }
+                    showFeedback(KioskMessage.NotLive)
+                }
             }
         } finally {
             local.update { it.copy(processing = false) }
@@ -512,6 +536,7 @@ class MainViewModel @Inject constructor(
         val suggestion: Suggestion? = null,
         val setup: SetupSession? = null,
         val lighting: LightingIssue? = null,
+        val recognised: String? = null,
     ) {
         fun requestsFor(permission: AppPermission): Int = permissionRequests[permission] ?: 0
     }

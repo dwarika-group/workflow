@@ -46,6 +46,7 @@ class MatchFaceUseCase @Inject constructor(
                 best.face,
                 best.entry.birthDate,
                 best.entry.gender,
+                best.entry.designation,
                 learnable = frames.size == scored.size && confidence >= ThresholdPolicy.learnThreshold(best.entry.embeddings.size),
             )
         }

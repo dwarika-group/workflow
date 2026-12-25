@@ -20,8 +20,8 @@
     <string name="message_waiting_for_gps">Waiting for the GPS signal</string>
     <string name="message_outside_locked_area">Device moved %1$d m away</string>
     <string name="message_ready">Look at the camera to scan</string>
-    <string name="message_checked_in">%1$s checked IN</string>
-    <string name="message_checked_out">%1$s checked OUT</string>
+    <string name="message_clocked_in">You are successfully clocked IN</string>
+    <string name="message_clocked_out">You are successfully clocked OUT</string>
     <string name="speech_thank_you">Thank you</string>
     <string name="speech_birthday">Happy Birthday</string>
     <string name="message_birthday">Happy birthday %1$s!</string>

@@ -19,7 +19,7 @@ The **Where** column uses these areas.
 | --------------- | ----------------------------------------------------------------- |
 | **Web app**     | Code that runs in your browser or the installed app.              |
 | **Server**      | Code that runs in the API and its background jobs.                |
-| **Android app** | The Attendance app for Android devices.                           |
+| **Android app** | The Device app that runs on attendance tablets.                   |
 | **Deployment**  | Containers, hosting and pipelines that publish the app.           |
 | **Development** | Tools used only while building and testing. They are not shipped. |
 
@@ -81,6 +81,21 @@ Versions are the ones the lockfiles and build files resolve today. Each package 
 | **Leaflet** (`leaflet`)    | 1.9.4   | Shows the small map for a recorded location.              | [BSD-2-Clause](https://github.com/Leaflet/Leaflet/blob/main/LICENSE) | Web app |
 | **node-qrcode** (`qrcode`) | 1.5.4   | Creates QR codes, for example to pair attendance devices. | [MIT](https://github.com/soldair/node-qrcode/blob/master/license)    | Web app |
 
+## 2.5 File Previews
+
+| Name                                   | Version | Purpose                                                                                         | License                                                                                    | Where   |
+| -------------------------------------- | ------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------- |
+| **docx-preview** (`docx-preview`)      | 0.4.1   | Shows Word documents page by page.                                                              | [Apache-2.0](https://github.com/VolodymyrBaydalka/docxjs/blob/master/LICENSE)              | Web app |
+| **pptx-preview** (`pptx-preview`)      | 1.0.7   | Shows PowerPoint presentations slide by slide.                                                  | [ISC](https://www.npmjs.com/package/pptx-preview)                                          | Web app |
+| **rtf.js** (`rtf.js`)                  | 3.0.9   | Shows RTF documents.                                                                            | [MIT](https://github.com/tbluemel/rtf.js/blob/master/LICENSE)                              | Web app |
+| **SheetJS Community Edition** (`xlsx`) | 0.20.3  | Reads Excel and OpenDocument spreadsheets. Installed from SheetJS's own download site, not npm. | [Apache-2.0](https://git.sheetjs.com/sheetjs/sheetjs)                                      | Web app |
+| **JSZip** (`jszip`)                    | 3.10.2  | Opens the zipped files inside Word and PowerPoint documents for the two previewers above.       | [MIT or GPL-3.0](https://github.com/Stuk/jszip/blob/main/LICENSE.markdown), used under MIT | Web app |
+
+Good to know:
+
+- pptx-preview declares ISC in its npm entry but ships no license file and names no source repository.
+- SheetJS stopped publishing new versions to npm, so the app installs version 0.20.3 from `cdn.sheetjs.com`. Its license file ships inside the package.
+
 ---
 
 # Chapter 3 — Backend (Server)
@@ -141,27 +156,76 @@ Good to know:
 
 # Chapter 5 — Android App
 
-| Name                                                                                | Version    | Purpose                                                  | License                                                                                                | Where                    |
-| ----------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------ |
-| **Kotlin**                                                                          | 2.2.10     | The programming language of the Android app.             | [Apache-2.0](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt)                      | Android app              |
-| **Kotlin Compose compiler plugin** (`org.jetbrains.kotlin.plugin.compose`)          | 2.2.10     | Compiles Jetpack Compose screens.                        | [Apache-2.0](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt)                      | Development              |
-| **Android Gradle Plugin** (`com.android.application`)                               | 9.5.3      | Builds and signs the Android app.                        | [Apache-2.0](https://source.android.com/docs/setup/about/licenses)                                     | Development, Deployment  |
-| **Jetpack Compose BOM** (`androidx.compose:compose-bom`)                            | 2026.02.01 | Keeps all Compose libraries on matching versions.        | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **Compose UI** (`ui`, `ui-graphics`)                                                | From BOM   | Draws the app's screens.                                 | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **Compose UI Tooling** (`ui-tooling`, `ui-tooling-preview`)                         | From BOM   | Previews screens while building them.                    | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app, Development |
-| **Compose Material 3** (`material3`)                                                | From BOM   | Material Design buttons, text and colours.               | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **Compose UI Test** (`ui-test-junit4`, `ui-test-manifest`)                          | From BOM   | Runs automated tests on Compose screens.                 | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Development              |
-| **AndroidX Activity Compose** (`activity-compose`)                                  | 1.8.0      | Starts Compose screens inside an Android activity.       | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **AndroidX Core KTX** (`core-ktx`)                                                  | 1.10.1     | Kotlin-friendly helpers for core Android features.       | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **AndroidX Lifecycle Runtime KTX** (`lifecycle-runtime-ktx`)                        | 2.6.1      | Follows when screens start, pause and stop.              | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
-| **AndroidX Test JUnit** (`androidx.test.ext:junit`)                                 | 1.1.5      | Runs tests on a device or emulator.                      | [Apache-2.0](https://github.com/android/android-test/blob/main/LICENSE)                                | Development              |
-| **Espresso Core** (`espresso-core`)                                                 | 3.5.1      | Automates taps and checks in device tests.               | [Apache-2.0](https://github.com/android/android-test/blob/main/LICENSE)                                | Development              |
-| **JUnit 4** (`junit`)                                                               | 4.13.2     | Runs unit tests.                                         | [EPL-1.0](https://junit.org/junit4/license.html)                                                       | Development              |
-| **Gradle** (wrapper)                                                                | 9.6.0      | The build tool for the Android app.                      | [Apache-2.0](https://github.com/gradle/gradle/blob/master/LICENSE)                                     | Development, Deployment  |
-| **Foojay Toolchains resolver** (`org.gradle.toolchains.foojay-resolver-convention`) | 1.0.0      | Downloads the right Java version for Gradle when needed. | [Apache-2.0](https://github.com/gradle/foojay-toolchains/blob/main/LICENSE)                            | Development              |
-| **Eclipse Temurin JDK**                                                             | 21         | The Java runtime the pipeline uses to build the app.     | [GPL-2.0-with-classpath-exception](https://adoptium.net/docs/faq/)                                     | Deployment               |
+The Device app runs on the attendance tablets. It recognises faces on the tablet itself: no photo leaves the device to be matched.
 
-The Android SDK platform the app compiles against is covered by Google's own terms. See Chapter 10.
+## 5.1 Language and Build
+
+| Name                                                                                | Version | Purpose                                                           | License                                                                           | Where                   |
+| ----------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------- |
+| **Kotlin**                                                                          | 2.4.21  | The programming language of the Android app.                      | [Apache-2.0](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) | Android app             |
+| **Kotlin Compose compiler plugin** (`org.jetbrains.kotlin.plugin.compose`)          | 2.4.21  | Compiles Jetpack Compose screens.                                 | [Apache-2.0](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) | Development             |
+| **Kotlin Serialization plugin** (`org.jetbrains.kotlin.plugin.serialization`)       | 2.4.21  | Generates the code that turns server replies into Kotlin objects. | [Apache-2.0](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) | Development             |
+| **KSP** (`com.google.devtools.ksp`)                                                 | 2.3.16  | Runs the code generators for Hilt and Room.                       | [Apache-2.0](https://github.com/google/ksp/blob/main/LICENSE)                     | Development             |
+| **Android Gradle Plugin** (`com.android.application`)                               | 9.5.3   | Builds and signs the Android app.                                 | [Apache-2.0](https://source.android.com/docs/setup/about/licenses)                | Development, Deployment |
+| **Gradle** (wrapper)                                                                | 9.6.0   | The build tool for the Android app.                               | [Apache-2.0](https://github.com/gradle/gradle/blob/master/LICENSE)                | Development, Deployment |
+| **Foojay Toolchains resolver** (`org.gradle.toolchains.foojay-resolver-convention`) | 1.0.0   | Downloads the right Java version for Gradle when needed.          | [Apache-2.0](https://github.com/gradle/foojay-toolchains/blob/main/LICENSE)       | Development             |
+| **Eclipse Temurin JDK**                                                             | 21      | The Java runtime the pipeline uses to build the app.              | [GPL-2.0-with-classpath-exception](https://adoptium.net/docs/faq/)                | Deployment              |
+
+## 5.2 Screens and App Structure
+
+| Name                                                                                                                              | Version    | Purpose                                                                | License                                                                                                | Where                    |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------ |
+| **Jetpack Compose BOM** (`androidx.compose:compose-bom`)                                                                          | 2026.09.00 | Keeps all Compose libraries on matching versions.                      | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **Compose UI** (`ui`, `ui-graphics`)                                                                                              | From BOM   | Draws the app's screens.                                               | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **Compose UI Tooling** (`ui-tooling`, `ui-tooling-preview`)                                                                       | From BOM   | Previews screens while building them.                                  | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app, Development |
+| **Compose Material 3** (`material3`)                                                                                              | From BOM   | Material Design buttons, text and colours.                             | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **AndroidX Activity Compose** (`activity-compose`)                                                                                | 1.13.1     | Starts Compose screens inside an Android activity.                     | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **AndroidX Core KTX** (`core-ktx`)                                                                                                | 1.20.0     | Kotlin-friendly helpers for core Android features.                     | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **AndroidX Lifecycle** (`lifecycle-runtime-ktx`, `lifecycle-runtime-compose`, `lifecycle-viewmodel-compose`, `lifecycle-service`) | 2.11.1     | Follows when screens and the background service start, pause and stop. | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **Hilt** (`hilt-android`, `hilt-compiler`), part of **Dagger**                                                                    | 2.61       | Connects the app's parts to each other.                                | [Apache-2.0](https://github.com/google/dagger/blob/master/LICENSE.txt)                                 | Android app, Development |
+| **AndroidX Hilt for Compose** (`hilt-lifecycle-viewmodel-compose`)                                                                | 1.4.0      | Gives Compose screens their Hilt-built view models.                    | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+| **Room** (`room-runtime`, `room-ktx`, `room-compiler`)                                                                            | 2.8.5      | Keeps employees, faces and queued attendance on the tablet.            | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app, Development |
+| **AndroidX Security Crypto** (`security-crypto`)                                                                                  | 1.1.0      | Stores the device's login tokens encrypted.                            | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app              |
+
+## 5.3 Camera and Face Recognition
+
+| Name                                                                             | Version          | Purpose                                                                                                                                                                    | License                                                                                                | Where       |
+| -------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------- |
+| **CameraX** (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`) | 1.7.0            | Runs the front camera and its live preview.                                                                                                                                | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Android app |
+| **ML Kit Face Detection** (`com.google.mlkit:face-detection`)                    | 16.1.7           | Finds faces in the camera picture and where the eyes and head point.                                                                                                       | [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms)                                  | Android app |
+| **ML Kit Barcode Scanning** (`com.google.mlkit:barcode-scanning`)                | 17.3.0           | Reads the pairing QR code shown in the web app.                                                                                                                            | [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms)                                  | Android app |
+| **LiteRT** (`com.google.ai.edge.litert:litert`), formerly TensorFlow Lite        | 2.5.0            | Runs the two face models below on the tablet.                                                                                                                              | [Apache-2.0](https://github.com/google-ai-edge/LiteRT/blob/main/LICENSE)                               | Android app |
+| **MobileFaceNet model** (`mobilefacenet.tflite`)                                 | —                | Turns a face into numbers so it can be compared with saved faces. Taken from the FaceRecognitionAuth project by Marcos Carlomagno.                                         | [BSD-3-Clause](https://github.com/MCarlomagno/FaceRecognitionAuth/blob/master/LICENSE)                 | Android app |
+| **Silent-Face-Anti-Spoofing models** (`antispoof.tflite`)                        | Commit `b6d5f04` | Checks that a real face is in front of the camera, not a photo or a screen. Minivision's MiniFASNetV2 and MiniFASNetV1SE, converted to LiteRT and combined into one model. | [Apache-2.0](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing/blob/master/LICENSE)           | Android app |
+
+Good to know:
+
+- Both model licenses ship inside the app in `assets/licenses`, as their licenses ask.
+- ML Kit is free to use but closed source. It runs on the tablet and is used under Google's ML Kit terms, which include the Google APIs Terms of Service.
+- The FaceRecognitionAuth repository is archived. Its license still applies to the copy the app ships.
+
+## 5.4 Network and Data
+
+| Name                                                          | Version | Purpose                                                        | License                                                                               | Where       |
+| ------------------------------------------------------------- | ------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------- |
+| **OkHttp** (`okhttp`)                                         | 5.5.1   | Sends the app's requests to the API.                           | [Apache-2.0](https://github.com/square/okhttp/blob/master/LICENSE.txt)                | Android app |
+| **Retrofit** (`retrofit`, `converter-kotlinx-serialization`)  | 3.0.0   | Describes the API's routes as Kotlin functions.                | [Apache-2.0](https://github.com/square/retrofit/blob/trunk/LICENSE.txt)               | Android app |
+| **kotlinx.serialization JSON** (`kotlinx-serialization-json`) | 1.13.0  | Reads and writes JSON.                                         | [Apache-2.0](https://github.com/Kotlin/kotlinx.serialization/blob/master/LICENSE.txt) | Android app |
+| **kotlinx.coroutines** (`kotlinx-coroutines-android`)         | 1.11.0  | Runs camera, network and database work in the background.      | [Apache-2.0](https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt)    | Android app |
+| **Socket.IO Java client** (`io.socket:socket.io-client`)      | 2.1.2   | Receives live updates, such as new employees and screensavers. | [MIT](https://github.com/socketio/socket.io-client-java/blob/main/LICENSE)            | Android app |
+
+## 5.5 Testing
+
+| Name                                                       | Version  | Purpose                                    | License                                                                                                | Where       |
+| ---------------------------------------------------------- | -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------- |
+| **JUnit 4** (`junit`)                                      | 4.13.2   | Runs unit tests.                           | [EPL-1.0](https://junit.org/junit4/license.html)                                                       | Development |
+| **kotlinx.coroutines test** (`kotlinx-coroutines-test`)    | 1.11.0   | Tests background work step by step.        | [Apache-2.0](https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt)                     | Development |
+| **MockWebServer** (`mockwebserver3-junit4`)                | 5.5.1    | Imitates the API in tests.                 | [Apache-2.0](https://github.com/square/okhttp/blob/master/LICENSE.txt)                                 | Development |
+| **Compose UI Test** (`ui-test-junit4`, `ui-test-manifest`) | From BOM | Runs automated tests on Compose screens.   | [Apache-2.0](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) | Development |
+| **AndroidX Test JUnit** (`androidx.test.ext:junit`)        | 1.1.5    | Runs tests on a device or emulator.        | [Apache-2.0](https://github.com/android/android-test/blob/main/LICENSE)                                | Development |
+| **Espresso Core** (`espresso-core`)                        | 3.5.1    | Automates taps and checks in device tests. | [Apache-2.0](https://github.com/android/android-test/blob/main/LICENSE)                                | Development |
+
+The Android SDK platform the app compiles against, ML Kit and the tablet's speech engine are covered by Google's own terms. See Chapter 10.
 
 ---
 
@@ -279,34 +343,38 @@ These platforms are not installed with the app. The app uses them under each pro
 
 # Chapter 10 — Proprietary Products and Apps
 
-| Product                         | Purpose                                                                                 | Terms                                                                                                        | Where                   |
-| ------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| **Android SDK**                 | The Android platform libraries and build tools the app compiles against (API level 37). | [Android Software Development Kit License Agreement](https://developer.android.com/studio/terms)             | Development, Deployment |
-| **Android Studio**              | The editor the Android project is set up for.                                           | [Android Studio terms](https://developer.android.com/studio/terms)                                           | Development             |
-| **Docker Desktop**              | Optional way to run Docker on macOS or Windows for local checks.                        | [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement/) | Development             |
-| **This app's own brand assets** | The organisation's logo, app icons and employee ID card template.                       | Owned by the organisation. Not for reuse.                                                                    | Web app                 |
+| Product                         | Purpose                                                                                                 | Terms                                                                                                                             | Where                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| **Android SDK**                 | The Android platform libraries and build tools the app compiles against (API level 37).                 | [Android Software Development Kit License Agreement](https://developer.android.com/studio/terms)                                  | Development, Deployment |
+| **Android Studio**              | The editor the Android project is set up for.                                                           | [Android Studio terms](https://developer.android.com/studio/terms)                                                                | Development             |
+| **Google ML Kit**               | Face detection and QR code reading on the tablet. See Chapter 5.3.                                      | [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms)                                                             | Android app             |
+| **Android text-to-speech**      | Speaks greetings and messages on the tablet, using the speech engine installed on it, usually Google's. | [Android Software Development Kit License Agreement](https://developer.android.com/studio/terms) and the engine maker's own terms | Android app             |
+| **Docker Desktop**              | Optional way to run Docker on macOS or Windows for local checks.                                        | [Docker Subscription Service Agreement](https://www.docker.com/legal/docker-subscription-service-agreement/)                      | Development             |
+| **This app's own brand assets** | The organisation's logo, app icons and employee ID card template.                                       | Owned by the organisation. Not for reuse.                                                                                         | Web app                 |
 
 ---
 
 # Chapter 11 — Fonts, Icons and Other Assets
 
-| Asset                                     | Version | Purpose                                                                                                         | License                                                                           | Where   |
-| ----------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------- |
-| **Montserrat** (`@fontsource/montserrat`) | 5.2.8   | The app's typeface, served with the app instead of from a font service.                                         | [OFL-1.1](https://github.com/JulietaUla/Montserrat/blob/master/OFL.txt)           | Web app |
-| **Material Icons** (via MUI Icons)        | 9.0.0   | The icon shapes. MUI's package is MIT; the original icon designs are Google's.                                  | [Apache-2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) | Web app |
-| **unDraw illustrations**                  | —       | The pictures on empty lists. The Attendance and Performance ones credit artist Katerina Limpitsouni and unDraw. | [unDraw License](https://undraw.co/license)                                       | Web app |
-| **Leaflet marker images**                 | 1.9.4   | The pin shown on location maps.                                                                                 | [BSD-2-Clause](https://github.com/Leaflet/Leaflet/blob/main/LICENSE)              | Web app |
-| **OpenStreetMap map data**                | —       | The streets and places drawn on location maps, credited on every map.                                           | [ODbL-1.0](https://www.openstreetmap.org/copyright)                               | Web app |
-| **Favicon and app icons**                 | —       | Browser and home-screen icons, generated with RealFaviconGenerator from the organisation's logo.                | Owned by the organisation; see Chapter 10                                         | Web app |
-| **Sign-in carousel photos**               | —       | The six photos on the sign-in screen.                                                                           | No source is recorded in the project                                              | Web app |
+| Asset                                                         | Version | Purpose                                                                                                         | License                                                                           | Where       |
+| ------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------- |
+| **Montserrat** (`@fontsource/montserrat`)                     | 5.2.8   | The app's typeface, served with the app instead of from a font service.                                         | [OFL-1.1](https://github.com/JulietaUla/Montserrat/blob/master/OFL.txt)           | Web app     |
+| **Material Icons** (via MUI Icons)                            | 9.0.0   | The icon shapes. MUI's package is MIT; the original icon designs are Google's.                                  | [Apache-2.0](https://github.com/google/material-design-icons/blob/master/LICENSE) | Web app     |
+| **unDraw illustrations**                                      | —       | The pictures on empty lists. The Attendance and Performance ones credit artist Katerina Limpitsouni and unDraw. | [unDraw License](https://undraw.co/license)                                       | Web app     |
+| **Leaflet marker images**                                     | 1.9.4   | The pin shown on location maps.                                                                                 | [BSD-2-Clause](https://github.com/Leaflet/Leaflet/blob/main/LICENSE)              | Web app     |
+| **OpenStreetMap map data**                                    | —       | The streets and places drawn on location maps, credited on every map.                                           | [ODbL-1.0](https://www.openstreetmap.org/copyright)                               | Web app     |
+| **Favicon and app icons**                                     | —       | Browser and home-screen icons, generated with RealFaviconGenerator from the organisation's logo.                | Owned by the organisation; see Chapter 10                                         | Web app     |
+| **Sign-in carousel photos**                                   | —       | The six photos on the sign-in screen.                                                                           | No source is recorded in the project                                              | Web app     |
+| **Bebas Neue** (`bebas_neue_regular.ttf`)                     | —       | The large clock and headings on the attendance tablet.                                                          | [OFL-1.1](https://github.com/dharmatype/Bebas-Neue/blob/master/OFL.txt)           | Android app |
+| **Sound effects** (`sfx_success`, `sfx_warning`, `sfx_error`) | —       | The success, warning and error sounds on the attendance tablet.                                                 | No source is recorded in the project                                              | Android app |
 
-The unDraw license allows free commercial use without credit. Montserrat may be bundled and shared with the app, but the font itself may not be sold on its own.
+The unDraw license allows free commercial use without credit. Montserrat and Bebas Neue may be bundled and shared with the apps, but the fonts themselves may not be sold on their own.
 
 ---
 
 # Chapter 12 — Transitive Dependencies
 
-Installing the direct packages above also installs about 640 smaller packages for the web app, about 640 for the server and about 20 for the root tools. Their licenses are recorded in each package and in the lockfiles.
+Installing the direct packages above also installs about 660 smaller packages for the web app, about 640 for the server and about 20 for the root tools. Their licenses are recorded in each package and in the lockfiles. The Android libraries pull in further AndroidX, Google and Kotlin libraries through Gradle, almost all under Apache-2.0.
 
 | License                                  | Where it appears                                                                                            |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |

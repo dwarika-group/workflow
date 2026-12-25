@@ -610,7 +610,7 @@ class MainViewModelTest {
         assertEquals(30, savedSetups["emp-b"])
         assertEquals(listOf("emp-b"), recorded.map { it.employeeId })
         assertTrue(learned.isEmpty())
-        assertEquals(KioskMessage.Recognised("Bina Das", PunchStatus.IN), vm.state.value.message)
+        assertEquals(KioskMessage.Recognised("Bina Das", PunchStatus.IN, designation = "Cashier"), vm.state.value.message)
         assertFalse(vm.state.value.setupCaptureEnabled)
     }
 

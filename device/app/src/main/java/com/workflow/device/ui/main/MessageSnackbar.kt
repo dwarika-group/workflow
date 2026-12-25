@@ -40,7 +40,14 @@ data class SnackbarItem(
     val text: String,
     val tone: Tone,
     val request: PermissionRequest? = null,
-    val card: Suggestion? = null,
+    val card: EmployeeBadge? = null,
+    val confirm: Boolean = false,
+)
+
+data class EmployeeBadge(
+    val name: String,
+    val designation: String?,
+    val avatar: String?,
 )
 
 @Composable
@@ -48,11 +55,17 @@ fun snackbarItems(message: KioskMessage): List<SnackbarItem> = when (message) {
     is KioskMessage.PermissionsMissing -> message.requests.map { SnackbarItem(permissionText(it), message.tone, it) }
     is KioskMessage.Recognised -> {
         val name = firstName(message.employeeName)
-        message.greetings.map { SnackbarItem(greetingText(it, name), message.tone) } +
+        listOf(SnackbarItem(message.employeeName, message.tone, card = EmployeeBadge(message.employeeName, message.designation, message.avatar))) +
+            message.greetings.map { SnackbarItem(greetingText(it, name), message.tone) } +
             SnackbarItem(messageText(message), message.tone)
     }
     is KioskMessage.Suggested -> listOf(
-        SnackbarItem(message.suggestion.employeeName, message.tone, card = message.suggestion),
+        SnackbarItem(
+            message.suggestion.employeeName,
+            message.tone,
+            card = EmployeeBadge(message.suggestion.employeeName, message.suggestion.designation, message.suggestion.avatar),
+            confirm = true,
+        ),
         SnackbarItem(stringResource(R.string.message_setup_confirm), message.tone),
     )
     else -> listOf(SnackbarItem(messageText(message), message.tone))
@@ -73,15 +86,19 @@ fun MessageSnackbar(
             containerColor = item.tone.color(),
             contentColor = item.tone.contentColor(),
             actionContentColor = item.tone.contentColor(),
-            action = {
-                TextButton(onClick = onConfirm) {
-                    Text(
-                        stringResource(R.string.action_confirm),
-                        color = item.tone.contentColor(),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+            action = if (item.confirm) {
+                {
+                    TextButton(onClick = onConfirm) {
+                        Text(
+                            stringResource(R.string.action_confirm),
+                            color = item.tone.contentColor(),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
+            } else {
+                null
             },
         ) {
             EmployeeCard(card)
@@ -109,7 +126,7 @@ fun MessageSnackbar(
 }
 
 @Composable
-private fun EmployeeCard(card: Suggestion) {
+private fun EmployeeCard(card: EmployeeBadge) {
     val avatar = remember(card.avatar) { card.avatar?.let { BitmapFactory.decodeFile(it) }?.asImageBitmap() }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -130,7 +147,7 @@ private fun EmployeeCard(card: Suggestion) {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = card.employeeName,
+                text = card.name,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
                 maxLines = 1,
@@ -212,8 +229,7 @@ private fun messageText(message: KioskMessage): String = when (message) {
     is KioskMessage.OutsideLockedArea -> stringResource(R.string.message_outside_locked_area, message.distanceMeters)
     is KioskMessage.Ready -> stringResource(R.string.message_ready)
     is KioskMessage.Recognised -> stringResource(
-        if (message.status == PunchStatus.IN) R.string.message_checked_in else R.string.message_checked_out,
-        firstName(message.employeeName),
+        if (message.status == PunchStatus.IN) R.string.message_clocked_in else R.string.message_clocked_out,
     )
     is KioskMessage.AlreadyRecorded -> stringResource(R.string.message_already_recorded, firstName(message.employeeName))
     KioskMessage.NotRecognised -> stringResource(R.string.message_not_recognised)

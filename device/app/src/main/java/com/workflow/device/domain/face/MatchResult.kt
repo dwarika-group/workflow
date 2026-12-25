@@ -8,6 +8,7 @@ sealed interface MatchResult {
         val face: CapturedFace,
         val birthDate: String? = null,
         val gender: String? = null,
+        val designation: String? = null,
         val learnable: Boolean = false,
     ) : MatchResult
 

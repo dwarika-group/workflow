@@ -311,7 +311,7 @@ class MainViewModel @Inject constructor(
             is SetupResult.Saved -> {
                 AppLog.info("Face setup saved for ${session.suggestion.employeeName}: ${result.kept} photos, recording a setup punch")
                 endSetup()
-                recordAndGreet(session.suggestion.employeeId, session.suggestion.employeeName, session.suggestion.gender, session.suggestion.birthDate)
+                recordAndGreet(session.suggestion.employeeId, session.suggestion.employeeName, session.suggestion.designation, session.suggestion.gender, session.suggestion.birthDate)
             }
             is SetupResult.Failed -> {
                 AppLog.info("Face setup will restart: ${result.reason}")
@@ -329,7 +329,7 @@ class MainViewModel @Inject constructor(
         local.update { it.copy(setup = null) }
     }
 
-    private suspend fun recordAndGreet(employeeId: String, name: String, gender: String?, birthDate: String?): Boolean =
+    private suspend fun recordAndGreet(employeeId: String, name: String, designation: String?, gender: String?, birthDate: String?): Boolean =
         when (val decision = recordPunch(employeeId).also { AppLog.info("Punch decision for $name: $it") }) {
             is PunchDecision.Recorded -> {
                 showFeedback(
@@ -338,6 +338,8 @@ class MainViewModel @Inject constructor(
                         status = decision.status,
                         gender = gender,
                         greetings = if (decision.firstOfDay) GreetingPolicy.greetings(birthDate, decision.date) else emptyList(),
+                        designation = designation,
+                        avatar = avatars.avatar(employeeId),
                     ),
                 )
                 true
@@ -353,7 +355,7 @@ class MainViewModel @Inject constructor(
         try {
             when (val result = current.result()) {
                 is MatchResult.Match -> {
-                    if (recordAndGreet(result.employeeId, result.employeeName, result.gender, result.birthDate)) {
+                    if (recordAndGreet(result.employeeId, result.employeeName, result.designation, result.gender, result.birthDate)) {
                         AppLog.info(if (result.learnable) "Learning this face for ${result.employeeName}" else "Not learning this face")
                         if (result.learnable) learnFace(result.employeeId, result.face)
                     }

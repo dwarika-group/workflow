@@ -65,6 +65,8 @@ sealed interface KioskMessage {
         val status: PunchStatus,
         val gender: String? = null,
         val greetings: List<Greeting> = emptyList(),
+        val designation: String? = null,
+        val avatar: String? = null,
     ) : KioskMessage {
         override val tone = Tone.SUCCESS
     }

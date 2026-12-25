@@ -53,7 +53,7 @@ const guides: GuideDefinition[] = [
         title: 'License',
         description:
             'See the open-source software, hosted services, fonts and icons the app uses, and the licence or terms each one comes under.',
-        date: '23-12-2026',
+        date: '25-12-2026',
         file: 'license.md',
         type: 'basics',
     },
@@ -145,7 +145,7 @@ const guides: GuideDefinition[] = [
             'Store files in the new Storage module, preview Office, code and notebook files, and set up faces on attendance devices.',
         date: '26-12-2026',
         file: 'release-8.md',
-        changes: 58,
+        changes: 59,
         type: 'changelog',
     },
     {

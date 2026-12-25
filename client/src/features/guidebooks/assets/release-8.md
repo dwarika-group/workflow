@@ -36,6 +36,7 @@
 
 ### Changed
 
+- The **License** guide now lists the file preview libraries, every library of the attendance Device app, its face recognition models, and its font and sounds.
 - In Broadcasts, **Scheduled** and **Sent** load, search and scroll their own pages separately.
 - **Modify** menu items in Employees, Devices, Performance, Blueprints, Projects and Timetables have a new icon.
 - Checklists **Assigned** and **Revision** messages are sent only during your duty hours, never on your leave days or when the office is closed, the same as Chainlists and task reminders.

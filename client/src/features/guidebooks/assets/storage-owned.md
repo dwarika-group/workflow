@@ -26,10 +26,10 @@ Each card on **Owned** has an options menu:
 | Option       | When it appears        | Access needed |
 | ------------ | ---------------------- | ------------- |
 | **Preview**  | Files the app can open | Storage on    |
+| **Marker**   | Always                 | Storage on    |
 | **Rename**   | Always                 | Storage on    |
 | **Download** | Always                 | Storage on    |
 | **Share**    | Always                 | Storage on    |
-| **Marker**   | Always                 | Storage on    |
 | **Remove**   | Always                 | Storage on    |
 
 Who can do what:
@@ -106,7 +106,7 @@ Turn on **Public Link** in the **Settings** section of the **Share file** form. 
 
 ## 3.5 Marker
 
-Select **Marker** to open a list of colours, then pick one. The circle behind the file's icon takes that colour, so you can spot and group files at a glance.
+Select **Marker**, under **Preview** in the menu, to open a list of colours, then pick one. The list scrolls when it doesn't fit. The circle behind the file's icon takes that colour, so you can spot and group files at a glance.
 
 - The colours are the same as for blueprint steps, numbered **C-1** to **C-250**, with **Default** at the top. The current colour is highlighted in the list.
 - Pick **Default** to take the marker off. The circle goes back to the app's own colour.

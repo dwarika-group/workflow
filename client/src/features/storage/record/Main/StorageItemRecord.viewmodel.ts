@@ -44,10 +44,10 @@ export function useStorageItemRecordViewModel(
         const writeItems: OptionMenuItem[] = canWrite
             ? [
                   ...preview.map((item) => ({ ...item, disabled: item.disabled || isPending })),
+                  { ...MARKER_ITEM, disabled: isPending, items: markerItems(target.color) },
                   { ...RENAME_ITEM, disabled: isPending },
                   download,
                   { ...SHARE_ITEM, disabled: isPending },
-                  { ...MARKER_ITEM, disabled: isPending, items: markerItems(target.color) },
                   { ...REMOVE_ITEM, disabled: isPending },
               ]
             : [...preview, download];

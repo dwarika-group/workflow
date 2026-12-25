@@ -18,6 +18,7 @@ import type { OptionMenuItem, OptionMenuProps } from './OptionMenu.types';
 
 const ACTION_DELAY_MS = 500;
 const MENU_WIDTH = 200;
+const SUBMENU_MAX_HEIGHT = '40vh';
 const VIEWPORT_MARGIN = 16;
 
 export default function OptionMenu({
@@ -117,6 +118,7 @@ export default function OptionMenu({
                         sx: {
                             width: MENU_WIDTH,
                             maxWidth: `calc(100vw - ${2 * VIEWPORT_MARGIN}px)`,
+                            ...(nested && { maxHeight: SUBMENU_MAX_HEIGHT }),
                             pointerEvents: 'auto',
                         },
                         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {

@@ -20,6 +20,7 @@ import com.workflow.device.data.repository.ScreensaverRepository
 import com.workflow.device.data.scan.MlKitQrAnalyzerFactory
 import com.workflow.device.data.scan.QrAnalyzerFactory
 import com.workflow.device.data.system.AndroidPermissionStatus
+import com.workflow.device.data.system.BatteryMonitor
 import com.workflow.device.data.system.KioskViewState
 import com.workflow.device.domain.attendance.DeviceZone
 import com.workflow.device.domain.attendance.PunchLedger
@@ -33,6 +34,7 @@ import com.workflow.device.domain.location.PositionMonitor
 import com.workflow.device.domain.pairing.DevicePairing
 import com.workflow.device.domain.screensaver.ScreensaverSource
 import com.workflow.device.domain.session.SessionSource
+import com.workflow.device.domain.system.BatterySource
 import com.workflow.device.domain.system.KioskViewSink
 import com.workflow.device.domain.system.PermissionStatus
 
@@ -57,4 +59,5 @@ abstract class BindingsModule {
     @Binds abstract fun liveness(model: FaceLiveness): LivenessCheck
     @Binds abstract fun screensavers(repository: ScreensaverRepository): ScreensaverSource
     @Binds abstract fun kioskView(state: KioskViewState): KioskViewSink
+    @Binds abstract fun battery(monitor: BatteryMonitor): BatterySource
 }

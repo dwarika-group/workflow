@@ -182,8 +182,8 @@ export function DeviceDialogVitals({
                 <VitalField label="Clock" value={formatDeviceTime(vitals)} />
             </FieldRow>
             <FieldRow>
-                <VitalField label="Queue" value={String(vitals.queued_punches)} />
                 <VitalField label="Sync" value={formatClockOffset(vitals)} />
+                <VitalField label="Queue" value={String(vitals.queued_punches)} />
             </FieldRow>
             <FieldRow>
                 <VitalField label="Network" value={formatNetwork(vitals)} />

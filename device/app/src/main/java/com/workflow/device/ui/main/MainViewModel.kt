@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -46,6 +47,7 @@ import com.workflow.device.domain.location.PositionState
 import com.workflow.device.domain.pairing.PairDeviceUseCase
 import com.workflow.device.domain.pairing.PairingResult
 import com.workflow.device.domain.screensaver.ScreensaverSource
+import com.workflow.device.domain.system.BatterySource
 import com.workflow.device.domain.session.SessionSource
 import com.workflow.device.domain.session.SessionState
 import com.workflow.device.domain.system.AppPermission
@@ -75,6 +77,7 @@ class MainViewModel @Inject constructor(
     private val clock: Clock,
     private val zone: DeviceZone,
     private val screensavers: ScreensaverSource,
+    private val battery: BatterySource,
     private val kioskView: KioskViewSink,
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
@@ -114,7 +117,14 @@ class MainViewModel @Inject constructor(
 
     val state: StateFlow<MainUiState> = MutableStateFlow(MainUiState()).also { target ->
         viewModelScope.launch {
-            combine(local, sessions.session, position.state, screensavers.videos, ::resolve).collect { target.value = it }
+            combine(
+                local,
+                sessions.session,
+                position.state,
+                screensavers.videos,
+                battery.state.map { it.low }.onStart { emit(false) }.distinctUntilChanged(),
+                ::resolve,
+            ).collect { target.value = it }
         }
     }.asStateFlow()
 
@@ -453,6 +463,7 @@ class MainViewModel @Inject constructor(
         session: SessionState,
         place: PositionState,
         videos: List<String>,
+        lowBattery: Boolean,
     ): MainUiState {
         val mode = when (session) {
             SessionState.Loading -> KioskMode.LOADING
@@ -493,7 +504,7 @@ class MainViewModel @Inject constructor(
             message = message,
             idleAllowed = idleAllowed,
             screensavers = videos,
-            screensaverOn = idleAllowed && local.idle && videos.isNotEmpty(),
+            screensaverOn = idleAllowed && local.idle && videos.isNotEmpty() && !lowBattery,
             deviceName = (session as? SessionState.Paired)?.deviceName,
         )
     }

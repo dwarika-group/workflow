@@ -161,8 +161,8 @@ The **Vitals** tab in **Preview device** shows the paired phone's state, updated
 | **Direction**   | Where the screen faces, such as _90° E_   |
 | **Widget**      | **Clock**, **Camera** or **Screensaver**  |
 | **Clock**       | The phone's date and time                 |
-| **Queue**       | Check-ins waiting to be sent              |
 | **Sync**        | **Accurate**, **Ahead** or **Behind**     |
+| **Queue**       | Check-ins waiting to be sent              |
 | **Network**     | Wi-Fi, mobile data or Ethernet, with bars |
 | **Speed**       | Network speed in Mbps                     |
 | **Address**     | The phone's IP address                    |

@@ -3,7 +3,7 @@ package com.workflow.device.ui.main
 import androidx.annotation.DrawableRes
 import androidx.camera.core.ImageAnalysis
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ enum class ViewfinderIcon(@DrawableRes val drawable: Int) {
     HAND(R.drawable.ic_hand),
     FACE_OFF(R.drawable.ic_face_off),
     GPS(R.drawable.ic_gps_searching),
+    CAMERA_OFF(R.drawable.ic_camera_off),
 }
 
 data class GlowLayer(val width: Float, val blur: Float, val alpha: Float)
@@ -177,25 +179,37 @@ fun Viewfinder(
                     .background(Black.copy(alpha = ViewfinderDefaults.BACKDROP_ALPHA)),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(targetState = shownIcon, animationSpec = fade, label = "viewfinder-widget") { mark ->
-                    if (mark != null) {
-                        val pop = remember(mark) { Animatable(POP_FROM) }
-                        LaunchedEffect(mark) {
-                            pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                AnimatedContent(
+                    targetState = shownIcon,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        val fadeOutMillis = ViewfinderDefaults.FADE_MILLIS
+                        (fadeIn(tween(fadeOutMillis, delayMillis = fadeOutMillis)) togetherWith fadeOut(tween(fadeOutMillis)))
+                            .using(null)
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "viewfinder-widget",
+                ) { mark ->
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        if (mark != null) {
+                            val pop = remember(mark) { Animatable(POP_FROM) }
+                            LaunchedEffect(mark) {
+                                pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                            }
+                            Icon(
+                                painter = painterResource(mark.drawable),
+                                contentDescription = null,
+                                tint = border,
+                                modifier = Modifier
+                                    .size(side * ViewfinderDefaults.ICON_FRACTION)
+                                    .graphicsLayer {
+                                        scaleX = pop.value
+                                        scaleY = pop.value
+                                    },
+                            )
+                        } else {
+                            ClockFace(side = side, time = shownClock.orEmpty(), date = shownDate, deviceName = shownName, color = border)
                         }
-                        Icon(
-                            painter = painterResource(mark.drawable),
-                            contentDescription = null,
-                            tint = border,
-                            modifier = Modifier
-                                .size(side * ViewfinderDefaults.ICON_FRACTION)
-                                .graphicsLayer {
-                                    scaleX = pop.value
-                                    scaleY = pop.value
-                                },
-                        )
-                    } else {
-                        ClockFace(side = side, time = shownClock.orEmpty(), date = shownDate, deviceName = shownName, color = border)
                     }
                 }
             }

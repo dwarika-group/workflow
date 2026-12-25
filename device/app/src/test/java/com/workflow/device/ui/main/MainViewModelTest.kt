@@ -50,6 +50,8 @@ import com.workflow.device.domain.pairing.PairDeviceUseCase
 import com.workflow.device.domain.pairing.PairingPayload
 import com.workflow.device.domain.pairing.PairingResult
 import com.workflow.device.domain.screensaver.ScreensaverSource
+import com.workflow.device.domain.system.BatterySource
+import com.workflow.device.domain.system.BatteryState
 import com.workflow.device.domain.session.SessionSource
 import com.workflow.device.domain.session.SessionState
 import com.workflow.device.domain.system.AppPermission
@@ -67,6 +69,7 @@ class MainViewModelTest {
     private val session = MutableStateFlow<SessionState>(SessionState.Unpaired(null))
     private val place = MutableStateFlow<PositionState>(PositionState.Locked(0.0))
     private val videos = MutableStateFlow(listOf("/sv1.mp4", "/sv2.mp4"))
+    private val battery = MutableStateFlow(BatteryState(percent = 80, charging = false))
     private var missing = emptyList<AppPermission>()
     private var pairingResult: PairingResult = PairingResult.Paired("Front Gate")
     private val pairingCalls = mutableListOf<PairingPayload>()
@@ -167,6 +170,9 @@ class MainViewModelTest {
         screensavers = object : ScreensaverSource {
             override val videos: StateFlow<List<String>> = this@MainViewModelTest.videos
         },
+        battery = object : BatterySource {
+            override val state: StateFlow<BatteryState> = this@MainViewModelTest.battery
+        },
         kioskView = object : KioskViewSink {
             override fun publish(view: KioskView) {
                 views += view
@@ -209,6 +215,20 @@ class MainViewModelTest {
         advanceTimeBy(2)
         assertTrue(vm.state.value.screensaverOn)
         assertEquals(listOf("/sv1.mp4", "/sv2.mp4"), vm.state.value.screensavers)
+    }
+
+    @Test
+    fun lowBatteryKeepsScreensaverOff() = test { vm ->
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk", "UTC")
+        runCurrent()
+        advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() + 1)
+        assertTrue(vm.state.value.screensaverOn)
+        battery.value = BatteryState(percent = 20, charging = false)
+        runCurrent()
+        assertFalse(vm.state.value.screensaverOn)
+        battery.value = BatteryState(percent = 20, charging = true)
+        runCurrent()
+        assertTrue(vm.state.value.screensaverOn)
     }
 
     @Test

@@ -93,7 +93,7 @@ fun MainScreen(
     }
     val batteryState by battery.state.collectAsStateWithLifecycle(initialValue = null)
     val batteryPercent = batteryState?.percent
-    val lowBattery = batteryState?.charging == false && batteryPercent?.let { it < LOW_BATTERY_PERCENT } == true
+    val lowBattery = batteryState?.low == true
     val lowBatteryText = stringResource(R.string.message_low_battery)
     val lowBatterySpeech = stringResource(R.string.speech_low_battery)
     val currentMessage by rememberUpdatedState(state.message)
@@ -218,12 +218,13 @@ fun MainScreen(
                 is KioskMessage.AlreadyRecorded -> ViewfinderIcon.HAND
                 KioskMessage.NotRecognised, KioskMessage.NotLive -> ViewfinderIcon.FACE_OFF
                 KioskMessage.WaitingForGps -> ViewfinderIcon.GPS
+                KioskMessage.CameraFailed -> ViewfinderIcon.CAMERA_OFF
                 else -> null
             },
             date = date,
             deviceName = state.deviceName,
             clock = time.takeIf {
-                state.message is KioskMessage.PermissionsMissing || state.message == KioskMessage.CameraFailed ||
+                state.message is KioskMessage.PermissionsMissing ||
                     (state.mode == KioskMode.ATTENDANCE && state.cameraOn && state.message != KioskMessage.CameraFailed && !state.faceInView)
             },
             onCameraStarted = viewModel::onCameraStarted,
@@ -279,7 +280,7 @@ fun MainScreen(
             exit = slideOutVertically(tween(SNACKBAR_OUT_MILLIS, easing = FastOutLinearInEasing)) { it + below },
         ) {
             MessageSnackbar(
-                item = SnackbarItem(lowBatteryText, if ((batteryPercent ?: 0) < CRITICAL_BATTERY_PERCENT) Tone.ERROR else Tone.WARNING),
+                item = SnackbarItem(lowBatteryText, if (batteryState?.critical == true) Tone.ERROR else Tone.WARNING),
                 onPermissionAction = viewModel::onPermissionAction,
                 onConfirm = viewModel::onConfirmSetup,
             )
@@ -294,7 +295,5 @@ private const val SNACKBAR_IN_MILLIS = 460
 private const val SNACKBAR_OUT_MILLIS = 220
 private val SNACKBAR_BOTTOM = 24.dp
 private val BATTERY_ROOM = 70.dp
-private const val LOW_BATTERY_PERCENT = 25
-private const val CRITICAL_BATTERY_PERCENT = 10
 private const val LOW_BATTERY_REPEAT_MILLIS = 60_000L
 private val SnackbarRise = CubicBezierEasing(0.34f, 1.25f, 0.64f, 1f)

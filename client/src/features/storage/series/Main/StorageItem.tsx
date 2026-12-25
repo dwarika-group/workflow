@@ -3,6 +3,7 @@ import { formatStorageBytes } from '@shared/storage-limits';
 import { ContentCard, formatShortDate } from 'components';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { isReceivedStorageFile, storageStatusLabel } from 'features/storage/layout/Main/StorageLayout.model';
+import { stepColorLabel } from 'utils/stepColors';
 import { storageMimeIcon } from './StorageItem.model';
 import type { StorageItemProps } from './StorageItem.types';
 
@@ -17,7 +18,12 @@ export default memo(function StorageItem({ record, isMenuOpen, index, pending, o
         <ContentCard
             id={record.id}
             index={index}
-            leading={{ kind: 'avatar', icon, color: received ? null : record.color }}
+            leading={{
+                kind: 'avatar',
+                icon,
+                color: received ? null : record.color,
+                tooltip: received ? undefined : stepColorLabel(record.color),
+            }}
             primaryText={record.name}
             secondaryText={received ? (owner?.name ?? '') : formatStorageBytes(record.size)}
             isMenuOpen={isMenuOpen}

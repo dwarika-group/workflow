@@ -17,5 +17,8 @@ export const STEP_COLOR_PICKER_OPTIONS: StepColorOption[] = [
     ...STEP_COLOR_OPTIONS,
 ];
 
+export const stepColorLabel = (color: string | null | undefined): string | undefined =>
+    color ? STEP_COLOR_OPTIONS.find(({ value }) => value.toLowerCase() === color.toLowerCase())?.label : undefined;
+
 export const toPickerColor = (color: string | null): string => color ?? STEP_COLOR_DEFAULT_VALUE;
 export const fromPickerColor = (value: string): string | null => (value === STEP_COLOR_DEFAULT_VALUE ? null : value);

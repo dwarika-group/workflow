@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { markerColorOf, markerItems } from 'features/storage/record/Main/StorageItemRecord.model';
-import { STEP_COLOR_OPTIONS } from 'utils/stepColors';
+import { STEP_COLOR_OPTIONS, stepColorLabel } from 'utils/stepColors';
 
 describe('storage marker menu', () => {
     it('offers Default and every step colour with its swatch', () => {
@@ -24,5 +24,11 @@ describe('storage marker menu', () => {
         expect(markerColorOf(first!.id)).toBeNull();
         expect(markerColorOf(second!.id)).toBe(STEP_COLOR_OPTIONS[0]!.value);
         expect(markerColorOf('rename')).toBeUndefined();
+    });
+
+    it('names the marker by its full code for the avatar tooltip', () => {
+        expect(stepColorLabel(STEP_COLOR_OPTIONS[99]!.value)).toBe('C-100');
+        expect(stepColorLabel(STEP_COLOR_OPTIONS[99]!.value.toLowerCase())).toBe('C-100');
+        expect(stepColorLabel(null)).toBeUndefined();
     });
 });

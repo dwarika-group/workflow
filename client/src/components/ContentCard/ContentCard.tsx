@@ -194,15 +194,17 @@ export const ContentCard = memo(
                                         </Avatar>
                                     </PresenceBadge>
                                 ) : (
-                                    <Avatar
-                                        sx={{
-                                            ...AVATAR_SX,
-                                            ...(leading.color ? { bgcolor: leading.color } : {}),
-                                            cursor: 'default',
-                                        }}
-                                    >
-                                        {leading.icon}
-                                    </Avatar>
+                                    <Tooltip title={leading.tooltip ?? ''} enterDelay={300}>
+                                        <Avatar
+                                            sx={{
+                                                ...AVATAR_SX,
+                                                ...(leading.color ? { bgcolor: leading.color } : {}),
+                                                cursor: 'default',
+                                            }}
+                                        >
+                                            {leading.icon}
+                                        </Avatar>
+                                    </Tooltip>
                                 ))}
                             {leading?.kind === 'checkbox' && <CardCheckbox {...leading} />}
                             <Box

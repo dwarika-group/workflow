@@ -109,6 +109,7 @@ Turn on **Public Link** in the **Settings** section of the **Share file** form. 
 Select **Marker**, under **Preview** in the menu, to open a list of colours, then pick one. The list scrolls when it doesn't fit. The circle behind the file's icon takes that colour, so you can spot and group files at a glance.
 
 - The colours are the same as for blueprint steps, numbered **C-1** to **C-250**, with **Default** at the top. The current colour is highlighted in the list.
+- Hover over a marked file's circle to see its code, such as **C-100**.
 - Pick **Default** to take the marker off. The circle goes back to the app's own colour.
 - A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Marker will be changed_. Tap **Undo** to keep the old colour.
 - The marker is yours only. People you share the file with don't see it.

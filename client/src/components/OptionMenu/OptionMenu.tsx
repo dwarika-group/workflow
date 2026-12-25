@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRightTwoTone';
 import {
+    Box,
     CircularProgress,
     Popover,
     MenuList,
@@ -144,6 +145,7 @@ export default function OptionMenu({
                             <MenuItem
                                 key={item.id}
                                 disabled={disabled}
+                                selected={item.selected}
                                 role={item.radio === undefined ? undefined : 'menuitemradio'}
                                 aria-checked={item.radio}
                                 aria-haspopup={item.items ? 'menu' : undefined}
@@ -203,6 +205,12 @@ export default function OptionMenu({
                                                 void selectItem(item);
                                             }}
                                             sx={{ ml: '-10px' }}
+                                        />
+                                    </ListItemIcon>
+                                ) : item.swatch ? (
+                                    <ListItemIcon aria-hidden="true">
+                                        <Box
+                                            sx={{ width: 20, height: 20, borderRadius: '50%', bgcolor: item.swatch }}
                                         />
                                     </ListItemIcon>
                                 ) : item.icon ? (

@@ -9,6 +9,7 @@ import {
     RENAME_ITEM,
     SHARE_ITEM,
     STORAGE_ITEM_GRID_MIN,
+    markerColorOf,
 } from './StorageItemRecord.model';
 import { useStorageItemRecordViewModel } from './StorageItemRecord.viewmodel';
 
@@ -20,6 +21,7 @@ export default function StorageItemRecord({
     onRename,
     onDownload,
     onShare,
+    onMarker,
     onRemove,
     hasNextPage,
     onReachedEnd,
@@ -69,6 +71,8 @@ export default function StorageItemRecord({
                     if (item.id === RENAME_ITEM.id) onRename(id);
                     if (item.id === SHARE_ITEM.id) onShare(id);
                     if (item.id === REMOVE_ITEM.id) confirm.open({ id });
+                    const marker = markerColorOf(item.id);
+                    if (marker !== undefined) onMarker(id, marker);
                 }}
             />
             <VirtualizedGrid

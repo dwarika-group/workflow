@@ -6,7 +6,15 @@ import type { StorageItemData } from 'features/storage/series/Main/StorageItem.t
 import { isReceivedStorageFile } from 'features/storage/layout/Main/StorageLayout.model';
 import type { StorageTabId } from 'features/storage/layout/Main/StorageLayout.model';
 import { previewKindOf } from 'providers/PreviewProvider';
-import { DOWNLOAD_ITEM, PREVIEW_ITEM, REMOVE_ITEM, RENAME_ITEM, SHARE_ITEM } from './StorageItemRecord.model';
+import {
+    DOWNLOAD_ITEM,
+    MARKER_ITEM,
+    PREVIEW_ITEM,
+    REMOVE_ITEM,
+    RENAME_ITEM,
+    SHARE_ITEM,
+    markerItems,
+} from './StorageItemRecord.model';
 import type { PendingConfirm } from './StorageItemRecord.types';
 
 export function useStorageItemRecordViewModel(
@@ -39,6 +47,7 @@ export function useStorageItemRecordViewModel(
                   { ...RENAME_ITEM, disabled: isPending },
                   download,
                   { ...SHARE_ITEM, disabled: isPending },
+                  { ...MARKER_ITEM, disabled: isPending, items: markerItems(target.color) },
                   { ...REMOVE_ITEM, disabled: isPending },
               ]
             : [...preview, download];

@@ -1133,6 +1133,7 @@ model StorageFile {
     data String
     name String @db.VarChar(100)
     mime String @db.VarChar(100)
+    color String? @db.VarChar(7)
     size Int
     public Boolean @default(false)
     created_at DateTime @default(now())
@@ -1144,6 +1145,7 @@ model StorageFile {
     @@index([data])
     @@index([name])
     @@index([mime])
+    @@index([color])
     @@index([size])
     @@index([public])
     @@index([created_at, id])

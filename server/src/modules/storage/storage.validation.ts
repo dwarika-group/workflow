@@ -26,6 +26,11 @@ const modifySchema = z
     .object({
         name: z.string().trim().min(1).max(STORAGE_NAME_MAX).optional(),
         public: z.boolean().optional(),
+        color: z
+            .string()
+            .regex(/^#[0-9A-Fa-f]{6}$/)
+            .nullable()
+            .optional(),
         recipient_ids: z.array(z.string().cuid()).optional(),
     })
     .strict()

@@ -25,6 +25,7 @@ interface GetListParams {
 export interface StorageModifyPayload {
     name?: string;
     public?: boolean;
+    color?: string | null;
     recipient_ids?: string[];
 }
 

@@ -183,10 +183,26 @@ export const ContentCard = memo(
                             {leading?.kind === 'avatar' &&
                                 (leading.presence ? (
                                     <PresenceBadge presence={leading.presence}>
-                                        <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
+                                        <Avatar
+                                            sx={{
+                                                ...AVATAR_SX,
+                                                ...(leading.color ? { bgcolor: leading.color } : {}),
+                                                cursor: 'default',
+                                            }}
+                                        >
+                                            {leading.icon}
+                                        </Avatar>
                                     </PresenceBadge>
                                 ) : (
-                                    <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
+                                    <Avatar
+                                        sx={{
+                                            ...AVATAR_SX,
+                                            ...(leading.color ? { bgcolor: leading.color } : {}),
+                                            cursor: 'default',
+                                        }}
+                                    >
+                                        {leading.icon}
+                                    </Avatar>
                                 ))}
                             {leading?.kind === 'checkbox' && <CardCheckbox {...leading} />}
                             <Box

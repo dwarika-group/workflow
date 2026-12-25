@@ -32,6 +32,7 @@ export default function StorageLayout() {
         handleRename,
         handleRenameSave,
         handleShare,
+        handleMarker,
         handleShareSave,
         handleRemove,
         handleDownload,
@@ -124,6 +125,7 @@ export default function StorageLayout() {
                     onRename={handleRename}
                     onDownload={handleDownload}
                     onShare={handleShare}
+                    onMarker={handleMarker}
                     onRemove={handleRemove}
                     hasNextPage={tabHasNext}
                     onReachedEnd={handleReachedEnd}

@@ -35,6 +35,7 @@ export const STORAGE_FILE_SELECT = {
     employee_id: true,
     name: true,
     mime: true,
+    color: true,
     size: true,
     public: true,
     recipients: {

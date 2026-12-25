@@ -17,7 +17,7 @@ export default memo(function StorageItem({ record, isMenuOpen, index, pending, o
         <ContentCard
             id={record.id}
             index={index}
-            leading={{ kind: 'avatar', icon }}
+            leading={{ kind: 'avatar', icon, color: received ? null : record.color }}
             primaryText={record.name}
             secondaryText={received ? (owner?.name ?? '') : formatStorageBytes(record.size)}
             isMenuOpen={isMenuOpen}

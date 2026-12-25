@@ -8,6 +8,7 @@ export const shapeStorageFile = (row: StorageFileRow) => ({
     name: row.name,
     size: row.size,
     mime: row.mime,
+    color: row.color,
     public: row.public,
     recipient_ids: row.recipients.map((recipient) => recipient.recipient_id),
     created_at: row.created_at,

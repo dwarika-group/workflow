@@ -9,6 +9,7 @@ export interface StorageItemRecordProps {
     onRename: (id: string) => void;
     onDownload: (id: string) => Promise<void>;
     onShare: (id: string) => void;
+    onMarker: (id: string, color: string | null) => void;
     onRemove: (id: string) => void;
     hasNextPage?: boolean;
     onReachedEnd?: () => Promise<void> | void;

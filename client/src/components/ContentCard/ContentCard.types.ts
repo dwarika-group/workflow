@@ -9,7 +9,7 @@ type CardAnimation = 'fadeUp' | 'none';
 
 export type ContentCardLeading =
     | { kind: 'employee'; employeeId: string | undefined; avatarUrl?: string }
-    | { kind: 'avatar'; icon: ReactNode; presence?: PresenceDetails }
+    | { kind: 'avatar'; icon: ReactNode; presence?: PresenceDetails; color?: string | null }
     | {
           kind: 'checkbox';
           checked: boolean;

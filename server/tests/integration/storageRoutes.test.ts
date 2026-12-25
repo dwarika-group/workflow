@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { STEP_COLOR_VALUES } from 'util/stepColors';
 import path from 'path';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -302,6 +303,23 @@ describe('storage lists and search', () => {
         expect(await searchOf(recipient, 'tab=received&q=received')).toEqual([brochure.id, holiday.id]);
         expect(await searchOf(recipient, 'tab=received&q=shared')).toEqual([]);
     });
+
+    it('finds files by marker number or full code, alongside name matches', async () => {
+        const owner = await signin('storage marker search owner');
+        const recipient = await signin('storage marker search recipient');
+        const marked = await uploadOne(owner, 'marked.pdf');
+        const named = await uploadOne(owner, 'report 250.pdf');
+        await uploadOne(owner, 'other.pdf');
+        await owner.call('PUT', `/${marked.id}/modify`, { color: STEP_COLOR_VALUES[249] });
+        await share(owner, marked.id, [recipient.employee.id]);
+
+        expect(await searchOf(owner, 'tab=owned&q=c-250')).toEqual([marked.id]);
+        expect(await searchOf(owner, 'tab=owned&q=C-250')).toEqual([marked.id]);
+        expect((await searchOf(owner, 'tab=owned&q=250')).sort()).toEqual([marked.id, named.id].sort());
+        expect(await searchOf(owner, 'tab=owned&q=c-249')).toEqual([]);
+        expect(await searchOf(owner, 'tab=owned&q=c-251')).toEqual([]);
+        expect(await searchOf(recipient, 'tab=received&q=c-250')).toEqual([]);
+    });
 });
 
 describe('storage modify and show', () => {
@@ -329,6 +347,29 @@ describe('storage modify and show', () => {
         expect(shown.data).toMatchObject({ id: file.id, name: 'final.pdf', suspended: false });
         expect(shown.data).not.toHaveProperty('public');
         expect(shown.data).not.toHaveProperty('recipient_ids');
+    });
+
+    it('sets and clears the marker for the owner only and keeps it from recipients', async () => {
+        const owner = await signin('storage marker owner');
+        const recipient = await signin('storage marker recipient');
+        const file = await uploadOne(owner, 'marked.pdf');
+        expect(file).toMatchObject({ color: null });
+        await share(owner, file.id, [recipient.employee.id]);
+
+        const marked = await owner.call('PUT', `/${file.id}/modify`, { color: '#00A8FA' });
+        expect(marked.status).toBe(200);
+        expect((await json<StoredRow>(marked)).data).toMatchObject({ color: '#00A8FA', name: 'marked.pdf' });
+
+        const bad = await owner.call('PUT', `/${file.id}/modify`, { color: 'blue' });
+        expect(bad.status).toBe(422);
+        const byRecipient = await recipient.call('PUT', `/${file.id}/modify`, { color: '#B5005E' });
+        expect(byRecipient.status).toBe(403);
+
+        const shown = await json<StoredRow>(await recipient.call('GET', `/${file.id}/show`));
+        expect(shown.data).not.toHaveProperty('color');
+
+        const cleared = await owner.call('PUT', `/${file.id}/modify`, { color: null });
+        expect((await json<StoredRow>(cleared)).data).toMatchObject({ color: null });
     });
 
     it('refuses sharing with yourself or a deactivated employee', async () => {

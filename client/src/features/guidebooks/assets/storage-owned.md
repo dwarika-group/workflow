@@ -29,6 +29,7 @@ Each card on **Owned** has an options menu:
 | **Rename**   | Always                 | Storage on    |
 | **Download** | Always                 | Storage on    |
 | **Share**    | Always                 | Storage on    |
+| **Marker**   | Always                 | Storage on    |
 | **Remove**   | Always                 | Storage on    |
 
 Who can do what:
@@ -103,13 +104,22 @@ Turn on **Public Link** in the **Settings** section of the **Share file** form. 
 - Anyone with the link can download the file, even without signing in.
 - Turn **Public Link** off to stop the link working. Turning it on again brings the same link back.
 
-## 3.5 Remove
+## 3.5 Marker
+
+Select **Marker** to open a list of colours, then pick one. The circle behind the file's icon takes that colour, so you can spot and group files at a glance.
+
+- The colours are the same as for blueprint steps, numbered **C-1** to **C-250**, with **Default** at the top. The current colour is highlighted in the list.
+- Pick **Default** to take the marker off. The circle goes back to the app's own colour.
+- A **{{UNDO_SECONDS}}-second undo window** opens with the notice _Marker will be changed_. Tap **Undo** to keep the old colour.
+- The marker is yours only. People you share the file with don't see it.
+
+## 3.6 Remove
 
 Select **Remove** and confirm with **Yes** in the dialog (_Do you really want to remove this file?_).
 
 A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File will be removed_. Tap **Undo** to bring the card back. When the window closes, the file is removed for good, for you and for everyone it was shared with. Its space is freed at once.
 
-## 3.6 Preview
+## 3.7 Preview
 
 Select **Preview** to open the file inside the app. It shows only for files the app can open, such as photos, videos, audio, PDFs, Office files, text, code and notebooks.
 
@@ -133,6 +143,6 @@ Type up to 50 characters in **Search owned files…** and press **Enter**. The r
 
 A record appears if any word or quoted phrase matches one of its searchable fields. Use double quotes to keep a phrase together, as in **"quarterly report" pdf**. An unclosed quote groups the rest of the query, and empty quotes are ignored.
 
-Search by file name, file type, upload date or people. On **Owned**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private**, **Shared** or **Public** to find files by their status chip. Date terms include weekday, day of the month, month name, month number and year.
+Search by file name, file type, upload date or people. On **Owned**, people are the colleagues you shared the file with, matched by name, designation or department. Type **Private**, **Shared** or **Public** to find files by their status chip. To find files by marker, type its number, such as **20**, or its full code, such as **C-20**. Either way, files whose name or date also matches **20** show up too. Date terms include weekday, day of the month, month name, month number and year.
 
 Use the arrow in the search bar to switch between **Newest** and **Oldest** for the list and search results. The app remembers your choice. Files are ordered by the date they were uploaded.

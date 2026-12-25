@@ -4,6 +4,8 @@ export interface OptionMenuItem {
     id: string;
     label: string;
     icon?: ElementType;
+    swatch?: string;
+    selected?: boolean;
     color?: 'error' | 'warning' | 'success' | 'inherit';
     disabled?: boolean;
     loading?: boolean;

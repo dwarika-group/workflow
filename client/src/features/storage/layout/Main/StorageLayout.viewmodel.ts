@@ -467,6 +467,18 @@ export function useStorageLayoutViewModel() {
         );
     };
 
+    const handleMarker = (id: string, color: string | null) => {
+        const target = findOwnedFile(id);
+        if (!target || (target.color ?? null) === color) return;
+        commitModify(
+            id,
+            { color },
+            (file) => ({ ...file, color }),
+            { message: 'Marker will be changed', failure: 'Failed to change marker' },
+            () => undefined,
+        );
+    };
+
     const handleShare = (id: string) => {
         const target = findOwnedFile(id);
         if (target) shareDialog.open({ fileId: id, file: target, draft: null });
@@ -571,6 +583,7 @@ export function useStorageLayoutViewModel() {
         pendingAddIds: lockedIds,
         handleRename,
         handleRenameSave,
+        handleMarker,
         handleShare,
         handleShareSave,
         handleRemove,

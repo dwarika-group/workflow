@@ -131,6 +131,7 @@ export const modifyStorageFile = async (
     const saved = await updateStorageFileRow(id, employeeId, {
         name: body.name,
         public: body.public,
+        color: body.color,
         recipient_ids: recipientIds,
     });
     if (saved.status === 'missing') throw err(GONE_FILE, 404);

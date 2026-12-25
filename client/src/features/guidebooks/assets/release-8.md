@@ -12,6 +12,8 @@
 - Previewing a Storage file opens it inside the app with no options menu. Use **Download** on the card to save it.
 - If the owner's Storage is switched off or the owner is deactivated, their shared files turn grey, show **Unavailable** and their public links stop working. Nothing is deleted, and it all works again when Storage is switched back on.
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
+- On **Owned**, a file's menu has **Marker**, a list of the blueprint step colours **C-1** to **C-250** plus **Default**. The chosen colour fills the circle behind the file's icon, only you see it, and it can be undone.
+- Find marked files by typing the marker's number, such as **20**, or its full code, such as **C-20**.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
 - In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. Turning on **System Owner** keeps the size already chosen.
 - An employee with Storage switched on shows a ring next to the profile photo in Preview and Modify, with the space used out of their size, such as _0.7/2 GB_. It turns red when no space is left. Your own ring updates as soon as an upload or removal finishes, on every device, and a new Storage size shows on the ring straight away, even while it can still be undone.

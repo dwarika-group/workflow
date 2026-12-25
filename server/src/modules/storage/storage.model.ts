@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from 'config/database.config';
 import { CLOUD_STORAGE_MAX, TIMEZONE } from 'config/env.config';
 import { anySearchTermSql, searchIndexedDateSql, searchPersonSql } from 'util/searchSql';
+import { stepColorForTerm } from 'util/stepColors';
 import { storageBytes } from 'util/storageLimits';
 import { STORAGE_FILE_SELECT, STORAGE_QUOTA_SELECT, storageAccessSelect } from './storage.constants';
 import type { StorageUpload } from './storage.storage';
@@ -54,6 +55,7 @@ const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) =
             : Prisma.sql`file.employee_id IN (
                 SELECT employee.id FROM "Employee" employee WHERE ${searchPersonSql(Prisma.sql`employee`, pattern)}
             )`;
+    const marker = stepColorForTerm(term);
     const hasRecipients = Prisma.sql`EXISTS (SELECT 1 FROM "StorageFileRecipient" recipient WHERE recipient.file_id = file.id)`;
     return Prisma.sql`(
         lower(file.name) LIKE ${pattern}
@@ -64,6 +66,7 @@ const matchesTerm = (tab: ListQuery['tab']) => (term: string, pattern: string) =
         ${tab === 'owned' && 'shared'.includes(term) ? Prisma.sql`OR (NOT file.public AND ${hasRecipients})` : Prisma.empty}
         ${tab === 'owned' && 'private'.includes(term) ? Prisma.sql`OR (NOT file.public AND NOT ${hasRecipients})` : Prisma.empty}
         ${tab === 'received' && 'received'.includes(term) ? Prisma.sql`OR TRUE` : Prisma.empty}
+        ${tab === 'owned' && marker ? Prisma.sql`OR file.color = ${marker}` : Prisma.empty}
     )`;
 };
 
@@ -127,7 +130,12 @@ export type StorageUpdateWrite =
 export const updateStorageFileRow = (
     id: string,
     employeeId: string,
-    { name, public: isPublic, recipient_ids }: { name?: string; public?: boolean; recipient_ids?: string[] },
+    {
+        name,
+        public: isPublic,
+        color,
+        recipient_ids,
+    }: { name?: string; public?: boolean; color?: string | null; recipient_ids?: string[] },
 ): Promise<StorageUpdateWrite> =>
     prisma.$transaction(async (tx): Promise<StorageUpdateWrite> => {
         const [locked] = await tx.$queryRaw<
@@ -158,6 +166,7 @@ export const updateStorageFileRow = (
             data: {
                 ...(name !== undefined ? { name } : {}),
                 ...(isPublic !== undefined ? { public: isPublic } : {}),
+                ...(color !== undefined ? { color } : {}),
                 updated_at: new Date(),
             },
             select: STORAGE_FILE_SELECT,

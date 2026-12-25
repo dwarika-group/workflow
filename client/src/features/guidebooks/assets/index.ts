@@ -43,7 +43,7 @@ const guides: GuideDefinition[] = [
         key: 'tips',
         title: 'Tips',
         description:
-            'Clear cached files in Chrome while keeping your sign-in and site data, change the display theme on Android, and install the attendance app.',
+            'Clear cached files in Chrome while keeping your sign-in and site data, change the display theme on Android, install the attendance app, and see why right-click shows no menu.',
         date: '23-12-2026',
         file: 'tips.md',
         type: 'basics',
@@ -145,7 +145,7 @@ const guides: GuideDefinition[] = [
             'Store files in the new Storage module, preview Office, code and notebook files, set up faces on attendance devices and check their live vitals.',
         date: '25-12-2026',
         file: 'release-8.md',
-        changes: 86,
+        changes: 88,
         type: 'changelog',
     },
     {

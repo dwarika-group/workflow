@@ -33,3 +33,10 @@ The attendance app is downloaded from the app rather than from the Play Store, s
 4. Go back and select **Install**.
 
 [Android Help on installing apps](https://support.google.com/android/answer/9457058).
+
+# Chapter 4 — Right-Click and Long-Press
+
+Right-clicking anywhere in the app, or long-pressing on a phone, doesn't open the browser's menu. Use the app's own buttons and menus instead.
+
+- Text fields still open the browser's menu, so you can paste, select and fix spelling as usual. This covers every field, the search box and your note.
+- Copying still works with **Ctrl** + **C**, or **⌘** + **C** on a Mac.

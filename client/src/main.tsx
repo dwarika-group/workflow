@@ -4,6 +4,7 @@ import './utils/dayjs';
 import { StrictMode, Suspense, lazy, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { blockContextMenu } from 'utils/contextMenu';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import GlobalStyles from '@mui/material/GlobalStyles';
@@ -231,6 +232,8 @@ if (!publicFormRoute && /Android/i.test(navigator.userAgent)) {
     if (viewport) viewport.content += ', viewport-fit=cover';
     document.documentElement.style.setProperty('--navigation-safe-area-inset', 'env(safe-area-inset-bottom, 0px)');
 }
+
+blockContextMenu();
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

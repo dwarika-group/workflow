@@ -52,6 +52,8 @@
 
 ### Changed
 
+- Right-clicking or long-pressing anywhere in the app no longer opens the browser's menu. Text fields still open it, so pasting works as before.
+- Attendance device log lines read like the old hardware's, for example _2026-12-26T09:14:02 @ Debug -> DeviceSocket.connect(): Socket connected_, and show the same text in Android Studio and **Logcat**.
 - The **License** guide now lists the file preview libraries, every library of the attendance Device app, its face recognition models, and its font and sounds.
 - In Broadcasts, **Scheduled** and **Sent** load, search and scroll their own pages separately.
 - **Modify** menu items in Employees, Devices, Performance, Blueprints, Projects and Timetables have a new icon.

@@ -116,7 +116,12 @@ export default memo(function MainDrawerLayout({
                                 </ListItemIcon>
                                 <ListItemText primary={item.label} />
                                 {item.id === 'STORAGE' && user?.storage && (
-                                    <Chip size="small" color="primary" label={storageUsageLabel(user.storage)} />
+                                    <Chip
+                                        size="small"
+                                        color="primary"
+                                        variant="outlined"
+                                        label={storageUsageLabel(user.storage)}
+                                    />
                                 )}
                             </ListItemButton>
                         </ListItem>

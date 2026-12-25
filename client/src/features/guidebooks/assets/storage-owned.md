@@ -17,7 +17,7 @@ Each card shows:
 - the **date chip**, with the day the file was uploaded;
 - the **status chip**, which reads _Private_ when nobody else can open the file, _Shared_ once you share it with a colleague, and _Public_ while its public link is on.
 
-**Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not.
+**Your storage limit** is set by an admin in Employees (3.10), and it can never be more than the organisation maximum. Every file you upload counts towards it. Files shared with you do not. The **Storage** item in the menu shows how much you've used out of it, such as _0.7/2 GB_.
 
 The lists update live. When you upload, rename, share or remove a file, or when a colleague shares a file with you, your screen changes without a refresh. An empty **Owned** tab reads **Nothing here yet** and _Tap + or drop files to upload_.
 
@@ -44,7 +44,7 @@ Who can do what:
 
 ## 2.1 Choosing Files
 
-Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. A **Drop files to upload** frame shows while you drag. Folders cannot be dropped.
+Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. A **Drop files to upload** frame shows while you drag, over a blurred view of the tab. Folders cannot be dropped.
 
 - You can upload up to **10 files** at once.
 - Each file can be up to **1 GB**.

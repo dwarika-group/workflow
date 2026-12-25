@@ -2,6 +2,11 @@ import { STORAGE_GB } from '@shared/storage-limits';
 import { CLOUD_STORAGE_MAX } from 'config/env';
 import type { Permission, StorageSummary } from 'providers/AuthProvider';
 
+const storageGb = (bytes: number) => Number((bytes / STORAGE_GB).toFixed(1));
+
+export const storageUsageLabel = ({ used, limit }: StorageSummary): string =>
+    `${storageGb(used)}/${storageGb(limit)} GB`;
+
 export const storageForPermissions = (
     storage: StorageSummary | undefined,
     permissions: Permission[] | undefined,

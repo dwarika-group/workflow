@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import {
     Box,
+    Chip,
     Drawer,
     List,
     ListItem,
@@ -18,6 +19,7 @@ import BuildIcon from '@mui/icons-material/BuildCircleTwoTone';
 import LockIcon from '@mui/icons-material/LockTwoTone';
 import ChangePinIcon from '@mui/icons-material/PasswordTwoTone';
 import RemovePinIcon from '@mui/icons-material/LockOpenTwoTone';
+import { storageUsageLabel } from 'providers/EmployeeProvider/employeeStorage';
 import { getBuildNumber } from 'config/build';
 import { useIsDesktop } from 'hooks/useResponsive';
 import { useAuthContext, useMyPermissions, hasModuleAccess } from 'providers/AuthProvider';
@@ -113,6 +115,9 @@ export default memo(function MainDrawerLayout({
                                     <item.icon />
                                 </ListItemIcon>
                                 <ListItemText primary={item.label} />
+                                {item.id === 'STORAGE' && user?.storage && (
+                                    <Chip size="small" color="primary" label={storageUsageLabel(user.storage)} />
+                                )}
                             </ListItemButton>
                         </ListItem>
                     </Box>

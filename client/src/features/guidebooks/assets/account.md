@@ -294,6 +294,7 @@ Tap into the text area and type. It shows **Take a note...** while it is empty.
 - There is no save button.
 - If you change the note on another device or tab, the new text appears here automatically.
 - If that change arrives while you are typing, your draft stays in the editor.
+- Files can't be dropped into the note. Dragging one over it shows a blocked cursor, and dropped text still goes in.
 
 Formatting is explained in the Note guide.
 

@@ -68,7 +68,6 @@ export function useEmployeeDialogViewModel({
     mode,
     employeeId,
     initialData,
-    storage,
     initialAvatarFile,
     initialRecordFiles,
     is_owner = false,
@@ -82,7 +81,6 @@ export function useEmployeeDialogViewModel({
     const isView = frozenMode === 'view';
     const authUser = useOptionalAuthContext()?.user;
     const ownerId = authUser?.id ?? null;
-    const employeeStorage = storage;
     const maxStorageGb = CLOUD_STORAGE_MAX;
     const storageAmountOptions = useMemo(() => storageAmountChoices(maxStorageGb), [maxStorageGb]);
     const { enqueue } = useToastContext();
@@ -859,7 +857,6 @@ export function useEmployeeDialogViewModel({
         setPermissionType,
         setPermissionAmount,
         maxStorageGb,
-        employeeStorage,
         storageAmountOptions,
         handleConfirm,
         profileAvatarSrc,

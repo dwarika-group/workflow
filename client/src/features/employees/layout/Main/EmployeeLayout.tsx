@@ -65,7 +65,6 @@ export default function EmployeeLayout() {
                                 mode={instance.mode}
                                 employeeId={instance.item?.id}
                                 initialData={live.initialData}
-                                storage={live.storage}
                                 initialAvatarFile={instance.pendingFiles?.avatarFile}
                                 initialRecordFiles={instance.pendingFiles?.recordFiles}
                                 is_owner={live.isOwner}

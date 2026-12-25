@@ -66,8 +66,7 @@ The profile uses the same tabs as the create form (Chapter 3):
 - Any activity in the app shows the person as **Online** for five minutes. After that they show as **Idle** while the app is open on any of their devices. Once it is closed everywhere, they show as **Offline**. Hover over the photo for the status and, when available, how long since their last activity.
 - **ID Card** appears after **General** in Preview once the employee has a photo, name, designation, phone number, email address and blood group. Select the tab to generate the card. It stays available until you close Preview. Scroll the tab to view the whole card.
 - The card shows the photo, name, designation, phone number, email address and blood group. If it cannot be built, the tab reads _Could not load the ID card._
-- If the employee has **Storage** switched on, a ring next to the profile photo in Preview and Modify shows the space used out of their size, such as _0.7/2 GB_. It turns red when no space is left.
-- A new Storage size shows on the ring straight away, even while the change can still be undone.
+- A new Storage size shows on your **Storage** menu chip straight away, even while the change can still be undone.
 - On the **Records** tab, the eye icon on a row opens that row's PDF in a preview window. Its **Options** button offers **Download**.
 
 **Shortcuts**

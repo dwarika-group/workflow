@@ -1,4 +1,3 @@
-import type { StorageSummary } from 'providers/AuthProvider';
 import type { EmployeeFormData } from 'providers/EmployeeProvider';
 
 export type TabId = 'general' | 'id-card' | 'records' | 'account' | 'members' | 'address';
@@ -8,7 +7,6 @@ export interface EmployeeDialogProps {
     mode: 'create' | 'edit' | 'view';
     employeeId?: string;
     initialData?: Partial<EmployeeFormData>;
-    storage?: StorageSummary;
     initialAvatarFile?: File;
     initialRecordFiles?: Record<number, File>;
     is_owner?: boolean;

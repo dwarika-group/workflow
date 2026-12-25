@@ -1,7 +1,7 @@
 ### Added
 
 - A new **Storage** module gives each employee their own space for files, with an **Owned** tab for your own files and a **Received** tab for files colleagues shared with you.
-- Tap **+** to pick files, or drag them onto **Owned** where a **Drop files to upload** frame shows. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
+- Tap **+** to pick files, or drag them onto **Owned** where a **Drop files to upload** frame shows over a blurred view of the tab. Folders can't be dropped. Upload up to 10 files at once, each up to 1 GB, of any type and without compression.
 - An upload that is too big or needs more space than you have left is refused with a message, and nothing is uploaded.
 - Uploaded files appear on **Owned** straight away, with their options greyed out until the upload finishes.
 - Each file card shows a file-type icon, the name, the size, the upload date and a **Private**, **Shared** or **Public** chip.
@@ -12,11 +12,11 @@
 - Previewing a Storage file opens it inside the app with no options menu. Use **Download** on the card to save it.
 - If the owner's Storage is switched off or the owner is deactivated, their shared files turn grey, show **Unavailable** and their public links stop working. Nothing is deleted, and it all works again when Storage is switched back on.
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.
-- On **Owned**, a file's menu has **Marker**, a list of the blueprint step colours **C-1** to **C-250** plus **Default**. The chosen colour fills the circle behind the file's icon, only you see it, and it can be undone.
+- On **Owned**, a file's menu has **Marker** right under **Preview**, a scrolling list of the blueprint step colours **C-1** to **C-250** plus **Default**. The chosen colour fills the circle behind the file's icon, only you see it, and it can be undone. Hover over the circle to see the colour's code, such as **C-100**.
 - Find marked files by typing the marker's number, such as **20**, or its full code, such as **C-20**.
 - **Newest** and **Oldest** sorting works on both tabs, and lists update live on all your devices.
 - In Employees, a new **Storage** permission has a **Size** menu with every whole GB from 1 GB up to the organisation maximum. Turning on **System Owner** keeps the size already chosen.
-- An employee with Storage switched on shows a ring next to the profile photo in Preview and Modify, with the space used out of their size, such as _0.7/2 GB_. It turns red when no space is left. Your own ring updates as soon as an upload or removal finishes, on every device, and a new Storage size shows on the ring straight away, even while it can still be undone.
+- With Storage switched on, the **Storage** item in the menu shows a chip with the space you've used out of your size, such as _0.7/2 GB_. It updates as soon as an upload or removal finishes, on every device, and a new Storage size shows straight away.
 - New **Storage** guidebook chapters cover the **Owned** and **Received** tabs.
 
 - File previews open Word documents page by page and PowerPoint presentations slide by slide.

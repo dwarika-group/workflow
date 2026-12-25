@@ -121,6 +121,7 @@ export default memo(function MainDrawerLayout({
                                         color="primary"
                                         variant="outlined"
                                         label={storageUsageLabel(user.storage)}
+                                        sx={{ bgcolor: 'searchBar.background' }}
                                     />
                                 )}
                             </ListItemButton>

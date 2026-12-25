@@ -303,6 +303,8 @@ export interface ServerToClientEvents {
     'attendance:device:activity': (data: { devices: DeviceActivityUpdate[] }) => void;
     'attendance:device:vitals': (data: { id: string; vitals: DeviceVitals }) => void;
     'attendance:device:vitals:end': (data: { id: string }) => void;
+    'attendance:device:logs': (data: { id: string; lines: string[] }) => void;
+    'attendance:device:logs:end': (data: { id: string }) => void;
     'attendance:device:screensavers:create': (data: {
         device_id: string;
         screensaver: AttendanceDeviceScreensaver;
@@ -425,6 +427,8 @@ interface ClientToServerEvents {
     'employees:lock-undo': (ack?: (recorded: boolean) => void) => void;
     'attendance:device:vitals:watch': (target: { id: string }, ack?: (watching: boolean) => void) => void;
     'attendance:device:vitals:unwatch': (target: { id: string }) => void;
+    'attendance:device:logs:watch': (target: { id: string }, ack?: (watching: boolean) => void) => void;
+    'attendance:device:logs:unwatch': (target: { id: string }) => void;
     'attendance:device:vitals:volume': (
         target: { id: string; direction: DeviceVolumeDirection },
         ack?: (changed: boolean) => void,

@@ -46,6 +46,12 @@ export const DEVICE_VITALS_ROOM = (id: string): string => `attendance:device:vit
 
 export const DEVICE_VITALS_TIMEOUT = 5_000;
 
+export const DEVICE_LOGS_ROOM = (id: string): string => `attendance:device:logs:${id}`;
+
+export const DEVICE_LOGS_BATCH_MAX = 500;
+
+export const DEVICE_LOG_LINE_MAX = 4_000;
+
 export const DEVICE_VITALS_FACES_MAX = 20;
 
 export const DEVICE_ACTIVITY_KEY = (id: string): string => `v1:attendance:devices:activity:${id}`;

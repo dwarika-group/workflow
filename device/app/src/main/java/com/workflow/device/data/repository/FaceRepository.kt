@@ -76,7 +76,7 @@ class FaceRepository @Inject constructor(
                 ),
             )
             if (evicted.isNotEmpty()) faces.delete(evicted.map { it.id })
-            AppLog.info("Faces: learned a photo for $employeeId, ${learned.size + 1 - evicted.size} learned, ${evicted.size} oldest removed")
+            AppLog.info("Learned a photo for $employeeId, ${learned.size + 1 - evicted.size} learned, ${evicted.size} oldest removed")
         }
     }
 
@@ -96,7 +96,7 @@ class FaceRepository @Inject constructor(
                 },
             )
         }
-        AppLog.info("Faces: saved ${faces.size} setup photos for $employeeId")
+        AppLog.info("Saved ${faces.size} setup photos for $employeeId")
     }
 
     override fun avatar(employeeId: String): String? = avatars.file(employeeId)?.absolutePath
@@ -110,7 +110,7 @@ class FaceRepository @Inject constructor(
             .getOrNull()
         lock.withLock {
             if (face == null) {
-                AppLog.warn("Faces: photo of $employeeId has no usable face, employee can't be recognised")
+                AppLog.warn("Photo of $employeeId has no usable face, employee can't be recognised")
                 dropServerPhoto(employeeId)
                 return@withLock false
             }
@@ -125,19 +125,19 @@ class FaceRepository @Inject constructor(
                     updatedAt = now,
                 ),
             )
-            AppLog.info("Faces: server photo set for $employeeId")
+            AppLog.info("Server photo set for $employeeId")
             true
         }
     }
 
     suspend fun removeServerPhoto(employeeId: String) = withContext(Dispatchers.IO) {
-        AppLog.info("Faces: server photo removed for $employeeId")
+        AppLog.info("Server photo removed for $employeeId")
         avatars.delete(employeeId)
         lock.withLock { dropServerPhoto(employeeId) }
     }
 
     suspend fun deleteEmployee(employeeId: String) = withContext(Dispatchers.IO) {
-        AppLog.info("Faces: all photos deleted for $employeeId")
+        AppLog.info("All photos deleted for $employeeId")
         avatars.delete(employeeId)
         lock.withLock { faces.deleteEmployee(employeeId) }
     }

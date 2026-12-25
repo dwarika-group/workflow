@@ -78,7 +78,7 @@ class DeviceVitals @Inject constructor(
         listening = true
         listOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_MAGNETIC_FIELD).forEach { type ->
             val sensor = sensors?.getDefaultSensor(type)
-            if (sensor == null) AppLog.info("Vitals: sensor $type is missing")
+            if (sensor == null) AppLog.info("Sensor $type is missing")
             else sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         }
     }
@@ -102,9 +102,9 @@ class DeviceVitals @Inject constructor(
                 raise,
             )
             runCatching { manager.setStreamVolume(stream, target, 0) }
-                .onFailure { AppLog.warn("Vitals: volume could not change", it) }
+                .onFailure { AppLog.warn("Volume could not change", it) }
         }
-        return volumePercent().also { AppLog.info("Vitals: volume ${if (raise) "raised" else "lowered"} to ${it ?: "unknown"}%") }
+        return volumePercent().also { AppLog.info("Volume ${if (raise) "raised" else "lowered"} to ${it ?: "unknown"}%") }
     }
 
     fun setRinger(mode: String): Boolean {
@@ -116,14 +116,14 @@ class DeviceVitals @Inject constructor(
         }
         val manager = audio ?: return false
         if (!ringerControl()) {
-            AppLog.warn("Vitals: sound mode unchanged, Do Not Disturb access is missing")
+            AppLog.warn("Sound mode unchanged, Do Not Disturb access is missing")
             return false
         }
         return runCatching { manager.ringerMode = target }
-            .onFailure { AppLog.warn("Vitals: sound mode could not change", it) }
+            .onFailure { AppLog.warn("Sound mode could not change", it) }
             .map { manager.ringerMode == target }
             .getOrDefault(false)
-            .also { AppLog.info("Vitals: sound mode ${if (it) "set to" else "not set to"} $mode") }
+            .also { AppLog.info("Sound mode ${if (it) "set to" else "not set to"} $mode") }
     }
 
     private fun ringerControl(): Boolean =

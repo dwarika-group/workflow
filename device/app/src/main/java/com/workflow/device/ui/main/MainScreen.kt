@@ -190,7 +190,7 @@ fun MainScreen(
             state.screensaverOn -> "screensaver"
             else -> "clock"
         }
-        AppLog.info("Brightness: $level")
+        AppLog.info("brightness: $level")
     }
     LaunchedEffect(window) {
         window ?: return@LaunchedEffect

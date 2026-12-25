@@ -22,6 +22,7 @@ import { resolvePublicFormMessage } from 'modules/chainlists/chainlists.service'
 import { verifyDeviceSocket } from 'modules/attendance/devices/devices.socket';
 import { publishDevicePresence } from 'modules/attendance/devices/devices.activity';
 import { handleVitalsDevice, handleVitalsWatcher } from 'modules/attendance/devices/devices.vitals';
+import { handleLogsDevice, handleLogsWatcher } from 'modules/attendance/devices/devices.logs';
 import { publishEmployeePresence } from 'modules/attendance/activity/activity.service';
 import { start as startBroadcastJob } from 'modules/broadcasts/broadcasts.job';
 import { start as startChecklistJob } from 'modules/checklists/repeating/repeating.job';
@@ -44,6 +45,8 @@ const startServer = async (): Promise<void> => {
         setDeviceSocketVerifier(verifyDeviceSocket);
         onUserSocket(handleVitalsWatcher);
         onDeviceSocket(handleVitalsDevice);
+        onUserSocket(handleLogsWatcher);
+        onDeviceSocket(handleLogsDevice);
         setPresenceListener((kind, id) => {
             const publish = kind === 'employee' ? publishEmployeePresence(id) : publishDevicePresence(id);
             publish.catch((error: Error) =>

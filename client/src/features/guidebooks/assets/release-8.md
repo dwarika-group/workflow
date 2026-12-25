@@ -30,12 +30,13 @@
 
 - Device cards in Attendance **Devices** show an **Online**, **Idle** or **Offline** dot on their icon, like employee photos, and it updates live.
 - A device is **Online** for 5 minutes after it sends check-ins, and **Idle** while it stays connected without sending any. Otherwise it is **Offline**, with a tooltip such as **Offline: since 2 hours**.
-- A device's **Preview** has **General**, **Pairing** and **Vitals** tabs. **Pairing** holds the QR code, the setup steps and the note about pairing again.
+- A device's **Preview** has **General**, **Vitals**, **Logcat** and **Pairing** tabs. **Pairing** holds the QR code, the setup steps and the note about pairing again.
 - **Vitals** shows the paired device's live state, updated every second, while it is **Online** or **Idle**. The tab goes away if the device stops answering.
 - **Vitals** lists **Battery**, **Charging**, **Temperature**, **Health**, **Volume**, **Sound**, **Angle**, **Direction**, **Widget**, **Clock**, **Sync**, **Network**, **Speed**, **Address**, **Location**, **Queue**, **Uptime**, **Memory**, **Storage**, **System** and **Device**.
 - Tap **+** or **−** on **Volume** to change the device's volume in steps of 10%. The button on **Sound** switches it from **Ring** to **Vibrate** to **Silent** and back.
 - **Sync** shows whether the device clock is **Accurate**, **Ahead** or **Behind**, and **Direction** shows degrees with a compass point, such as **90° E**.
 - While a face is in front of the device camera, **Faces in view** lists the recognised employee with photo, name and designation.
+- **Logcat** shows the device app's log live, starting with its last 200 lines. It appears and goes away together with **Vitals**.
 
 - Attendance devices suggest a likely match, with photo, name and designation, for employees who have not set up their face. **Confirm** starts a 5-second face setup that asks you to **Turn your head slowly in a circle**.
 - A progress line fills around the camera frame during face setup, and finishing it records attendance with the usual greeting.
@@ -92,6 +93,7 @@
 
 - The **Sent** tab in Broadcasts no longer looks empty when the first page holds only scheduled broadcasts.
 - When saving a device fails and its dialog reopens, **Save** is available straight away.
+- In the device dialog, **Save** stays greyed out until every **Screensaver** row has both a name and a file. Typing only a name no longer turns it on.
 - Screensaver videos on attendance devices fill the whole screen with no black bars.
 - In the employee Preview, the **Start Time**, its time zone and dates such as **Date of Birth** can be selected and copied, like the phone number.
 

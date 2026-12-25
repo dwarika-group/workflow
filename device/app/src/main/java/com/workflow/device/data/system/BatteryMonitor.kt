@@ -32,7 +32,7 @@ class BatteryMonitor @Inject constructor(
         awaitClose { context.unregisterReceiver(receiver) }
     }
         .distinctUntilChanged()
-        .onEach { AppLog.info("Battery: ${it.percent ?: "unknown"}%, ${if (it.charging) "charging" else "not charging"}") }
+        .onEach { AppLog.info("battery: ${it.percent ?: "unknown"}%, ${if (it.charging) "charging" else "not charging"}") }
 
     private fun stateOf(intent: Intent): BatteryState {
         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)

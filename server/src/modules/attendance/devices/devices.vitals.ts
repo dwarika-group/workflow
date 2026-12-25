@@ -17,13 +17,13 @@ const respondWith = (ack: unknown) => (ok: boolean) => {
     if (typeof ack === 'function') ack(ok);
 };
 
-const canWatch = async (socket: Socket): Promise<boolean> => {
+export const canWatch = async (socket: Socket): Promise<boolean> => {
     if (!socket.userId || !(await isCurrentSession(socket.data.session))) return false;
     const permissions = await resolvePermissions(socket.userId);
     return permissions.some((permission) => permission.module === 'ATTENDANCE' && permission.status === 'WRITE');
 };
 
-const askDevice = async (deviceId: string, event: string, payload?: unknown): Promise<boolean> => {
+export const askDevice = async (deviceId: string, event: string, payload?: unknown): Promise<boolean> => {
     const target = getDeviceNamespace()?.to(DEVICE_ROOM(deviceId)).timeout(DEVICE_VITALS_TIMEOUT);
     if (!target) return false;
     const replies: unknown[] =

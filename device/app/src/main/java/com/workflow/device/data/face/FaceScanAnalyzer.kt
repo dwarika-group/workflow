@@ -106,7 +106,7 @@ class FaceScanAnalyzer(
     private fun skip(reason: String?) {
         if (reason == skipped) return
         skipped = reason
-        if (reason != null) AppLog.info("Face ignored: $reason")
+        if (reason != null) AppLog.info("ignored: $reason")
     }
 
     private fun skipReason(faces: List<Face>, side: Int): String? {

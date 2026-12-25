@@ -113,7 +113,7 @@ Good to know:
 - The screensaver opens paused, with one **Play** button in the middle. Tap the button or the clip to play or pause. The button fades out while the clip plays.
 - The options menu in that view lists **Download**, and **Remove** when the form can be changed. **Remove** takes the row out of the form until you tap **Save**.
 - A file cannot be replaced. To change it, remove the row and add a new one.
-- Every row needs both a name and a file. A row missing either shows a red star and blocks **Save**.
+- Every row needs both a name and a file. A row missing either shows a red star, and **Save** stays greyed out until the row has both.
 - Only one empty first row is allowed. It is left out when you save.
 - Tap the red bin to remove a row. It is removed when you tap **Save**, with the usual undo window.
 - The paired phone gets every change on its own: new rows, renames and removed rows.
@@ -180,3 +180,17 @@ Good to know:
 - The button at the end of **Sound** switches from **Ring** to **Vibrate** to **Silent** and back. It is greyed out until the phone allows Do Not Disturb access, and the field reads _Allow Do Not Disturb on the device._
 - If the sound can't change, _Failed to change the sound._ shows under **Sound**. A failed volume change shows _Failed to change the volume_.
 - While a face is in front of the camera, **Faces in view** lists the recognised employee with photo, name and designation. Unknown faces are not listed.
+
+## 4.9 Logcat
+
+The **Logcat** tab in **Preview device** shows the Device app's own log, live, in a scrolling box.
+
+- It appears and goes away together with **Vitals**: only while the device is **Online** or **Idle**, and only in **Preview device**, never in **Modify device**.
+- It opens with the device's last 200 log lines, then adds new ones as they happen, such as connections, face scans, check-ins sent and screensaver downloads.
+- Each line shows the device's date and time, **Debug** or **Error**, where in the app it came from and what happened, for example _2026-12-26T09:14:02 @ Debug -> DeviceSocket.connect(): Socket connected_. Android Studio shows the same text.
+
+Good to know:
+
+- The box keeps the newest 1,000 lines and follows new ones at the bottom. Scroll up to read earlier lines, and it stays where you are until you scroll back down.
+- If the log can't be loaded while **Vitals** still works, the tab shows _Logs could not be loaded_.
+- Only the Device app's own lines are shown, not other apps on the phone.

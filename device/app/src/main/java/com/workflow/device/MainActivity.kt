@@ -82,6 +82,16 @@ class MainActivity : ComponentActivity() {
         AppLog.info("Activity started")
     }
 
+    override fun onResume() {
+        super.onResume()
+        AppLog.info("Activity resumed")
+    }
+
+    override fun onPause() {
+        AppLog.info("Activity paused")
+        super.onPause()
+    }
+
     override fun onStop() {
         AppLog.info("Activity stopped")
         super.onStop()
@@ -94,7 +104,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        AppLog.info("Window focus: $hasFocus")
+        AppLog.info("window focus: $hasFocus")
         if (hasFocus) hideSystemBars()
     }
 

@@ -13,6 +13,7 @@ import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useDeviceConnected, useDevicePresence } from 'features/attendance/devices/useDevicePresence';
 import { useDeviceVitals } from 'features/attendance/devices/useDeviceVitals';
+import { useDeviceLogs } from 'features/attendance/devices/useDeviceLogs';
 import type { DeviceRingerMode, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { readFileIntoMemory } from 'utils/files';
@@ -212,6 +213,7 @@ export function useDeviceDialogViewModel({
         setQrCode(null);
         setSelectedTab('general');
         resetVitalsFailure();
+        resetLogsFailure();
         setRingerError(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
@@ -243,6 +245,11 @@ export function useDeviceDialogViewModel({
         changeRinger,
         resetFailure: resetVitalsFailure,
     } = useDeviceVitals(vitalsDeviceId, selectedTab === 'vitals', deviceConnected);
+    const {
+        lines: logLines,
+        failed: logsFailed,
+        resetFailure: resetLogsFailure,
+    } = useDeviceLogs(vitalsDeviceId, selectedTab === 'logcat', deviceConnected);
     const isDeviceDisabled = initialData?.status === 'DISABLED';
     const pairingDeviceId = isOpen && !isDeviceDisabled ? qrDeviceId : null;
 
@@ -292,7 +299,8 @@ export function useDeviceDialogViewModel({
     const showQrCode = qrDeviceId !== null && !isDeviceDisabled;
     const showVitals = vitalsDeviceId !== null && !vitalsFailed;
     const visibleTabs = DEVICE_DIALOG_TABS.filter(
-        ({ id }) => (id !== 'pairing' || showQrCode) && (id !== 'vitals' || showVitals),
+        ({ id }) =>
+            (id !== 'pairing' || showQrCode) && (id !== 'vitals' || showVitals) && (id !== 'logcat' || showVitals),
     );
     const activeTab = useFrozenWhileOpen(
         visibleTabs.some(({ id }) => id === selectedTab) ? selectedTab : 'general',
@@ -517,6 +525,7 @@ export function useDeviceDialogViewModel({
         () => screensaverProblems(screensaverRowsApi.rows, pendingScreensaverIndexes),
         [screensaverRowsApi.rows, pendingScreensaverIndexes],
     );
+    const screensaversComplete = !screensaverRowProblemsNow.some(({ name, file }) => name || file);
 
     const handleSave = () => {
         if (screensaversLoading) return;
@@ -567,6 +576,7 @@ export function useDeviceDialogViewModel({
         handleSave,
         screensaverRowsApi,
         currentScreensavers,
+        screensaversComplete,
         screensaverFileInputRef,
         pendingScreensaverIndexes,
         pendingScreensaverList,
@@ -585,6 +595,8 @@ export function useDeviceDialogViewModel({
         handleTabChange: setSelectedTab,
         vitals,
         vitalsFaces,
+        logLines,
+        logsFailed,
         changingVolume,
         handleVolume,
         changingRinger,

@@ -24,26 +24,26 @@ class NetworkLog @Inject constructor(
         started = true
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
         runCatching { manager.registerDefaultNetworkCallback(callback) }
-            .onFailure { AppLog.warn("Network: monitor could not start", it) }
-            .onSuccess { if (manager.activeNetwork == null) AppLog.warn("Network: none at start") }
+            .onFailure { AppLog.warn("Monitor could not start", it) }
+            .onSuccess { if (manager.activeNetwork == null) AppLog.warn("None at start") }
     }
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            AppLog.info("Network: available ($network)")
+            AppLog.info("Available ($network)")
         }
 
         override fun onLost(network: Network) {
             last = null
-            AppLog.warn("Network: lost ($network)")
+            AppLog.warn("Lost ($network)")
         }
 
         override fun onUnavailable() {
-            AppLog.warn("Network: unavailable")
+            AppLog.warn("Unavailable")
         }
 
         override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
-            AppLog.info("Network: ${if (blocked) "blocked" else "unblocked"} for this app ($network)")
+            AppLog.info("${if (blocked) "blocked" else "unblocked"} for this app ($network)")
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
@@ -51,7 +51,7 @@ class NetworkLog @Inject constructor(
             if (summary == last) return
             last = summary
             AppLog.info(
-                "Network: $summary, down ${capabilities.linkDownstreamBandwidthKbps} kbps, " +
+                "$summary, down ${capabilities.linkDownstreamBandwidthKbps} kbps, " +
                     "up ${capabilities.linkUpstreamBandwidthKbps} kbps ($network)",
             )
         }

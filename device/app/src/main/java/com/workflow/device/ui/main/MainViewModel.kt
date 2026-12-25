@@ -131,7 +131,7 @@ class MainViewModel @Inject constructor(
     init {
         checkPermissions()
         viewModelScope.launch {
-            state.map(::describe).distinctUntilChanged().collect { AppLog.info("State: $it") }
+            state.map(::describe).distinctUntilChanged().collect { AppLog.info("state: $it") }
         }
         viewModelScope.launch {
             combine(state, local.map { it.recognised }.distinctUntilChanged()) { current, recognised ->
@@ -166,13 +166,13 @@ class MainViewModel @Inject constructor(
     }
 
     fun onPermissionsResult(permission: AppPermission) {
-        AppLog.info("Permission answered: $permission")
+        AppLog.info("permission answered: $permission")
         local.update { it.copy(permissionRequests = it.permissionRequests + (permission to it.requestsFor(permission) + 1)) }
         checkPermissions()
     }
 
     fun onPermissionAction(request: PermissionRequest) {
-        AppLog.info("Permission action: ${request.permission} -> ${request.action}")
+        AppLog.info("permission action: ${request.permission} -> ${request.action}")
         effects.trySend(
             when (request.action) {
                 PermissionAction.GRANT -> MainEffect.RequestPermission(request.permission)
@@ -210,7 +210,7 @@ class MainViewModel @Inject constructor(
             AppLog.info("Pairing QR scanned (${raw.length} characters)")
             local.update { it.copy(pairing = true, pairingIssue = null, sessionEndedSeen = true) }
             val result = pairDevice(raw)
-            AppLog.info("Pairing result: ${result::class.simpleName}")
+            AppLog.info("pairing result: ${result::class.simpleName}")
             local.update { it.copy(pairing = false) }
             when (result) {
                 is PairingResult.Paired -> {
@@ -370,7 +370,7 @@ class MainViewModel @Inject constructor(
     }
 
     private suspend fun recordAndGreet(employeeId: String, name: String, designation: String?, gender: String?, birthDate: String?): Boolean =
-        when (val decision = recordPunch(employeeId).also { AppLog.info("Punch decision for $name: $it") }) {
+        when (val decision = recordPunch(employeeId).also { AppLog.info("decision for $name: $it") }) {
             is PunchDecision.Recorded -> {
                 showFeedback(
                     KioskMessage.Recognised(
@@ -442,7 +442,7 @@ class MainViewModel @Inject constructor(
     }
 
     private fun showFeedback(message: KioskMessage) {
-        AppLog.info("Feedback: $message")
+        AppLog.info("feedback: $message")
         feedbackJob?.cancel()
         local.update { it.copy(feedback = message) }
         feedbackJob = viewModelScope.launch {
@@ -453,7 +453,7 @@ class MainViewModel @Inject constructor(
 
     private fun checkPermissions() {
         val missing = permissions.missing()
-        AppLog.info("Permissions missing: ${missing.ifEmpty { "none" }}")
+        AppLog.info("permissions missing: ${missing.ifEmpty { "none" }}")
         local.update { it.copy(missing = missing) }
         if (AppPermission.PRECISE_LOCATION !in missing) position.start()
     }

@@ -18,7 +18,9 @@ import com.workflow.device.data.remote.ApiFactory
 import com.workflow.device.data.repository.DeviceRepository
 import com.workflow.device.data.repository.EmployeeRepository
 import com.workflow.device.data.repository.ScreensaverRepository
+import com.workflow.device.data.system.DeviceLogcat
 import com.workflow.device.data.system.DeviceVitals
+import org.json.JSONArray
 import java.net.URI
 import javax.inject.Inject
 import javax.inject.Named
@@ -30,6 +32,7 @@ class DeviceSocket @Inject constructor(
     private val employees: EmployeeRepository,
     private val screensavers: ScreensaverRepository,
     private val vitals: DeviceVitals,
+    private val logcat: DeviceLogcat,
     @Named(ApiFactory.PLAIN_CLIENT) private val client: OkHttpClient,
 ) {
     private var socket: Socket? = null
@@ -57,6 +60,7 @@ class DeviceSocket @Inject constructor(
     @Synchronized
     fun stop() {
         stopVitals()
+        stopLogs()
         recovery?.cancel()
         recovery = null
         socket?.off()
@@ -90,6 +94,7 @@ class DeviceSocket @Inject constructor(
             val reason = args.firstOrNull()?.toString()
             AppLog.info("Socket disconnected ($reason)")
             stopVitals()
+            stopLogs()
             if (reason == SERVER_DISCONNECT) recover()
         }
         next.on(Socket.EVENT_CONNECT_ERROR) { args ->
@@ -100,35 +105,44 @@ class DeviceSocket @Inject constructor(
             }
         }
         listOf(EVENT_CREATE, EVENT_MODIFY, EVENT_REACTIVATE).forEach { event ->
-            next.on(event) { args -> AppLog.info("Socket event: $event"); launch { employees.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
+            next.on(event) { args -> AppLog.info("event: $event"); launch { employees.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
         }
         next.on(EVENT_DEACTIVATE) { args ->
-            AppLog.info("Socket event: $EVENT_DEACTIVATE")
+            AppLog.info("event: $EVENT_DEACTIVATE")
             launch { employees.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
         next.on(EVENT_DEVICE_MODIFY) { args ->
-            AppLog.info("Socket event: $EVENT_DEVICE_MODIFY")
+            AppLog.info("event: $EVENT_DEVICE_MODIFY")
             launch { devices.applyDeviceEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
         listOf(EVENT_SCREENSAVER_CREATE, EVENT_SCREENSAVER_MODIFY).forEach { event ->
-            next.on(event) { args -> AppLog.info("Socket event: $event"); launch { screensavers.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
+            next.on(event) { args -> AppLog.info("event: $event"); launch { screensavers.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
         }
         next.on(EVENT_SCREENSAVER_REMOVE) { args ->
-            AppLog.info("Socket event: $EVENT_SCREENSAVER_REMOVE")
+            AppLog.info("event: $EVENT_SCREENSAVER_REMOVE")
             launch { screensavers.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
         next.on(EVENT_VITALS_START) { args ->
-            AppLog.info("Socket event: $EVENT_VITALS_START")
+            AppLog.info("event: $EVENT_VITALS_START")
             startVitals(next)
             (args.lastOrNull() as? Ack)?.call(true)
         }
         next.on(EVENT_VITALS_STOP) {
-            AppLog.info("Socket event: $EVENT_VITALS_STOP")
+            AppLog.info("event: $EVENT_VITALS_STOP")
             stopVitals()
+        }
+        next.on(EVENT_LOGS_START) { args ->
+            AppLog.info("event: $EVENT_LOGS_START")
+            val ack = args.lastOrNull() as? Ack
+            ack?.call(startLogs(next))
+        }
+        next.on(EVENT_LOGS_STOP) {
+            AppLog.info("event: $EVENT_LOGS_STOP")
+            stopLogs()
         }
         next.on(EVENT_VITALS_VOLUME) { args ->
             val raise = (args.firstOrNull() as? JSONObject)?.optString("direction") == "UP"
-            AppLog.info("Socket event: $EVENT_VITALS_VOLUME")
+            AppLog.info("event: $EVENT_VITALS_VOLUME")
             val ack = args.lastOrNull() as? Ack
             launch {
                 vitals.adjustVolume(raise)
@@ -138,7 +152,7 @@ class DeviceSocket @Inject constructor(
         }
         next.on(EVENT_VITALS_RINGER) { args ->
             val mode = (args.firstOrNull() as? JSONObject)?.optString("mode").orEmpty()
-            AppLog.info("Socket event: $EVENT_VITALS_RINGER")
+            AppLog.info("event: $EVENT_VITALS_RINGER")
             val ack = args.lastOrNull() as? Ack
             launch {
                 val changed = vitals.setRinger(mode)
@@ -173,6 +187,29 @@ class DeviceSocket @Inject constructor(
         AppLog.info("Vitals stream stopped")
     }
 
+    @Synchronized
+    private fun startLogs(target: Socket): Boolean {
+        if (logcat.running) return true
+        val scope = scope ?: return false
+        return runCatching {
+            logcat.start(scope) { lines ->
+                if (target.connected()) target.emit(EVENT_LOGS, JSONObject().put("lines", JSONArray(lines)))
+            }
+            AppLog.info("Logs stream started")
+            true
+        }.getOrElse {
+            AppLog.warn("Logs stream could not start", it)
+            false
+        }
+    }
+
+    @Synchronized
+    private fun stopLogs() {
+        if (!logcat.running) return
+        logcat.stop()
+        AppLog.info("Logs stream stopped")
+    }
+
     private suspend fun sendVitals(target: Socket) {
         runCatching { vitals.snapshot() }
             .onSuccess { if (target.connected()) target.emit(EVENT_VITALS, it) }
@@ -190,7 +227,7 @@ class DeviceSocket @Inject constructor(
         manager.on(Manager.EVENT_RECONNECT_FAILED) { AppLog.warn("Socket reconnect gave up") }
         manager.on(Manager.EVENT_TRANSPORT) { args ->
             val transport = args.firstOrNull() as? Transport ?: return@on
-            AppLog.info("Socket transport: ${transport.name}")
+            AppLog.info("transport: ${transport.name}")
             transport.on(Transport.EVENT_ERROR) { error -> AppLog.warn("Socket ${transport.name} error: ${describeError(error.firstOrNull())}") }
             transport.on(Transport.EVENT_CLOSE) { AppLog.info("Socket ${transport.name} closed") }
         }
@@ -245,6 +282,9 @@ class DeviceSocket @Inject constructor(
         const val EVENT_VITALS_VOLUME = "vitals:volume"
         const val EVENT_VITALS_RINGER = "vitals:ringer"
         const val VITALS_INTERVAL_MS = 1_000L
+        const val EVENT_LOGS = "logs"
+        const val EVENT_LOGS_START = "logs:start"
+        const val EVENT_LOGS_STOP = "logs:stop"
         val MANAGER_EVENTS = listOf(
             Manager.EVENT_OPEN,
             Manager.EVENT_CLOSE,

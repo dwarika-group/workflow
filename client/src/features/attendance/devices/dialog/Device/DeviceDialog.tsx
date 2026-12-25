@@ -6,6 +6,7 @@ import { DEVICE_NAME_MAX, DEVICE_NAME_MIN } from '@shared/device-limits';
 import { useDeviceDialogViewModel } from './DeviceDialog.viewmodel';
 import { DeviceDialogScreensavers } from './DeviceDialogScreensavers';
 import { DeviceDialogVitals } from './DeviceDialogVitals';
+import { DeviceDialogLogcat } from './DeviceDialogLogcat';
 import { DEVICE_REPAIR_WARNING, DEVICE_SETUP_STEPS } from './DeviceDialog.model';
 import { PROTECTED_IMAGE_PROPS, PROTECTED_IMAGE_STYLE } from 'utils/protectedImage';
 import { APP_SPACING } from 'config/theme';
@@ -36,6 +37,8 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         handleTabChange,
         vitals,
         vitalsFaces,
+        logLines,
+        logsFailed,
         changingVolume,
         handleVolume,
         changingRinger,
@@ -46,6 +49,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         handleDownloadApp,
         isDownloading,
         currentScreensavers,
+        screensaversComplete,
         pendingScreensaverList,
         noPendingRef,
         contentRef,
@@ -78,6 +82,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
             <ContentDialogState
                 valid={
                     !screensaversLoading &&
+                    screensaversComplete &&
                     isFieldsValid([deviceName.trim().length >= DEVICE_NAME_MIN, status, country, timezone])
                 }
                 current={{ deviceName, status, country, timezone, screensavers: currentScreensavers }}
@@ -235,6 +240,7 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                     onRinger={(mode) => void handleRinger(mode)}
                 />
             )}
+            {activeTab === 'logcat' && <DeviceDialogLogcat lines={logLines} failed={logsFailed} />}
         </ContentDialog>
     );
 }

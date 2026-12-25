@@ -10,6 +10,7 @@ import com.workflow.device.data.face.FaceEmbedder
 import com.workflow.device.data.face.FaceLiveness
 import com.workflow.device.data.log.AppLog
 import com.workflow.device.data.system.NetworkLog
+import com.workflow.device.data.system.SystemEventLog
 import com.workflow.device.di.ApplicationScope
 import javax.inject.Inject
 
@@ -20,6 +21,8 @@ class DeviceApplication : Application() {
     @Inject lateinit var liveness: FaceLiveness
 
     @Inject lateinit var network: NetworkLog
+
+    @Inject lateinit var system: SystemEventLog
 
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
@@ -33,6 +36,7 @@ class DeviceApplication : Application() {
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         AppLog.info("App started: version $version, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
         network.start()
+        system.start()
         scope.launch(Dispatchers.IO) {
             runCatching { embedder.warmUp() }.onFailure { AppLog.warn("Face model could not be loaded", it) }
             runCatching { liveness.warmUp() }.onFailure { AppLog.warn("Liveness model could not be loaded", it) }

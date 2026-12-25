@@ -53,7 +53,7 @@ fun CameraPreview(
         var state: LiveData<CameraState>? = null
         var disposed = false
         val watcher = Observer<CameraState> { current ->
-            AppLog.info("Camera state: ${current.type}${current.error?.let { " error ${it.code} ${it.type}" } ?: ""}")
+            AppLog.info("camera state: ${current.type}${current.error?.let { " error ${it.code} ${it.type}" } ?: ""}")
             if (!disposed && current.error?.type == CameraState.ErrorType.CRITICAL) failed.value()
         }
         future.addListener({

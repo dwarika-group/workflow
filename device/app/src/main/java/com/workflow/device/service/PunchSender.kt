@@ -18,7 +18,7 @@ class PunchSender @Inject constructor(
             val outcome = punches.sendNextBatch()
             val next = QueueBackoffPolicy.next(units, outcome)
             if (outcome != SendOutcome.EMPTY || next != units) {
-                AppLog.info("Queue: outcome $outcome after waiting $wait ms, next wait ${QueueBackoffPolicy.interval(next).toMillis()} ms")
+                AppLog.info("Outcome $outcome after waiting $wait ms, next wait ${QueueBackoffPolicy.interval(next).toMillis()} ms")
             }
             units = next
         }

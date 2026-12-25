@@ -3,7 +3,12 @@ import type { ValidationSchema } from 'middleware/validation.middleware';
 import { DEVICE_NAME_MAX, DEVICE_NAME_MIN, DEVICE_TIMEZONE_MAX } from 'util/deviceLimits';
 import { DEVICE_SCREENSAVER_FILE, DEVICE_SCREENSAVER_NAME_MAX, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
 import { NAIVE_TIMESTAMP } from 'modules/attendance/records/records.validation';
-import { DEVICE_PUNCH_BATCH_MAX, DEVICE_VITALS_FACES_MAX } from './devices.constants';
+import {
+    DEVICE_LOG_LINE_MAX,
+    DEVICE_LOGS_BATCH_MAX,
+    DEVICE_PUNCH_BATCH_MAX,
+    DEVICE_VITALS_FACES_MAX,
+} from './devices.constants';
 
 export { iDeviceParam } from 'modules/attendance/attendance.validation';
 export type { DeviceParam } from 'modules/attendance/attendance.validation';
@@ -118,6 +123,10 @@ export const deviceVitalsSchema = z.object({
 export type DeviceVitals = z.infer<typeof deviceVitalsSchema>;
 
 export const deviceVitalsTargetSchema = z.object({ id: z.string().cuid() });
+
+export const deviceLogsSchema = z.object({
+    lines: z.array(z.string().max(DEVICE_LOG_LINE_MAX)).min(1).max(DEVICE_LOGS_BATCH_MAX),
+});
 
 export const deviceRingerSchema = z.object({ id: z.string().cuid(), mode: z.enum(['RING', 'VIBRATE', 'SILENT']) });
 

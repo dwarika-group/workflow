@@ -39,7 +39,7 @@ class AppScanLog @Inject constructor() : ScanLog {
                 "$name ${frames.size}/${scored.size} [${frames.joinToString(", ") { format(it.confidence) }}]"
             }
         val margins = scored.joinToString(", ") { format(it.confidence - (it.runnerUp ?: 0.0)) }
-        AppLog.info("Face votes: ${votes.ifEmpty { "none" }}; lead over runner-up per frame [$margins]")
+        AppLog.info("votes: ${votes.ifEmpty { "none" }}; lead over runner-up per frame [$margins]")
         AppLog.info(
             when (result) {
                 is MatchResult.Match -> "Face result: MATCH ${result.employeeName} (${result.employeeId}), " +

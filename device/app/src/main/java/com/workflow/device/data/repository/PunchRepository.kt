@@ -48,14 +48,14 @@ class PunchRepository @Inject constructor(
                 updatedAt = at,
             ),
         )
-        AppLog.info("Queue: added ${punch.status} for ${punch.employeeId} at ${punch.checkedAt}, ${queue.pending(Int.MAX_VALUE).size} waiting")
+        AppLog.info("Added ${punch.status} for ${punch.employeeId} at ${punch.checkedAt}, ${queue.pending(Int.MAX_VALUE).size} waiting")
     }
 
     suspend fun sendNextBatch(): SendOutcome = withContext(Dispatchers.IO) {
         val device = devices.device() ?: return@withContext SendOutcome.EMPTY
         val batch = queue.pending(QueueBackoffPolicy.BATCH_SIZE)
         if (batch.isEmpty()) return@withContext SendOutcome.EMPTY
-        AppLog.info("Queue: sending ${batch.size} punches (ids ${batch.map { it.id }})")
+        AppLog.info("Sending ${batch.size} punches (ids ${batch.map { it.id }})")
         val zone = devices.zoneId()
         val body = batch.map { PunchDto(it.employeeId, it.status, PunchTimestampFormatter.format(Instant.ofEpochMilli(it.checkedAt), zone)) }
         val response = try {
@@ -69,7 +69,7 @@ class PunchRepository @Inject constructor(
         when {
             response.isSuccessful -> {
                 queue.markExecuted(batch.map { it.id }, clock.millis())
-                AppLog.info("Queue: sent ${batch.size} punches, server ${response.code()}")
+                AppLog.info("Sent ${batch.size} punches, server ${response.code()}")
                 SendOutcome.SENT
             }
             response.code() == 422 -> {
@@ -78,7 +78,7 @@ class PunchRepository @Inject constructor(
                 SendOutcome.DROPPED
             }
             else -> {
-                AppLog.warn("Queue: batch returned ${response.code()}, will retry")
+                AppLog.warn("Batch returned ${response.code()}, will retry")
                 SendOutcome.RETRY
             }
         }

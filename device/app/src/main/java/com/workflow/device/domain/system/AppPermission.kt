@@ -5,5 +5,6 @@ enum class AppPermission {
     PRECISE_LOCATION,
     LOCATION_SERVICE,
     AUTO_RESET,
+    DO_NOT_DISTURB,
     HOME,
 }

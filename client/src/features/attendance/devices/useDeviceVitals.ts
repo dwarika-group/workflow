@@ -4,6 +4,7 @@ import {
     DEVICE_VITALS_STALE_MS,
     DEVICE_VITALS_WATCH_TIMEOUT_MS,
     DEVICE_VOLUME_TIMEOUT_MS,
+    type DeviceRingerMode,
     type DeviceVitals,
     type DeviceVolumeDirection,
 } from './deviceVitals';
@@ -13,6 +14,8 @@ interface DeviceVitalsState {
     failed: boolean;
     changingVolume: boolean;
     changeVolume: (direction: DeviceVolumeDirection) => Promise<boolean>;
+    changingRinger: boolean;
+    changeRinger: (mode: DeviceRingerMode) => Promise<boolean>;
     resetFailure: () => void;
 }
 
@@ -20,6 +23,7 @@ export function useDeviceVitals(deviceId: string | null, active: boolean): Devic
     const [received, setReceived] = useState<{ deviceId: string; vitals: DeviceVitals } | null>(null);
     const [failedId, setFailedId] = useState<string | null>(null);
     const [changingVolume, setChangingVolume] = useState(false);
+    const [changingRinger, setChangingRinger] = useState(false);
     const failed = deviceId !== null && failedId === deviceId;
     const watching = deviceId !== null && active && !failed;
 
@@ -87,6 +91,23 @@ export function useDeviceVitals(deviceId: string | null, active: boolean): Devic
         [deviceId],
     );
 
+    const changeRinger = useCallback(
+        async (mode: DeviceRingerMode) => {
+            if (!deviceId) return false;
+            setChangingRinger(true);
+            try {
+                return await socket
+                    .timeout(DEVICE_VOLUME_TIMEOUT_MS)
+                    .emitWithAck('attendance:device:vitals:ringer', { id: deviceId, mode });
+            } catch {
+                return false;
+            } finally {
+                setChangingRinger(false);
+            }
+        },
+        [deviceId],
+    );
+
     const resetFailure = useCallback(() => setFailedId(null), []);
 
     return {
@@ -94,6 +115,8 @@ export function useDeviceVitals(deviceId: string | null, active: boolean): Devic
         failed,
         changingVolume,
         changeVolume,
+        changingRinger,
+        changeRinger,
         resetFailure,
     };
 }

@@ -13,6 +13,7 @@ export interface DeviceVitals {
     battery_voltage?: number;
     volume_percent?: number;
     ringer_mode?: DeviceRingerMode;
+    ringer_control?: boolean;
     tilt_angle?: number;
     screen_heading?: number;
     thermal_status?: 'NONE' | 'LIGHT' | 'MODERATE' | 'SEVERE' | 'CRITICAL' | 'EMERGENCY' | 'SHUTDOWN';
@@ -53,7 +54,8 @@ const NETWORK_NAMES: Record<DeviceNetworkType, string> = {
     NONE: 'No network',
 };
 const WIDGET_NAMES: Record<DeviceWidget, string> = { CLOCK: 'Clock', CAMERA: 'Camera', SCREENSAVER: 'Screensaver' };
-const RINGER_NAMES: Record<DeviceRingerMode, string> = { RING: 'Ring', VIBRATE: 'Vibrate', SILENT: 'Silent' };
+export const RINGER_NAMES: Record<DeviceRingerMode, string> = { RING: 'Ring', VIBRATE: 'Vibrate', SILENT: 'Silent' };
+const RINGER_CYCLE: readonly DeviceRingerMode[] = ['RING', 'VIBRATE', 'SILENT'];
 const SOURCE_NAMES = { AC: 'charger', USB: 'USB', WIRELESS: 'wireless', DOCK: 'dock' } as const;
 const LOCATION_NAMES: Record<DeviceLocationStatus, string> = {
     UNAVAILABLE: 'No permission',
@@ -103,6 +105,9 @@ export const formatWidget = (vitals: DeviceVitals): string => WIDGET_NAMES[vital
 export const formatRinger = (vitals: DeviceVitals): string =>
     vitals.ringer_mode ? RINGER_NAMES[vitals.ringer_mode] : UNKNOWN;
 
+export const nextRingerMode = (mode: DeviceRingerMode | undefined): DeviceRingerMode =>
+    mode ? RINGER_CYCLE[(RINGER_CYCLE.indexOf(mode) + 1) % RINGER_CYCLE.length]! : 'RING';
+
 export function formatDeviceTime(vitals: DeviceVitals, now: number = Date.now()): string {
     const time = vitals.device_time + Math.max(0, now - vitals.received_at);
     try {
@@ -124,8 +129,8 @@ export function formatDeviceTime(vitals: DeviceVitals, now: number = Date.now())
 
 export function formatClockOffset(vitals: DeviceVitals): string {
     const seconds = Math.round((vitals.device_time - vitals.received_at) / 1000);
-    if (Math.abs(seconds) < 2) return 'In sync';
-    return `${Math.abs(seconds)} s ${seconds > 0 ? 'ahead' : 'behind'}`;
+    if (Math.abs(seconds) < 2) return 'Accurate';
+    return seconds > 0 ? 'Ahead' : 'Behind';
 }
 
 export function formatNetwork(vitals: DeviceVitals): string {

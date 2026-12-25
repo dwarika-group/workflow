@@ -119,6 +119,7 @@ enum class PermissionAction {
     GRANT,
     OPEN_SETTINGS,
     TURN_OFF_AUTO_RESET,
+    ALLOW_DO_NOT_DISTURB,
     TURN_ON_LOCATION,
     SET_HOME,
 }

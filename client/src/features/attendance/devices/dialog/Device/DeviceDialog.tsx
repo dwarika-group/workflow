@@ -38,6 +38,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
         vitalsFaces,
         changingVolume,
         handleVolume,
+        changingRinger,
+        ringerError,
+        handleRinger,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,
@@ -227,6 +230,9 @@ export default function DeviceDialog(props: DeviceDialogProps) {
                     faces={vitalsFaces}
                     changingVolume={changingVolume}
                     onVolume={(direction) => void handleVolume(direction)}
+                    changingRinger={changingRinger}
+                    ringerError={ringerError}
+                    onRinger={(mode) => void handleRinger(mode)}
                 />
             )}
         </ContentDialog>

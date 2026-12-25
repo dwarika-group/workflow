@@ -13,7 +13,7 @@ import type { Frequency } from 'components';
 import type { EmployeeActivity, EmployeeActivityUpdate } from 'providers/EmployeeProvider/employeePresence';
 
 import type { DeviceActivityUpdate } from 'features/attendance/devices/devicePresence';
-import type { DeviceVitals, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
+import type { DeviceRingerMode, DeviceVitals, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import type { PinRemoval } from './PinService';
 
 export interface SocketEmployee {
@@ -427,6 +427,10 @@ interface ClientToServerEvents {
     'attendance:device:vitals:unwatch': (target: { id: string }) => void;
     'attendance:device:vitals:volume': (
         target: { id: string; direction: DeviceVolumeDirection },
+        ack?: (changed: boolean) => void,
+    ) => void;
+    'attendance:device:vitals:ringer': (
+        target: { id: string; mode: DeviceRingerMode },
         ack?: (changed: boolean) => void,
     ) => void;
 }

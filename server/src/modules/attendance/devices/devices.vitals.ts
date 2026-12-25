@@ -4,9 +4,14 @@ import { isCurrentSession } from 'util/token.util';
 import { resolvePermissions } from 'util/user.util';
 import logger from 'util/logger.util';
 import { DEVICE_ROOM, DEVICE_VITALS_ROOM, DEVICE_VITALS_TIMEOUT } from './devices.constants';
-import { deviceVitalsSchema, deviceVitalsTargetSchema, deviceVolumeSchema } from './devices.validation';
+import {
+    deviceRingerSchema,
+    deviceVitalsSchema,
+    deviceVitalsTargetSchema,
+    deviceVolumeSchema,
+} from './devices.validation';
 
-const VOLUME_GAP_MS = 200;
+const COMMAND_GAP_MS = 200;
 
 const respondWith = (ack: unknown) => (ok: boolean) => {
     if (typeof ack === 'function') ack(ok);
@@ -33,7 +38,7 @@ const stopIfUnwatched = (deviceId: string): void => {
 
 export const handleVitalsWatcher = (socket: Socket): void => {
     const watched = new Set<string>();
-    let lastVolume = -Infinity;
+    let lastCommand = -Infinity;
 
     const leave = (deviceId: string) => {
         if (!watched.delete(deviceId)) return;
@@ -69,13 +74,29 @@ export const handleVitalsWatcher = (socket: Socket): void => {
         const parsed = deviceVolumeSchema.safeParse(payload);
         if (!parsed.success || !watched.has(parsed.data.id)) return respond(false);
         const now = Date.now();
-        if (now - lastVolume < VOLUME_GAP_MS) return respond(false);
-        lastVolume = now;
+        if (now - lastCommand < COMMAND_GAP_MS) return respond(false);
+        lastCommand = now;
         try {
             if (!(await canWatch(socket))) return respond(false);
             respond(await askDevice(parsed.data.id, 'vitals:volume', { direction: parsed.data.direction }));
         } catch (error) {
             logger.warn(`[Devices] Volume of ${parsed.data.id} unchanged: ${(error as Error).message}`);
+            respond(false);
+        }
+    });
+
+    socket.on('attendance:device:vitals:ringer', async (payload: unknown, ack: unknown) => {
+        const respond = respondWith(ack);
+        const parsed = deviceRingerSchema.safeParse(payload);
+        if (!parsed.success || !watched.has(parsed.data.id)) return respond(false);
+        const now = Date.now();
+        if (now - lastCommand < COMMAND_GAP_MS) return respond(false);
+        lastCommand = now;
+        try {
+            if (!(await canWatch(socket))) return respond(false);
+            respond(await askDevice(parsed.data.id, 'vitals:ringer', { mode: parsed.data.mode }));
+        } catch (error) {
+            logger.warn(`[Devices] Sound mode of ${parsed.data.id} unchanged: ${(error as Error).message}`);
             respond(false);
         }
     });

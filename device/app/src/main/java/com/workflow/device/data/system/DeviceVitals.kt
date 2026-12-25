@@ -1,6 +1,7 @@
 package com.workflow.device.data.system
 
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,6 +24,7 @@ import com.workflow.device.data.repository.PunchRepository
 import com.workflow.device.domain.attendance.DeviceZone
 import com.workflow.device.domain.location.PositionMonitor
 import com.workflow.device.domain.location.PositionState
+import com.workflow.device.domain.system.VolumeStep
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
@@ -91,11 +93,41 @@ class DeviceVitals @Inject constructor(
     }
 
     fun adjustVolume(raise: Boolean): Int? {
-        val direction = if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
-        runCatching { audio?.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0) }
-            .onFailure { AppLog.warn("Vitals: volume could not change", it) }
+        audio?.let { manager ->
+            val stream = AudioManager.STREAM_MUSIC
+            val target = VolumeStep.targetIndex(
+                manager.getStreamVolume(stream),
+                manager.getStreamMinVolume(stream),
+                manager.getStreamMaxVolume(stream),
+                raise,
+            )
+            runCatching { manager.setStreamVolume(stream, target, 0) }
+                .onFailure { AppLog.warn("Vitals: volume could not change", it) }
+        }
         return volumePercent().also { AppLog.info("Vitals: volume ${if (raise) "raised" else "lowered"} to ${it ?: "unknown"}%") }
     }
+
+    fun setRinger(mode: String): Boolean {
+        val target = when (mode) {
+            "RING" -> AudioManager.RINGER_MODE_NORMAL
+            "VIBRATE" -> AudioManager.RINGER_MODE_VIBRATE
+            "SILENT" -> AudioManager.RINGER_MODE_SILENT
+            else -> return false
+        }
+        val manager = audio ?: return false
+        if (!ringerControl()) {
+            AppLog.warn("Vitals: sound mode unchanged, Do Not Disturb access is missing")
+            return false
+        }
+        return runCatching { manager.ringerMode = target }
+            .onFailure { AppLog.warn("Vitals: sound mode could not change", it) }
+            .map { manager.ringerMode == target }
+            .getOrDefault(false)
+            .also { AppLog.info("Vitals: sound mode ${if (it) "set to" else "not set to"} $mode") }
+    }
+
+    private fun ringerControl(): Boolean =
+        context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
 
     suspend fun snapshot(): JSONObject {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -110,6 +142,7 @@ class DeviceVitals @Inject constructor(
             putOpt("battery_voltage", battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 })
             putOpt("volume_percent", volumePercent())
             putOpt("ringer_mode", ringerMode())
+            put("ringer_control", ringerControl())
             putOpt("tilt_angle", tilt)
             putOpt("screen_heading", heading)
             putOpt("thermal_status", thermalStatus())

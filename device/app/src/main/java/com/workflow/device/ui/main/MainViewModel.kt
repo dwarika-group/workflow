@@ -168,6 +168,7 @@ class MainViewModel @Inject constructor(
                 PermissionAction.GRANT -> MainEffect.RequestPermission(request.permission)
                 PermissionAction.OPEN_SETTINGS -> MainEffect.OpenSettings
                 PermissionAction.TURN_OFF_AUTO_RESET -> MainEffect.OpenAutoResetSettings
+                PermissionAction.ALLOW_DO_NOT_DISTURB -> MainEffect.OpenDoNotDisturbSettings
                 PermissionAction.TURN_ON_LOCATION -> MainEffect.OpenLocationSettings
                 PermissionAction.SET_HOME -> MainEffect.RequestHomeRole
             },
@@ -516,6 +517,7 @@ class MainViewModel @Inject constructor(
     private fun permissionAction(local: LocalState, permission: AppPermission): PermissionAction = when {
         permission == AppPermission.HOME -> PermissionAction.SET_HOME
         permission == AppPermission.AUTO_RESET -> PermissionAction.TURN_OFF_AUTO_RESET
+        permission == AppPermission.DO_NOT_DISTURB -> PermissionAction.ALLOW_DO_NOT_DISTURB
         permission == AppPermission.LOCATION_SERVICE -> PermissionAction.TURN_ON_LOCATION
         local.requestsFor(permission) >= MAX_PERMISSION_PROMPTS -> PermissionAction.OPEN_SETTINGS
         else -> PermissionAction.GRANT

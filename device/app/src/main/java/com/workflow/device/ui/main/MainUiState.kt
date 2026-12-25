@@ -35,6 +35,7 @@ sealed interface MainEffect {
     data class RequestPermission(val permission: AppPermission) : MainEffect
     data object OpenSettings : MainEffect
     data object OpenAutoResetSettings : MainEffect
+    data object OpenDoNotDisturbSettings : MainEffect
     data object OpenLocationSettings : MainEffect
     data object RequestHomeRole : MainEffect
 }

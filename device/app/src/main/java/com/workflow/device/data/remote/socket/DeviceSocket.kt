@@ -136,6 +136,16 @@ class DeviceSocket @Inject constructor(
                 ack?.call(true)
             }
         }
+        next.on(EVENT_VITALS_RINGER) { args ->
+            val mode = (args.firstOrNull() as? JSONObject)?.optString("mode").orEmpty()
+            AppLog.info("Socket event: $EVENT_VITALS_RINGER")
+            val ack = args.lastOrNull() as? Ack
+            launch {
+                val changed = vitals.setRinger(mode)
+                sendVitals(next)
+                ack?.call(changed)
+            }
+        }
         socket = next
         next.connect()
     }
@@ -233,6 +243,7 @@ class DeviceSocket @Inject constructor(
         const val EVENT_VITALS_START = "vitals:start"
         const val EVENT_VITALS_STOP = "vitals:stop"
         const val EVENT_VITALS_VOLUME = "vitals:volume"
+        const val EVENT_VITALS_RINGER = "vitals:ringer"
         const val VITALS_INTERVAL_MS = 1_000L
         val MANAGER_EVENTS = listOf(
             Manager.EVENT_OPEN,

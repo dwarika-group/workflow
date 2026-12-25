@@ -265,6 +265,7 @@ private fun permissionName(permission: AppPermission): String = stringResource(
         AppPermission.CAMERA -> R.string.permission_camera
         AppPermission.PRECISE_LOCATION -> R.string.permission_location
         AppPermission.AUTO_RESET -> R.string.permission_auto_reset
+        AppPermission.DO_NOT_DISTURB -> R.string.permission_do_not_disturb
         AppPermission.LOCATION_SERVICE -> R.string.permission_location_service
         AppPermission.HOME -> R.string.permission_home
     },

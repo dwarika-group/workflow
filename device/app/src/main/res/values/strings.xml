@@ -7,6 +7,7 @@
     <string name="permission_location">Location</string>
     <string name="permission_location_service">GPS</string>
     <string name="permission_auto_reset">Unused</string>
+    <string name="permission_do_not_disturb">DND</string>
     <string name="permission_home">Home app</string>
     <string name="message_permission_missing">%1$s permission needed</string>
     <string name="message_camera_failed">Camera could not be opened</string>

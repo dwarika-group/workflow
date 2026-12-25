@@ -1,6 +1,7 @@
 package com.workflow.device.data.system
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -23,6 +24,9 @@ class AndroidPermissionStatus @Inject constructor(
             add(AppPermission.LOCATION_SERVICE)
         }
         if (!context.packageManager.isAutoRevokeWhitelisted) add(AppPermission.AUTO_RESET)
+        if (context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted != true) {
+            add(AppPermission.DO_NOT_DISTURB)
+        }
         if (!AndroidHomeRole.isHeld(context)) add(AppPermission.HOME)
     }
 

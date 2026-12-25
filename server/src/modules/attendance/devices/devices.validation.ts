@@ -89,6 +89,7 @@ export const deviceVitalsSchema = z.object({
     battery_voltage: z.number().int().positive().max(100_000).optional(),
     volume_percent: z.number().int().min(0).max(100).optional(),
     ringer_mode: z.enum(['RING', 'VIBRATE', 'SILENT']).optional(),
+    ringer_control: z.boolean().optional(),
     tilt_angle: z.number().min(0).max(180).optional(),
     screen_heading: z.number().min(0).max(360).optional(),
     thermal_status: z.enum(['NONE', 'LIGHT', 'MODERATE', 'SEVERE', 'CRITICAL', 'EMERGENCY', 'SHUTDOWN']).optional(),
@@ -117,5 +118,7 @@ export const deviceVitalsSchema = z.object({
 export type DeviceVitals = z.infer<typeof deviceVitalsSchema>;
 
 export const deviceVitalsTargetSchema = z.object({ id: z.string().cuid() });
+
+export const deviceRingerSchema = z.object({ id: z.string().cuid(), mode: z.enum(['RING', 'VIBRATE', 'SILENT']) });
 
 export const deviceVolumeSchema = z.object({ id: z.string().cuid(), direction: z.enum(['UP', 'DOWN']) });

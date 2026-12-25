@@ -9,6 +9,7 @@ import {
     formatSpace,
     formatTemperature,
     formatUptime,
+    nextRingerMode,
     type DeviceVitals,
 } from 'features/attendance/devices/deviceVitals';
 
@@ -64,9 +65,9 @@ describe('device vitals formatting', () => {
         const sample = vitals();
         expect(formatDeviceTime(sample, sample.received_at)).toBe('Fri, 25 Dec 2026, 10:00:00');
         expect(formatDeviceTime(sample, sample.received_at + 2_000)).toBe('Fri, 25 Dec 2026, 10:00:02');
-        expect(formatClockOffset(sample)).toBe('In sync');
-        expect(formatClockOffset(vitals({ received_at: sample.device_time + 30_000 }))).toBe('30 s behind');
-        expect(formatClockOffset(vitals({ received_at: sample.device_time - 5_000 }))).toBe('5 s ahead');
+        expect(formatClockOffset(sample)).toBe('Accurate');
+        expect(formatClockOffset(vitals({ received_at: sample.device_time + 30_000 }))).toBe('Behind');
+        expect(formatClockOffset(vitals({ received_at: sample.device_time - 5_000 }))).toBe('Ahead');
     });
 
     it('describes the network strength', () => {
@@ -81,5 +82,12 @@ describe('device vitals formatting', () => {
         expect(formatUptime(42 * 60_000)).toBe('42 min');
         expect(formatUptime(3 * 3_600_000 + 5 * 60_000)).toBe('3 h 5 min');
         expect(formatUptime(2 * 86_400_000 + 4 * 3_600_000)).toBe('2 d 4 h');
+    });
+
+    it('cycles the sound mode', () => {
+        expect(nextRingerMode('RING')).toBe('VIBRATE');
+        expect(nextRingerMode('VIBRATE')).toBe('SILENT');
+        expect(nextRingerMode('SILENT')).toBe('RING');
+        expect(nextRingerMode(undefined)).toBe('RING');
     });
 });

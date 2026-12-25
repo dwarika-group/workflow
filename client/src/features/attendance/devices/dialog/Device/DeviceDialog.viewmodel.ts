@@ -13,7 +13,7 @@ import { useFrozenWhileOpen } from 'hooks/useFrozenWhileOpen';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { useDevicePresence } from 'features/attendance/devices/useDevicePresence';
 import { useDeviceVitals } from 'features/attendance/devices/useDeviceVitals';
-import type { DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
+import type { DeviceRingerMode, DeviceVolumeDirection } from 'features/attendance/devices/deviceVitals';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { readFileIntoMemory } from 'utils/files';
 import {
@@ -84,6 +84,7 @@ export function useDeviceDialogViewModel({
     const [qrCode, setQrCode] = useState<DeviceQrCode | null>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [selectedTab, setSelectedTab] = useState<DeviceDialogTab>('general');
+    const [ringerError, setRingerError] = useState<string | null>(null);
 
     const frozenMode = useFrozenWhileOpen(mode, isOpen);
     const isView = frozenMode === 'view';
@@ -212,6 +213,7 @@ export function useDeviceDialogViewModel({
         setQrCode(null);
         setSelectedTab('general');
         resetVitalsFailure();
+        setRingerError(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
@@ -237,6 +239,8 @@ export function useDeviceDialogViewModel({
         failed: vitalsFailed,
         changingVolume,
         changeVolume,
+        changingRinger,
+        changeRinger,
         resetFailure: resetVitalsFailure,
     } = useDeviceVitals(vitalsDeviceId, selectedTab === 'vitals');
     const isDeviceDisabled = initialData?.status === 'DISABLED';
@@ -306,6 +310,11 @@ export function useDeviceDialogViewModel({
 
     const handleVolume = async (direction: DeviceVolumeDirection) => {
         if (!(await changeVolume(direction))) enqueue({ message: 'Failed to change the volume', immediate: true });
+    };
+
+    const handleRinger = async (mode: DeviceRingerMode) => {
+        setRingerError(null);
+        if (!(await changeRinger(mode))) setRingerError('Failed to change the sound.');
     };
 
     const handleDownloadApp = async () => {
@@ -578,6 +587,9 @@ export function useDeviceDialogViewModel({
         vitalsFaces,
         changingVolume,
         handleVolume,
+        changingRinger,
+        ringerError,
+        handleRinger,
         qrCodeSrc,
         qrCodeError,
         handleDownloadApp,

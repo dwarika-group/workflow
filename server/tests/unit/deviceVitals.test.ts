@@ -160,6 +160,33 @@ describe('device vitals watchers', () => {
         const bad = await ask(fire, 'attendance:device:vitals:volume', { id: DEVICE_ID, direction: 'LOUD' });
         expect(bad).toHaveBeenCalledWith(false);
     });
+
+    it('changes the sound mode only while watching', async () => {
+        vi.useFakeTimers();
+        try {
+            const { socket, fire } = fakeSocket();
+            handleVitalsWatcher(socket as never);
+            const early = await ask(fire, 'attendance:device:vitals:ringer', { id: DEVICE_ID, mode: 'RING' });
+            expect(early).toHaveBeenCalledWith(false);
+            await ask(fire, 'attendance:device:vitals:watch', { id: DEVICE_ID });
+            const ack = await ask(fire, 'attendance:device:vitals:ringer', { id: DEVICE_ID, mode: 'VIBRATE' });
+            expect(ack).toHaveBeenCalledWith(true);
+            expect(mocks.deviceEmits.at(-1)).toEqual({
+                room: DEVICE_ROOM,
+                event: 'vitals:ringer',
+                payload: { mode: 'VIBRATE' },
+            });
+            vi.advanceTimersByTime(1_000);
+            mocks.state.deviceReplies = [false];
+            const refused = await ask(fire, 'attendance:device:vitals:ringer', { id: DEVICE_ID, mode: 'SILENT' });
+            expect(refused).toHaveBeenCalledWith(false);
+            vi.advanceTimersByTime(1_000);
+            const bad = await ask(fire, 'attendance:device:vitals:ringer', { id: DEVICE_ID, mode: 'LOUD' });
+            expect(bad).toHaveBeenCalledWith(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });
 
 describe('device vitals stream', () => {

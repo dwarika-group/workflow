@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.camera.core.ImageAnalysis
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -61,7 +63,7 @@ enum class ViewfinderIcon(@DrawableRes val drawable: Int) {
     VERIFIED(R.drawable.ic_verified),
     HAND(R.drawable.ic_hand),
     FACE_OFF(R.drawable.ic_face_off),
-    GPS(R.drawable.ic_gps_searching),
+    GPS(R.drawable.ic_satellite_alt),
     CAMERA_OFF(R.drawable.ic_camera_off),
 }
 
@@ -182,31 +184,13 @@ fun Viewfinder(
                 AnimatedContent(
                     targetState = shownIcon,
                     modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val fadeOutMillis = ViewfinderDefaults.FADE_MILLIS
-                        (fadeIn(tween(fadeOutMillis, delayMillis = fadeOutMillis)) togetherWith fadeOut(tween(fadeOutMillis)))
-                            .using(null)
-                    },
+                    transitionSpec = { fadeOutThenIn() },
                     contentAlignment = Alignment.Center,
                     label = "viewfinder-widget",
                 ) { mark ->
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (mark != null) {
-                            val pop = remember(mark) { Animatable(POP_FROM) }
-                            LaunchedEffect(mark) {
-                                pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-                            }
-                            Icon(
-                                painter = painterResource(mark.drawable),
-                                contentDescription = null,
-                                tint = border,
-                                modifier = Modifier
-                                    .size(side * ViewfinderDefaults.ICON_FRACTION)
-                                    .graphicsLayer {
-                                        scaleX = pop.value
-                                        scaleY = pop.value
-                                    },
-                            )
+                            IconFace(icon = mark, side = side, color = border)
                         } else {
                             ClockFace(side = side, time = shownClock.orEmpty(), date = shownDate, deviceName = shownName, color = border)
                         }
@@ -215,6 +199,30 @@ fun Viewfinder(
             }
         }
     }
+}
+
+private fun AnimatedContentTransitionScope<*>.fadeOutThenIn(): ContentTransform {
+    val millis = ViewfinderDefaults.FADE_MILLIS
+    return (fadeIn(tween(millis, delayMillis = millis)) togetherWith fadeOut(tween(millis))).using(null)
+}
+
+@Composable
+private fun IconFace(icon: ViewfinderIcon, side: Dp, color: Color) {
+    val pop = remember(icon) { Animatable(POP_FROM) }
+    LaunchedEffect(icon) {
+        pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+    }
+    Icon(
+        painter = painterResource(icon.drawable),
+        contentDescription = null,
+        tint = color,
+        modifier = Modifier
+            .size(side * ViewfinderDefaults.ICON_FRACTION)
+            .graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            },
+    )
 }
 
 @Composable

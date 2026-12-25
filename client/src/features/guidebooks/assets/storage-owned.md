@@ -44,7 +44,7 @@ Who can do what:
 
 ## 2.1 Choosing Files
 
-Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. While you drag, the tab is covered by a **Drop files to upload** screen with a picture and _Release to upload them to Owned_. Folders cannot be dropped.
+Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. While you drag, the tab is covered by a **Drop files to upload** screen with a picture and _Release to upload files_. Folders cannot be dropped.
 
 - You can upload up to **10 files** at once.
 - Each file can be up to **1 GB**.

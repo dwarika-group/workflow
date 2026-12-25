@@ -18,6 +18,7 @@ import { OptionMenu } from 'components/OptionMenu';
 import type { OptionMenuItem } from 'components/OptionMenu';
 import {
     alignCurrentNoteBlock,
+    hideFileDropCursor,
     refuseFileDrop,
     alignNewNoteBlocks,
     countOversizedTableRowsAndColumns,
@@ -159,7 +160,7 @@ export default function NoteEditor(props: NoteEditorProps) {
                 return false;
             },
             handleDOMEvents: {
-                dragover: (_view, event) => refuseFileDrop(event),
+                dragover: (_view, event) => hideFileDropCursor(event),
             },
             handleDrop: (_view, event) => refuseFileDrop(event),
             handleClick: (_view, _pos, event) => {

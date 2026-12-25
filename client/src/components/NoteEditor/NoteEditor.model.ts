@@ -22,6 +22,14 @@ export const refuseFileDrop = (event: Pick<DragEvent, 'dataTransfer' | 'preventD
     return true;
 };
 
+export const hideFileDropCursor = (
+    event: Pick<DragEvent, 'dataTransfer' | 'preventDefault' | 'stopImmediatePropagation'>,
+): boolean => {
+    if (!refuseFileDrop(event)) return false;
+    event.stopImmediatePropagation();
+    return true;
+};
+
 export const NOTE_TABLE_RADIUS = 1;
 export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;

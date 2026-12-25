@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { refuseFileDrop } from 'components/NoteEditor/NoteEditor.model';
+import { hideFileDropCursor, refuseFileDrop } from 'components/NoteEditor/NoteEditor.model';
 
 const drag = (types: string[]) => {
     const dataTransfer = { types, dropEffect: 'copy' } as unknown as DataTransfer;
-    return { dataTransfer, preventDefault: vi.fn() };
+    return { dataTransfer, preventDefault: vi.fn(), stopImmediatePropagation: vi.fn() };
 };
 
 describe('note file drop', () => {
@@ -19,5 +19,14 @@ describe('note file drop', () => {
         expect(refuseFileDrop(event)).toBe(false);
         expect(event.preventDefault).not.toHaveBeenCalled();
         expect(event.dataTransfer.dropEffect).toBe('copy');
+    });
+
+    it('stops the drop cursor from showing while a file is dragged over the note', () => {
+        const file = drag(['Files']);
+        expect(hideFileDropCursor(file)).toBe(true);
+        expect(file.stopImmediatePropagation).toHaveBeenCalledOnce();
+        const text = drag(['text/plain']);
+        expect(hideFileDropCursor(text)).toBe(false);
+        expect(text.stopImmediatePropagation).not.toHaveBeenCalled();
     });
 });

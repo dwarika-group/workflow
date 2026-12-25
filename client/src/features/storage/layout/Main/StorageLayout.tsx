@@ -84,7 +84,7 @@ export default function StorageLayout() {
                                 <PagePlaceholder
                                     vector={<DropVector />}
                                     title="Drop files to upload"
-                                    description="Release to upload them to Owned"
+                                    description="Release to upload files"
                                 />
                             </Box>
                         )}

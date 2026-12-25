@@ -402,7 +402,7 @@ class MainViewModel @Inject constructor(
         feedbackJob?.cancel()
         local.update { it.copy(feedback = message) }
         feedbackJob = viewModelScope.launch {
-            delay(feedbackDuration(message).toMillis())
+            delay(RESULT_DURATION.toMillis())
             local.update { it.copy(feedback = null) }
         }
     }
@@ -521,11 +521,7 @@ class MainViewModel @Inject constructor(
 
     companion object {
         val FEEDBACK_DURATION: Duration = Duration.ofMillis(1_500)
-        val SUCCESS_DURATION: Duration = Duration.ofMillis(3_000)
-        val RESULT_DURATION: Duration = Duration.ofMillis(2_000)
-
-        fun feedbackDuration(message: KioskMessage): Duration =
-            if (message.tone == Tone.SUCCESS) SUCCESS_DURATION else RESULT_DURATION
+        val RESULT_DURATION: Duration = Duration.ofMillis(3_000)
         val RETRY_SAME_QR: Duration = Duration.ofSeconds(5)
         val FACE_RELEASE: Duration = Duration.ofSeconds(1)
         val CAMERA_RETRY: Duration = Duration.ofSeconds(3)

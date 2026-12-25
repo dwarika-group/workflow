@@ -260,7 +260,7 @@ class MainViewModelTest {
         assertEquals(CameraLens.FRONT, state.lens)
         assertEquals(KioskMessage.Paired("Front Gate"), state.message)
         assertEquals(Tone.SUCCESS, state.tone)
-        advanceTimeBy(MainViewModel.SUCCESS_DURATION.toMillis() + 1)
+        advanceTimeBy(MainViewModel.RESULT_DURATION.toMillis() + 1)
         assertEquals(KioskMessage.Ready("Front Gate"), vm.state.value.message)
     }
 
@@ -404,7 +404,7 @@ class MainViewModelTest {
         assertEquals(KioskMessage.Recognised("Asha", PunchStatus.IN), vm.state.value.message)
         assertEquals(Tone.SUCCESS, vm.state.value.tone)
         assertEquals(listOf("emp-a"), learned)
-        advanceTimeBy(MainViewModel.SUCCESS_DURATION.toMillis() + 1)
+        advanceTimeBy(MainViewModel.RESULT_DURATION.toMillis() + 1)
         vm.scan(1f, 0f)
         advanceTimeBy(100)
         assertEquals(KioskMessage.AlreadyRecorded("Asha"), vm.state.value.message)

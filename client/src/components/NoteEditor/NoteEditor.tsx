@@ -18,6 +18,7 @@ import { OptionMenu } from 'components/OptionMenu';
 import type { OptionMenuItem } from 'components/OptionMenu';
 import {
     alignCurrentNoteBlock,
+    refuseFileDrop,
     alignNewNoteBlocks,
     countOversizedTableRowsAndColumns,
     countUnsupportedNoteListBlocks,
@@ -157,6 +158,10 @@ export default function NoteEditor(props: NoteEditorProps) {
                 if (alignment !== callbacks.current.alignment) callbacks.current.onAlignmentChange(alignment);
                 return false;
             },
+            handleDOMEvents: {
+                dragover: (_view, event) => refuseFileDrop(event),
+            },
+            handleDrop: (_view, event) => refuseFileDrop(event),
             handleClick: (_view, _pos, event) => {
                 const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
                 if (!anchor || !(event.metaKey || event.ctrlKey)) return false;

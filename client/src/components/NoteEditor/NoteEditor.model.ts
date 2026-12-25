@@ -12,6 +12,16 @@ import { SYNTAX_COLORS_SX } from 'utils/syntaxHighlight';
 import { NOTE_MAX_LENGTH, type NoteAlignment } from './noteFormat';
 export type { NoteAlignment } from './noteFormat';
 
+export const carriesFiles = (data: Pick<DataTransfer, 'types'> | null | undefined): boolean =>
+    !!data && Array.from(data.types).includes('Files');
+
+export const refuseFileDrop = (event: Pick<DragEvent, 'dataTransfer' | 'preventDefault'>): boolean => {
+    if (!carriesFiles(event.dataTransfer)) return false;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+    return true;
+};
+
 export const NOTE_TABLE_RADIUS = 1;
 export const MAX_NOTE_TABLE_ROWS = 11;
 export const MAX_NOTE_TABLE_COLUMNS = 5;

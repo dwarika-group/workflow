@@ -95,6 +95,7 @@
 
 ### Fixed
 
+- Dropping a file on your note no longer opens it in the browser. The note refuses files, and dropped text still goes in.
 - The **Sent** tab in Broadcasts no longer looks empty when the first page holds only scheduled broadcasts.
 - When saving a device fails and its dialog reopens, **Save** is available straight away.
 - In the device dialog, **Save** stays greyed out until every **Screensaver** row has both a name and a file. Typing only a name no longer turns it on.

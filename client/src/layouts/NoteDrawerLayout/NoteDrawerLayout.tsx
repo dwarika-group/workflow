@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { refuseFileDrop } from 'components/NoteEditor/NoteEditor.model';
 import RichNoteContent from 'components/NoteEditor/RichNoteContent';
 import { Box, Divider, Drawer, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
@@ -89,6 +90,8 @@ export default memo(function NoteDrawerLayout({ draft }: { draft: ReturnType<typ
             open={open}
             onClose={onClose}
             ModalProps={{ keepMounted: true }}
+            onDragOver={refuseFileDrop}
+            onDrop={refuseFileDrop}
             sx={{
                 zIndex: (t) => t.zIndex.snackbar + 2,
                 '& .MuiDrawer-paper': {

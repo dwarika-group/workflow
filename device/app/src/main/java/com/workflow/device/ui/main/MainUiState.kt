@@ -15,6 +15,7 @@ data class MainUiState(
     val idleAllowed: Boolean = false,
     val screensavers: List<String> = emptyList(),
     val screensaverOn: Boolean = false,
+    val deviceName: String? = null,
 ) {
     val tone: Tone get() = message?.tone ?: Tone.INFO
 }

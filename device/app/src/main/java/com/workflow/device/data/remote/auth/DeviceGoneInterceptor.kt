@@ -14,12 +14,12 @@ class DeviceGoneInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
-        if (response.code == 404) {
+        if (response.code == 404 || response.code == 403) {
             val message = runCatching {
                 json.decodeFromString(ErrorDto.serializer(), response.peekBody(PEEK_BYTES).string()).message
             }.getOrNull()
-            if (message == DEVICE_GONE) {
-                AppLog.warn("Device was deleted on the server, unpairing")
+            if (message == DEVICE_GONE || message == DEVICE_DISABLED) {
+                AppLog.warn(if (message == DEVICE_GONE) "Device was deleted on the server, unpairing" else "Device was disabled on the server, unpairing")
                 tokens.get().onDeviceGone(message)
             }
         }
@@ -28,6 +28,7 @@ class DeviceGoneInterceptor @Inject constructor(
 
     companion object {
         const val DEVICE_GONE = "Device no longer exists."
+        const val DEVICE_DISABLED = "Device is disabled."
         private const val PEEK_BYTES = 4_096L
     }
 }

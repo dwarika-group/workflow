@@ -19,7 +19,11 @@ import { resolvePermissions } from 'util/user.util';
 import { NEW_FILE, type ListQuery } from './employees.validation';
 import { emitToAll, emitToUser } from 'core/emitter';
 import { emitEmployeeRecords } from './employees.socket';
-import { emitDeviceEmployee, emitDeviceEmployeeRemoval } from 'modules/attendance/devices/devices.employees';
+import {
+    emitDeviceEmployee,
+    emitDeviceEmployeeRemoval,
+    readDeviceEmployeeKeys,
+} from 'modules/attendance/devices/devices.employees';
 import type {
     EmployeeParam,
     CreateBody,
@@ -57,9 +61,11 @@ export const create = async (req: Request, res: Response) => {
 
 export const update = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
+    const before = await readDeviceEmployeeKeys(id);
     const { employee, socketEmployee, records } = await updateEmployee(id, req.body as UpdateBody, req.user!.is_owner);
     emitToAll('employees:modify', { employee: socketEmployee, profile_changed: true });
-    await Promise.all([emitEmployeeRecords(id, records), emitDeviceEmployee('employees:modify', id)]);
+    const deviceChanged = (await readDeviceEmployeeKeys(id)) !== before;
+    await Promise.all([emitEmployeeRecords(id, records), deviceChanged && emitDeviceEmployee('employees:modify', id)]);
     return sendSuccess(res).message('Employee updated.').data(employee).send();
 };
 
@@ -67,7 +73,7 @@ export const deactivate = async (req: Request, res: Response) => {
     const { employee_id: id } = req.params as unknown as EmployeeParam;
     if (await deactivateEmployee(id)) {
         emitToAll('employees:deactivate', { id });
-        emitDeviceEmployeeRemoval(id);
+        await emitDeviceEmployeeRemoval(id);
         emitToUser(id, 'employees:session:invalidate', {});
     }
     return res.status(204).end();

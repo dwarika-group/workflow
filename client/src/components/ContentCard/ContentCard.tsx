@@ -4,6 +4,7 @@ import { Avatar, Badge, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typogra
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import { TooltipButton } from 'components';
 import { EmployeeAvatar } from 'components/EmployeeAvatar';
+import { PresenceBadge } from 'components/PresenceBadge';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { spaceBetween, statusBadgeSlotProps } from 'config/theme';
 import { stepNameSx } from 'components/StepSummary/StepSummary.model';
@@ -179,9 +180,14 @@ export const ContentCard = memo(
                                     sx={{ ...AVATAR_SX, cursor: 'default' }}
                                 />
                             )}
-                            {leading?.kind === 'avatar' && (
-                                <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
-                            )}
+                            {leading?.kind === 'avatar' &&
+                                (leading.presence ? (
+                                    <PresenceBadge presence={leading.presence}>
+                                        <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
+                                    </PresenceBadge>
+                                ) : (
+                                    <Avatar sx={{ ...AVATAR_SX, cursor: 'default' }}>{leading.icon}</Avatar>
+                                ))}
                             {leading?.kind === 'checkbox' && <CardCheckbox {...leading} />}
                             <Box
                                 sx={{ flex: 1, minWidth: 0, maxWidth: contentLayout === 'column' ? '100%' : undefined }}

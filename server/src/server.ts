@@ -10,9 +10,16 @@ import app from './core/app';
 import logger from './util/logger.util';
 import { connectDatabase } from './config/database.config';
 import { connectRedis } from './config/cache.config';
-import { setup as setupSocketServer, setDeviceSocketVerifier, setPublicFormResolver } from './core/socket';
+import {
+    setup as setupSocketServer,
+    setDeviceSocketVerifier,
+    setPresenceListener,
+    setPublicFormResolver,
+} from './core/socket';
 import { resolvePublicFormMessage } from 'modules/chainlists/chainlists.service';
 import { verifyDeviceSocket } from 'modules/attendance/devices/devices.socket';
+import { publishDevicePresence } from 'modules/attendance/devices/devices.activity';
+import { publishEmployeePresence } from 'modules/attendance/activity/activity.service';
 import { start as startBroadcastJob } from 'modules/broadcasts/broadcasts.job';
 import { start as startChecklistJob } from 'modules/checklists/repeating/repeating.job';
 import { start as startReminderJob } from 'modules/checklists/reminder.job';
@@ -32,6 +39,12 @@ const startServer = async (): Promise<void> => {
         setupSocketServer(server);
         setPublicFormResolver(resolvePublicFormMessage);
         setDeviceSocketVerifier(verifyDeviceSocket);
+        setPresenceListener((kind, id) => {
+            const publish = kind === 'employee' ? publishEmployeePresence(id) : publishDevicePresence(id);
+            publish.catch((error: Error) =>
+                logger.warn(`[Presence] Could not publish ${kind} ${id}: ${error.message}`),
+            );
+        });
 
         server.listen(APP_PORT, () => {
             logger.info(`✅ Server Ready: port ${APP_PORT}`);

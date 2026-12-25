@@ -24,6 +24,7 @@ import com.workflow.device.domain.face.FaceSetupStore
 import com.workflow.device.domain.face.GalleryEntry
 import com.workflow.device.domain.face.GalleryPolicy
 import com.workflow.device.domain.face.LearnedPhoto
+import com.workflow.device.domain.face.SetupPolicy
 import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
@@ -43,7 +44,7 @@ class FaceRepository @Inject constructor(
     private val gallery = faces.observeGallery()
         .map { rows ->
             rows.groupBy { it.employeeId }.map { (employeeId, group) ->
-                val setup = group.any { it.type == FaceEntity.TYPE_SETUP }
+                val setup = group.count { it.type == FaceEntity.TYPE_SETUP } >= SetupPolicy.MIN_SAVE
                 val used = if (setup) group else group.filter { it.type == FaceEntity.TYPE_SERVER }
                 GalleryEntry(
                     employeeId,
@@ -124,7 +125,6 @@ class FaceRepository @Inject constructor(
                     updatedAt = now,
                 ),
             )
-            database.employeeDao().setRecognisable(employeeId, true)
             AppLog.info("Faces: server photo set for $employeeId")
             true
         }
@@ -144,6 +144,5 @@ class FaceRepository @Inject constructor(
 
     private suspend fun dropServerPhoto(employeeId: String) {
         faces.deleteServer(employeeId)
-        database.employeeDao().setRecognisable(employeeId, false)
     }
 }

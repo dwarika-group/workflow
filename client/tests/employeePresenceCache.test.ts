@@ -12,8 +12,8 @@ import { applyEmployeeActivities } from 'providers/EmployeeProvider/employeePres
 import type { Employee } from 'providers/EmployeeProvider';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 
-const recent: EmployeeActivity = { status: 'ONLINE', expires_at: 1795000300 };
-const older: EmployeeActivity = { status: 'ONLINE', expires_at: recent.expires_at! - 60 };
+const recent: EmployeeActivity = { status: 'ONLINE', active_at: 1795000000, connected: true, at: 1795000000 };
+const older: EmployeeActivity = { status: 'ONLINE', active_at: 1794999940, connected: true, at: 1794999940 };
 const employee = (activity = older): Employee => ({
     id: 'a',
     name: 'Employee',

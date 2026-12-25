@@ -18,6 +18,11 @@ import {
     updateDeviceScreensavers,
     upsertDeviceScreensaver,
 } from 'features/attendance/devices/Device.cache';
+import {
+    applyDeviceActivities,
+    keepDeviceActivities,
+    mergeDeviceActivities,
+} from 'features/attendance/devices/devicePresence';
 import { jsonEqual, mergeById, replaceByIdStable, restoreById, settleTempItems } from 'utils/pagination';
 import type { ModuleId } from 'routes/NavigationContext';
 import { ApiEndpoint, failureMessage, operationQueue } from 'services/apiClient';
@@ -57,7 +62,7 @@ export function useAttendanceDevices({
     }, [ownerId]);
     const setDevices = useCallback((update: (list: AttendanceDevice[]) => AttendanceDevice[]) => {
         const owner = ownerIdRef.current;
-        if (owner) void updateDevices(owner, update);
+        if (owner) void updateDevices(owner, (list) => keepDeviceActivities(list, update(list)));
     }, []);
 
     const pendingAdd = useIdSet();
@@ -162,6 +167,10 @@ export function useAttendanceDevices({
             'attendance:device:modify': ({ device }) => {
                 setDevices((prev) => mergeById(prev, [device]));
                 onDevicesChangedRef.current();
+            },
+            'attendance:device:activity': ({ devices }) => {
+                applyDeviceActivities(devices);
+                setDevices((prev) => mergeDeviceActivities(prev, devices));
             },
             'attendance:device:remove': ({ id }) => {
                 removeLocal(id);

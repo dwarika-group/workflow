@@ -25,7 +25,11 @@ import {
 } from 'modules/attendance/devices/devices.constants';
 import { registerDevice } from 'modules/attendance/devices/devices.service';
 import { verifyDeviceSocket } from 'modules/attendance/devices/devices.socket';
-import { emitDeviceEmployee, emitDeviceEmployeeRemoval } from 'modules/attendance/devices/devices.employees';
+import {
+    emitDeviceEmployee,
+    emitDeviceEmployeeRemoval,
+    pickDeviceListEmployee,
+} from 'modules/attendance/devices/devices.employees';
 import { ATTENDANCE_RECORDS_LIST_KEY } from 'modules/attendance/records/records.constants';
 import { resolveEmployeeFile } from 'modules/employees/employees.storage';
 import { deactivate } from 'modules/employees/employees.controller';
@@ -370,6 +374,7 @@ describe('device login guard', () => {
             deviceId: device.id,
             pairingId: decoded.sid,
             room: `attendance:device:${device.id}`,
+            device: expect.objectContaining({ id: device.id, status: 'ENABLED' }),
         });
         await expect(verifyDeviceSocket(null, device.id)).rejects.toMatchObject({ code: 401 });
         await expect(verifyDeviceSocket(auth.refresh_token, device.id)).rejects.toMatchObject({ code: 401 });
@@ -416,13 +421,38 @@ describe('device employees', () => {
             });
             expect(res.status).toBe(200);
             const data = res.json!.data as { employees: Record<string, unknown>[]; pagination: { has_next: boolean } };
-            expect(data).toEqual(JSON.parse(JSON.stringify(await listEmployees(page))));
+            const expected = await listEmployees(page);
+            expect(data).toEqual(
+                JSON.parse(
+                    JSON.stringify({
+                        employees: expected.employees.map(pickDeviceListEmployee),
+                        pagination: expected.pagination,
+                    }),
+                ),
+            );
+            data.employees.forEach((row) =>
+                expect(
+                    Object.keys(row).every((key) =>
+                        [
+                            'id',
+                            'name',
+                            'designation',
+                            'photo',
+                            'gender',
+                            'birth_date',
+                            'deleted_at',
+                            'created_at',
+                            'updated_at',
+                        ].includes(key),
+                    ),
+                ).toBe(true),
+            );
             rows.push(...data.employees);
             if (!data.pagination.has_next) break;
         }
         const byId = new Map(rows.map((row) => [row.id, row]));
-        expect(byId.get(inactive.id)).toMatchObject({ is_deleted: true });
-        expect(byId.get(withoutPhoto.id)).toMatchObject({ name: withoutPhoto.name, is_deleted: false });
+        expect(byId.get(inactive.id)).toMatchObject({ deleted_at: expect.any(String) });
+        expect(byId.get(withoutPhoto.id)).toMatchObject({ name: withoutPhoto.name, deleted_at: null });
         expect(byId.get(withoutPhoto.id)).not.toHaveProperty('photo');
         expect(byId.get(withPhoto.id)).toMatchObject({ name: withPhoto.name, photo: PHOTO_NAME });
         const photoPath = `/attendance/devices/${device.id}/employees/${withPhoto.id}/photo?v=${PHOTO_NAME}`;
@@ -468,7 +498,11 @@ describe('device employees', () => {
                         id: employee.id,
                         name: employee.name,
                         designation: 'Tester',
+                        gender: 'OTHER',
+                        birth_date: null,
+                        deleted_at: null,
                         photo: `/attendance/devices/${first.id}/employees/${employee.id}/photo?v=${PHOTO_NAME}`,
+                        created_at: expect.any(Date),
                         updated_at: expect.any(Date),
                     },
                 },
@@ -484,12 +518,12 @@ describe('device employees', () => {
         ]);
 
         socketState.emitted.length = 0;
-        emitDeviceEmployeeRemoval(employee.id);
+        await emitDeviceEmployeeRemoval(employee.id);
         expect(socketState.emitted).toEqual([
             {
                 rooms: [DEVICE_ROOM(first.id), DEVICE_ROOM(second.id)],
                 event: 'employees:deactivate',
-                payload: { id: employee.id },
+                payload: { id: employee.id, deleted_at: null },
             },
         ]);
 
@@ -499,7 +533,10 @@ describe('device employees', () => {
         await deactivate({ params: { employee_id: employee.id } } as unknown as Request, res as unknown as Response);
         expect(res.status).toHaveBeenCalledWith(204);
         expect(socketState.emitted).toEqual([
-            expect.objectContaining({ event: 'employees:deactivate', payload: { id: employee.id } }),
+            expect.objectContaining({
+                event: 'employees:deactivate',
+                payload: { id: employee.id, deleted_at: expect.any(Date) },
+            }),
         ]);
     });
 });

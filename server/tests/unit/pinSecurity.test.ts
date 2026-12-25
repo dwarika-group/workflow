@@ -578,7 +578,7 @@ describe('authenticated self PIN HTTP routes', () => {
                 is_owner: false,
                 deleted_at: null,
                 locked_at: initialVersion.toISOString(),
-                activity: { status: 'OFFLINE', expires_at: null },
+                activity: { status: 'OFFLINE', active_at: null, connected: false, at: 0 },
             }),
         );
         fake.values.set(
@@ -806,7 +806,7 @@ describe('authenticated self PIN HTTP routes', () => {
             designation: '',
             is_owner: false,
             note: '',
-            activity: { status: 'OFFLINE' as const, expires_at: null },
+            activity: { status: 'OFFLINE' as const, active_at: null, connected: false, at: 0 },
         };
         await expect(readSessionEmployee(account)).resolves.toMatchObject({
             locked_at: initialVersion.toISOString(),

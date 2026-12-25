@@ -18,8 +18,8 @@ class RecordPunchUseCaseTest {
         override suspend fun lastPunchAt(employeeId: String): Instant? =
             punches.filter { it.employeeId == employeeId }.maxOfOrNull { it.punchedAt }
 
-        override suspend fun lastStatus(employeeId: String, date: String): PunchStatus? =
-            punches.lastOrNull { it.employeeId == employeeId && it.date == date }?.status
+        override suspend fun lastStatus(employeeId: String, from: Instant, until: Instant): PunchStatus? =
+            punches.lastOrNull { it.employeeId == employeeId && it.checkedAt >= from && it.checkedAt < until }?.status
 
         override suspend fun record(punch: RecordedPunch) {
             punches += punch
@@ -72,7 +72,7 @@ class RecordPunchUseCaseTest {
         clock.now = Instant.parse("2026-12-22T18:40:00Z")
         val nextDay = useCase("emp-a") as PunchDecision.Recorded
         assertEquals(PunchStatus.IN, nextDay.status)
-        assertEquals("2026-12-23T00:10:00", nextDay.checkedAt)
+        assertEquals("2026-12-23T00:10:00", PunchTimestampFormatter.format(nextDay.checkedAt, kolkata))
     }
 
     @Test

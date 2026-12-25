@@ -11,7 +11,7 @@ interface FaceDao {
     @Query(
         "SELECT s.employee_id, e.name, e.birth_date, e.gender, e.designation, s.type, s.embedding FROM faces s " +
             "JOIN employees e ON e.id = s.employee_id " +
-            "WHERE e.is_deleted = 0 AND e.is_recognisable = 1 AND " +
+            "WHERE e.deleted_at IS NULL AND " +
             "EXISTS (SELECT 1 FROM faces a WHERE a.employee_id = s.employee_id AND a.type = 'SERVER')",
     )
     fun observeGallery(): Flow<List<GalleryRow>>

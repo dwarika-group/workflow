@@ -4,6 +4,7 @@ import com.workflow.device.data.local.db.EmployeeEntity
 import com.workflow.device.data.remote.dto.EmployeeDto
 import com.workflow.device.data.remote.dto.SocketEmployeeDto
 import java.net.URLEncoder
+import java.time.Instant
 import java.nio.charset.StandardCharsets
 
 object EmployeeMapper {
@@ -18,28 +19,13 @@ object EmployeeMapper {
     fun fromServer(dto: EmployeeDto, api: String, deviceId: String): EmployeeEntity = EmployeeEntity(
         id = dto.id,
         name = dto.name.orEmpty(),
-        phoneCode = dto.phoneCode.orEmpty(),
-        phone = dto.phone.orEmpty(),
         designation = dto.designation?.takeIf { it.isNotEmpty() },
-        department = dto.department?.takeIf { it.isNotEmpty() },
-        email = dto.email,
-        startTime = dto.startTime.orEmpty(),
-        avatar = dto.avatar,
-        photoUrl = photoUrl(api, deviceId, dto.id, dto.photo),
-        activity = dto.activity?.toString(),
-        permissions = dto.permissions?.toString() ?: "[]",
-        workingHours = dto.workingHours ?: EmployeeEntity.DEFAULT_WORKING_HOURS,
-        breakDuration = dto.breakDuration ?: EmployeeEntity.DEFAULT_BREAK_DURATION,
+        photo = photoUrl(api, deviceId, dto.id, dto.photo),
         gender = dto.gender,
-        qualification = dto.qualification,
-        bloodGroup = dto.bloodGroup,
-        maritalStatus = dto.maritalStatus,
-        nationality = dto.nationality,
-        religion = dto.religion,
-        isOwner = dto.isOwner ?: false,
-        isDeleted = dto.isDeleted ?: false,
         birthDate = dto.birthDate,
-        registeredOn = dto.createdAt,
+        deletedAt = millis(dto.deletedAt),
+        createdAt = millis(dto.createdAt) ?: 0,
+        updatedAt = millis(dto.updatedAt) ?: 0,
     )
 
     fun fromSocket(dto: SocketEmployeeDto, existing: EmployeeEntity?, api: String): EmployeeEntity {
@@ -47,8 +33,15 @@ object EmployeeMapper {
         return base.copy(
             name = dto.name ?: base.name,
             designation = dto.designation?.takeIf { it.isNotEmpty() } ?: base.designation,
-            photoUrl = socketPhotoUrl(api, dto.photo),
-            isDeleted = false,
+            gender = dto.gender,
+            birthDate = dto.birthDate,
+            createdAt = millis(dto.createdAt) ?: base.createdAt,
+            updatedAt = millis(dto.updatedAt) ?: base.updatedAt,
+            photo = socketPhotoUrl(api, dto.photo),
+            deletedAt = millis(dto.deletedAt),
         )
     }
+
+    fun millis(timestamp: String?): Long? =
+        timestamp?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 }

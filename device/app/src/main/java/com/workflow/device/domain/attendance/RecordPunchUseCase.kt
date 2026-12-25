@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 class RecordPunchUseCase @Inject constructor(
@@ -18,12 +19,11 @@ class RecordPunchUseCase @Inject constructor(
         val now = clock.instant()
         val zoneId = zone.zoneId()
         val today = PunchTimestampFormatter.localDate(now, zoneId)
-        val date = PunchTimestampFormatter.dateKey(today)
         if (isRepeatScan(ledger.lastPunchAt(employeeId), now)) return@withLock PunchDecision.AlreadyRecorded
-        val lastToday = ledger.lastStatus(employeeId, date)
+        val lastToday = ledger.lastStatus(employeeId, today.atStartOfDay(zoneId).toInstant(), today.plusDays(1).atStartOfDay(zoneId).toInstant())
         val status = nextStatus(lastToday)
-        val checkedAt = PunchTimestampFormatter.format(now, zoneId)
-        ledger.record(RecordedPunch(employeeId, date, status, checkedAt, now))
+        val checkedAt = now.truncatedTo(ChronoUnit.SECONDS)
+        ledger.record(RecordedPunch(employeeId, status, checkedAt, now))
         PunchDecision.Recorded(status, checkedAt, today, firstOfDay = lastToday == null)
     }
 

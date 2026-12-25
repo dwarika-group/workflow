@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { CardProps, SxProps, Theme, TooltipProps } from '@mui/material';
+import type { PresenceDetails } from 'utils/presence';
 
 type CardWidth = 'constrained' | 'auto';
 type CardHeight = 'full' | 'auto';
@@ -8,7 +9,7 @@ type CardAnimation = 'fadeUp' | 'none';
 
 export type ContentCardLeading =
     | { kind: 'employee'; employeeId: string | undefined; avatarUrl?: string }
-    | { kind: 'avatar'; icon: ReactNode }
+    | { kind: 'avatar'; icon: ReactNode; presence?: PresenceDetails }
     | {
           kind: 'checkbox';
           checked: boolean;

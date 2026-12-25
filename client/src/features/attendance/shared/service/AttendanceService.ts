@@ -10,6 +10,8 @@ import {
     writeResult,
 } from 'services/apiClient';
 import type { PaginationMeta } from 'utils/pagination';
+import { applyDeviceActivities } from 'features/attendance/devices/devicePresence';
+import type { PresenceActivity } from 'utils/presence';
 import type { DeviceNameOrder } from '@shared/device-order';
 
 export interface AttendancePunch {
@@ -55,6 +57,7 @@ export interface AttendanceDevice {
     timezone: string;
     status: AttendanceDeviceStatus;
     created_at?: string;
+    activity?: PresenceActivity;
 }
 
 export interface StoredDeviceScreensaver extends AttendanceDeviceScreensaver {
@@ -127,6 +130,7 @@ export const AttendanceService = {
                 query: { page: String(page), order },
             });
             if (!res.success || !res.data) throwOnFailure(res, 'Failed to load devices');
+            applyDeviceActivities(res.data.devices);
             all.push(...res.data.devices);
             if (!res.data.pagination.has_next) return all;
         }
@@ -137,6 +141,7 @@ export const AttendanceService = {
             query: { q, page: String(page), order },
         });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load search results');
+        applyDeviceActivities(res.data.devices);
         return res.data;
     },
 

@@ -8,6 +8,10 @@ const DEVICE_EMPLOYEE_SELECT = {
     id: true,
     name: true,
     designation: true,
+    gender: true,
+    birth_date: true,
+    deleted_at: true,
+    created_at: true,
     updated_at: true,
     records: {
         where: { type: 'PHOTO' as const, name: PHOTO_RECORD_NAMES.photo },
@@ -21,6 +25,10 @@ type DeviceEmployeeRow = {
     id: string;
     name: string;
     designation: string | null;
+    gender: string;
+    birth_date: Date | null;
+    deleted_at: Date | null;
+    created_at: Date;
     updated_at: Date;
     records: { data: string | null; updated_at: Date }[];
 };
@@ -29,7 +37,11 @@ export interface DeviceEmployee {
     id: string;
     name: string;
     designation: string | null;
+    gender: string;
+    birth_date: Date | null;
     photo: string | null;
+    deleted_at: Date | null;
+    created_at: Date;
     updated_at: Date;
 }
 
@@ -42,13 +54,44 @@ export const shapeDeviceEmployee = (deviceId: string, row: DeviceEmployeeRow): D
         id: row.id,
         name: row.name,
         designation: row.designation,
+        gender: row.gender,
+        birth_date: row.birth_date,
         photo: photo ? deviceEmployeePhotoPath(deviceId, row.id, photo.data!) : null,
+        deleted_at: row.deleted_at,
+        created_at: row.created_at,
         updated_at: photo && photo.updated_at > row.updated_at ? photo.updated_at : row.updated_at,
     };
 };
 
+const DEVICE_LIST_KEYS = [
+    'id',
+    'name',
+    'designation',
+    'photo',
+    'gender',
+    'birth_date',
+    'deleted_at',
+    'created_at',
+    'updated_at',
+] as const;
+
+export const pickDeviceListEmployee = <T extends Record<string, unknown>>(employee: T) =>
+    Object.fromEntries(DEVICE_LIST_KEYS.filter((key) => key in employee).map((key) => [key, employee[key]]));
+
 const findDeviceEmployee = (id: string): Promise<DeviceEmployeeRow | null> =>
     prisma.employee.findFirst({ where: { id, deleted_at: null }, select: DEVICE_EMPLOYEE_SELECT });
+
+export const readDeviceEmployeeKeys = async (id: string): Promise<string | null> => {
+    const row = await findDeviceEmployee(id);
+    if (!row) return null;
+    return JSON.stringify([
+        row.name,
+        row.designation,
+        row.gender,
+        row.birth_date?.toISOString() ?? null,
+        row.records[0]?.data ?? null,
+    ]);
+};
 
 export const findDeviceEmployeePhoto = async (
     employeeId: string,
@@ -85,8 +128,15 @@ export async function emitDeviceEmployee(
     }
 }
 
-export const emitDeviceEmployeeRemoval = (employeeId: string): void => {
+export const emitDeviceEmployeeRemoval = async (employeeId: string): Promise<void> => {
     const deviceIds = connectedDeviceIds();
     if (!deviceIds.length) return;
-    getDeviceNamespace()!.to(deviceIds.map(DEVICE_ROOM)).emit('employees:deactivate', { id: employeeId });
+    try {
+        const row = await prisma.employee.findUnique({ where: { id: employeeId }, select: { deleted_at: true } });
+        getDeviceNamespace()!
+            .to(deviceIds.map(DEVICE_ROOM))
+            .emit('employees:deactivate', { id: employeeId, deleted_at: row?.deleted_at ?? null });
+    } catch (error) {
+        logger.warn(`[Devices] Could not emit employees:deactivate: ${(error as Error).message}`);
+    }
 };

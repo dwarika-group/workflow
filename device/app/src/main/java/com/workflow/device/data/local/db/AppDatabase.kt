@@ -7,10 +7,10 @@ import androidx.room.RoomDatabase
     entities = [
         EmployeeEntity::class,
         FaceEntity::class,
-        PunchQueueEntity::class,
+        QueueEntity::class,
         ScreensaverEntity::class,
     ],
-    version = 13,
+    version = 1,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

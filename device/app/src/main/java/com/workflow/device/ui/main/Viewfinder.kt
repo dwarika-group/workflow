@@ -31,9 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -51,14 +55,15 @@ import com.workflow.device.domain.face.SetupPolicy
 import com.workflow.device.ui.camera.CameraPreview
 import com.workflow.device.ui.theme.Black
 import com.workflow.device.ui.theme.ClockFont
-import com.workflow.device.ui.theme.Ink
-import com.workflow.device.ui.theme.InkMuted
 
 enum class ViewfinderIcon(@DrawableRes val drawable: Int) {
     VERIFIED(R.drawable.ic_verified),
     HAND(R.drawable.ic_hand),
     FACE_OFF(R.drawable.ic_face_off),
+    GPS(R.drawable.ic_gps_searching),
 }
+
+data class GlowLayer(val width: Float, val blur: Float, val alpha: Float)
 
 object ViewfinderDefaults {
     const val SIZE_FRACTION = 0.62f
@@ -70,8 +75,11 @@ object ViewfinderDefaults {
     const val TRACK_ALPHA = 0.22f
     const val CLOCK_FRACTION = 0.34f
     const val DATE_FRACTION = 0.052f
-    const val GLOW_ALPHA = 0.5f
-    const val GLOW_REACH = 1.05f
+    val GlowLayers = listOf(
+        GlowLayer(width = 1f, blur = 0.04f, alpha = 0.8f),
+        GlowLayer(width = 3f, blur = 0.14f, alpha = 0.5f),
+        GlowLayer(width = 6f, blur = 0.36f, alpha = 0.35f),
+    )
 }
 
 @Composable
@@ -88,6 +96,7 @@ fun Viewfinder(
     onCameraFailed: () -> Unit,
     modifier: Modifier = Modifier,
     date: String? = null,
+    deviceName: String? = null,
     progress: Float? = null,
 ) {
     val border by animateColorAsState(tone.color(), tween(ViewfinderDefaults.FADE_MILLIS), label = "viewfinder-ring")
@@ -103,24 +112,23 @@ fun Viewfinder(
             filled.animateTo(target, tween(PROGRESS_STEP_MILLIS, easing = LinearEasing))
         }
     }
+    val glowPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
     Box(
         modifier = modifier
             .size(side)
             .drawBehind {
                 val ring = ringWidth.toPx()
-                val reach = size.minDimension * ViewfinderDefaults.GLOW_REACH
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(border.copy(alpha = ViewfinderDefaults.GLOW_ALPHA), Color.Transparent),
-                        center = Offset(size.width / 2, size.height / 2),
-                        radius = reach,
-                    ),
-                    radius = reach,
-                )
                 val edge = squirclePath(
                     Rect(ring / 2, ring / 2, size.width - ring / 2, size.height - ring / 2),
                     ViewfinderDefaults.CornerRadius.toPx() - ring / 2,
                 )
+                val glow = edge.asAndroidPath()
+                ViewfinderDefaults.GlowLayers.forEach { layer ->
+                    glowPaint.strokeWidth = ring * layer.width
+                    glowPaint.color = border.copy(alpha = layer.alpha).toArgb()
+                    glowPaint.maskFilter = BlurMaskFilter(size.minDimension * layer.blur, BlurMaskFilter.Blur.NORMAL)
+                    drawIntoCanvas { it.nativeCanvas.drawPath(glow, glowPaint) }
+                }
                 if (progress == null) {
                     drawPath(edge, border, style = Stroke(width = ring))
                 } else {
@@ -149,10 +157,12 @@ fun Viewfinder(
         var shownIcon by remember { mutableStateOf(icon) }
         var shownClock by remember { mutableStateOf(clock) }
         var shownDate by remember { mutableStateOf(date) }
+        var shownName by remember { mutableStateOf(deviceName) }
         if (shows) {
             shownIcon = icon
             shownClock = clock
             shownDate = date
+            shownName = deviceName
         }
         val fade = tween<Float>(ViewfinderDefaults.FADE_MILLIS)
         AnimatedVisibility(
@@ -185,7 +195,7 @@ fun Viewfinder(
                                 },
                         )
                     } else {
-                        ClockFace(side = side, time = shownClock.orEmpty(), date = shownDate)
+                        ClockFace(side = side, time = shownClock.orEmpty(), date = shownDate, deviceName = shownName, color = border)
                     }
                 }
             }
@@ -194,7 +204,7 @@ fun Viewfinder(
 }
 
 @Composable
-private fun ClockFace(side: Dp, time: String, date: String?) {
+private fun ClockFace(side: Dp, time: String, date: String?, deviceName: String?, color: Color) {
     val density = LocalDensity.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,17 +212,17 @@ private fun ClockFace(side: Dp, time: String, date: String?) {
     ) {
         Text(
             text = time,
-            color = Ink,
+            color = color,
             fontSize = with(density) { (side * ViewfinderDefaults.CLOCK_FRACTION).toSp() },
             fontFamily = ClockFont,
             letterSpacing = 2.sp,
             maxLines = 1,
             softWrap = false,
         )
-        if (!date.isNullOrEmpty()) {
+        listOfNotNull(date, deviceName?.let(::shortName)).filter { it.isNotBlank() }.forEach { line ->
             Text(
-                text = date.uppercase(),
-                color = InkMuted,
+                text = line.uppercase(),
+                color = color.copy(alpha = DATE_ALPHA),
                 fontSize = with(density) { (side * ViewfinderDefaults.DATE_FRACTION).toSp() },
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 2.sp,
@@ -223,5 +233,12 @@ private fun ClockFace(side: Dp, time: String, date: String?) {
     }
 }
 
+private fun shortName(name: String): String {
+    val trimmed = name.trim()
+    return if (trimmed.length > NAME_MAX_CHARS) trimmed.take(NAME_MAX_CHARS).trimEnd() + "…" else trimmed
+}
+
 private const val POP_FROM = 0.6f
+private const val DATE_ALPHA = 0.6f
+private const val NAME_MAX_CHARS = 20
 private val PROGRESS_STEP_MILLIS = (SetupPolicy.CAPTURE_MILLIS / MainViewModel.CAPTURE_TICKS).toInt()

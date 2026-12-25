@@ -26,32 +26,30 @@ abstract class EmployeeDao {
     @Query("DELETE FROM employees")
     abstract suspend fun clear()
 
-    @Query("UPDATE employees SET is_recognisable = :recognisable WHERE id = :id")
-    abstract suspend fun setRecognisable(id: String, recognisable: Boolean)
-
     @Transaction
-    open suspend fun put(row: EmployeeEntity, now: Long): EmployeeEntity {
+    open suspend fun put(row: EmployeeEntity): EmployeeEntity {
         val old = get(row.id)
-        if (old != null && old.sameContent(row)) return old
-        return EmployeeReconciler.stamp(row, old, now).also { upsert(listOf(it)) }
+        if (old == row) return old
+        upsert(listOf(row))
+        return row
     }
 
     @Transaction
-    open suspend fun merge(rows: List<EmployeeEntity>, now: Long, insertOnly: Boolean = false) {
+    open suspend fun merge(rows: List<EmployeeEntity>, insertOnly: Boolean = false) {
         val changed = rows.mapNotNull { row ->
             val old = get(row.id)
             when {
                 old != null && insertOnly -> null
-                old != null && old.sameContent(row) -> null
-                else -> EmployeeReconciler.stamp(row, old, now)
+                old == row -> null
+                else -> row
             }
         }
         if (changed.isNotEmpty()) upsert(changed)
     }
 
     @Transaction
-    open suspend fun reconcile(rows: List<EmployeeEntity>, now: Long): EmployeeReconciler.Plan {
-        val plan = EmployeeReconciler.plan(getAll(), rows, now)
+    open suspend fun reconcile(rows: List<EmployeeEntity>): EmployeeReconciler.Plan {
+        val plan = EmployeeReconciler.plan(getAll(), rows)
         if (plan.removedIds.isNotEmpty()) delete(plan.removedIds)
         if (plan.upserts.isNotEmpty()) upsert(plan.upserts)
         return plan

@@ -45,6 +45,8 @@ export const REGISTRY_SELECT = {
     nationality: true,
     religion: true,
     marital_status: true,
+    created_at: true,
+    updated_at: true,
 };
 
 export const DETAIL_SELECT = {

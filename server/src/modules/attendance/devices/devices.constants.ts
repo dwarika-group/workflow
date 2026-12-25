@@ -42,6 +42,8 @@ export const DEVICE_PAIR_KEY_TTL = 600;
 
 export const DEVICE_ROOM = (id: string): string => `attendance:device:${id}`;
 
+export const DEVICE_ACTIVITY_KEY = (id: string): string => `v1:attendance:devices:activity:${id}`;
+
 export const DEVICE_PUNCH_LOCK = (employeeId: string): string => `attendance-punch:${employeeId}`;
 
 export const DEVICE_PUNCH_BATCH_MAX = 100;

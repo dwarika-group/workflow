@@ -3,7 +3,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
-import { latestEmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
+import { latestActivity } from 'utils/presence';
 import { LocalKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
@@ -172,12 +172,12 @@ export function PinProvider({
         );
         setReceipt(nextReceipt);
         // A successful authenticated PIN operation is activity, even before its socket arrives.
-        const activity = { status: 'ONLINE' as const, expires_at: Date.now() / 1000 + 300 };
+        const activity = { status: 'ONLINE' as const, active_at: Date.now() / 1000, connected: true, at: 0 };
         updateUser({ activity });
         setEmployees((current) =>
             current.map((employee) =>
                 employee.id === employeeId
-                    ? { ...employee, activity: latestEmployeeActivity(employee.activity, activity) }
+                    ? { ...employee, activity: latestActivity(employee.activity, activity) }
                     : employee,
             ),
         );

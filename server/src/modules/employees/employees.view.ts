@@ -3,6 +3,7 @@ import type { DetailEmployeeRowWithDeleted } from './employees.model';
 import type { ModuleName } from 'util/types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting, toPermission } from 'util/types.util';
 import { employeePresence } from 'util/activity.util';
+import { isEmployeeConnected } from 'core/socket';
 import { shapePinMetadata } from 'util/pin.util';
 import { imageNames, documentRecords } from './employees.record';
 
@@ -33,7 +34,7 @@ export const shapeEmployee = (e: DetailEmployeeRowWithDeleted) => {
     } = e;
     return {
         id,
-        ...employeePresence(activities, undefined, created_at),
+        ...employeePresence(activities, isEmployeeConnected(id)),
         ...shapePinMetadata({ pin_hash, locked_at }),
         is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
         setting_birthday_wish: readSetting(settings, EMPLOYEE_SETTING_TYPE.BIRTHDAY_WISH, true),
@@ -74,10 +75,11 @@ export const shapeListEmployee = <
     ...rest
 }: T) => ({
     id,
-    ...employeePresence(activities, undefined, rest.created_at),
+    ...employeePresence(activities, isEmployeeConnected(id)),
     ...shapePinMetadata({ pin_hash, locked_at }),
     is_owner: readSetting(settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
     is_deleted: deleted_at != null,
+    deleted_at,
     ...compact({ ...rest, ...(records ? imageNames(records) : {}) }),
     permissions: (permissions ?? []).map(toPermission),
 });

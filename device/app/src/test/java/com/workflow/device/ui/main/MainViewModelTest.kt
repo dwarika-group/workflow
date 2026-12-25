@@ -109,7 +109,7 @@ class MainViewModelTest {
         override suspend fun pair(payload: PairingPayload): PairingResult {
             pairingCalls += payload
             val result = pairingResult
-            if (result is PairingResult.Paired) session.value = SessionState.Paired(payload.id, result.deviceName)
+            if (result is PairingResult.Paired) session.value = SessionState.Paired(payload.id, result.deviceName, "UTC")
             return result
         }
 
@@ -120,8 +120,8 @@ class MainViewModelTest {
         override suspend fun lastPunchAt(employeeId: String) =
             recorded.filter { it.employeeId == employeeId }.maxOfOrNull { it.punchedAt }
 
-        override suspend fun lastStatus(employeeId: String, date: String) =
-            recorded.lastOrNull { it.employeeId == employeeId && it.date == date }?.status
+        override suspend fun lastStatus(employeeId: String, from: Instant, until: Instant) =
+            recorded.lastOrNull { it.employeeId == employeeId && it.checkedAt >= from && it.checkedAt < until }?.status
 
         override suspend fun record(punch: RecordedPunch) {
             recorded += punch
@@ -192,7 +192,7 @@ class MainViewModelTest {
 
     @Test
     fun screensaverStartsAfterFiveMinutesWithoutAFace() = test { vm ->
-        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk", "UTC")
         runCurrent()
         advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() - 1)
         assertFalse(vm.state.value.screensaverOn)
@@ -203,7 +203,7 @@ class MainViewModelTest {
 
     @Test
     fun faceStopsScreensaverAndRestartsTheWait() = test { vm ->
-        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk", "UTC")
         runCurrent()
         advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() + 1)
         assertTrue(vm.state.value.screensaverOn)
@@ -223,7 +223,7 @@ class MainViewModelTest {
         advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() * 2)
         assertFalse(vm.state.value.screensaverOn)
         videos.value = emptyList()
-        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk")
+        session.value = SessionState.Paired("cm4x9k2ab0000qwerty12345", "Front desk", "UTC")
         runCurrent()
         advanceTimeBy(MainViewModel.SCREENSAVER_AFTER.toMillis() * 2)
         assertFalse(vm.state.value.screensaverOn)
@@ -342,7 +342,7 @@ class MainViewModelTest {
 
     @Test
     fun endedPairingShowsWarningInPairingMode() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         session.value = SessionState.Unpaired("Your refresh token has expired.")
         advanceUntilIdle()
@@ -355,7 +355,7 @@ class MainViewModelTest {
 
     @Test
     fun attendanceWaitsForGpsAndBlocksOutsideRadius() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         place.value = PositionState.Searching
         advanceUntilIdle()
         assertEquals(KioskMessage.WaitingForGps, vm.state.value.message)
@@ -372,7 +372,8 @@ class MainViewModelTest {
             vm.state.value.message,
         )
         assertEquals(Tone.ERROR, vm.state.value.tone)
-        assertFalse(vm.state.value.cameraOn)
+        assertTrue(vm.state.value.cameraOn)
+        assertFalse(vm.state.value.faceScanEnabled)
         vm.onPermissionAction(PermissionRequest(AppPermission.LOCATION_SERVICE, PermissionAction.TURN_ON_LOCATION))
         assertEquals(MainEffect.OpenLocationSettings, vm.effect.first())
         place.value = PositionState.Locked(3.0)
@@ -385,7 +386,7 @@ class MainViewModelTest {
         galleryEntries = listOf(
             GalleryEntry("emp-a", "Asha Rao", listOf(floatArrayOf(1f, 0f)), "1990-12-22T00:00:00.000Z", "FEMALE"),
         )
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scan(1f, 0f)
         advanceTimeBy(100)
@@ -397,7 +398,7 @@ class MainViewModelTest {
 
     @Test
     fun matchShowsCheckedInLearnsThenAlreadyRecorded() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scan(1f, 0f)
         advanceTimeBy(100)
@@ -414,7 +415,7 @@ class MainViewModelTest {
 
     @Test
     fun unknownFaceShowsErrorBrieflyAndLearnsNothing() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scan(0f, 1f)
         advanceTimeBy(100)
@@ -428,7 +429,7 @@ class MainViewModelTest {
 
     @Test
     fun photoOrScreenIsRejectedAndNothingIsRecordedOrLearned() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scan(1f, 0f, real = 0.1f)
         advanceTimeBy(100)
@@ -441,7 +442,7 @@ class MainViewModelTest {
 
     @Test
     fun frozenFramesAreRejected() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         repeat(ScanPolicy.FRAMES) { vm.onFaceFrame(it, VectorCrop(floatArrayOf(1f, 0f))) }
         advanceTimeBy(100)
@@ -452,7 +453,7 @@ class MainViewModelTest {
 
     @Test
     fun losingTheFaceMidScanRecordsNothing() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         repeat(3) { vm.onFaceFrame(it, VectorCrop(floatArrayOf(1f, 0f))) }
         vm.onFaceLost()
@@ -465,7 +466,7 @@ class MainViewModelTest {
 
     @Test
     fun faceInViewTurnsOnAtOnceAndOffAfterRelease() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         assertFalse(vm.state.value.faceInView)
         vm.onFacePresence(true)
@@ -501,7 +502,7 @@ class MainViewModelTest {
 
     @Test
     fun facesAreIgnoredWhileWaitingForGps() = test { vm ->
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         place.value = PositionState.Searching
         advanceUntilIdle()
         vm.scan(1f, 0f)
@@ -582,7 +583,7 @@ class MainViewModelTest {
     @Test
     fun notSetUpEmployeeIsSuggestedInsteadOfRecorded() = test { vm ->
         notSetUp()
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scanServer()
         advanceTimeBy(100)
@@ -596,7 +597,7 @@ class MainViewModelTest {
     @Test
     fun confirmCapturesSetupThenRecordsAttendanceWithoutLearning() = test { vm ->
         notSetUp()
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scanServer()
         advanceTimeBy(100)
@@ -617,7 +618,7 @@ class MainViewModelTest {
     @Test
     fun tooFewGoodFramesRestartsSetup() = test { vm ->
         notSetUp()
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scanServer()
         advanceTimeBy(100)
@@ -639,7 +640,7 @@ class MainViewModelTest {
     @Test
     fun faceLeavingDuringCaptureResetsIt() = test { vm ->
         notSetUp()
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scanServer()
         advanceTimeBy(100)
@@ -662,7 +663,7 @@ class MainViewModelTest {
     @Test
     fun setupIsAbandonedWhenNobodyReturns() = test { vm ->
         notSetUp()
-        session.value = SessionState.Paired("d", "Front Gate")
+        session.value = SessionState.Paired("d", "Front Gate", "UTC")
         advanceUntilIdle()
         vm.scanServer()
         advanceTimeBy(100)

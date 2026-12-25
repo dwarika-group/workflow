@@ -19,9 +19,4 @@ class PunchTimestampFormatterTest {
         assertEquals(LocalDate.of(2026, 12, 23), PunchTimestampFormatter.localDate(instant, ZoneId.of("Asia/Kolkata")))
         assertEquals(LocalDate.of(2026, 12, 22), PunchTimestampFormatter.localDate(instant, ZoneId.of("America/New_York")))
     }
-
-    @Test
-    fun formatsDateKey() {
-        assertEquals("2026-01-05", PunchTimestampFormatter.dateKey(LocalDate.of(2026, 1, 5)))
-    }
 }

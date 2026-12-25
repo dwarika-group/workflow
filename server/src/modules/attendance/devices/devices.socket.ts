@@ -1,8 +1,9 @@
 import { prisma } from 'config/database.config';
 import { singleFlight } from 'config/cache.config';
 import { emitToUsers } from 'core/emitter';
-import { getDeviceNamespace, getIo, type DeviceSocketIdentity } from 'core/socket';
+import { DEVICE_MODIFY_EVENT, getDeviceNamespace, getIo, type DeviceSocketIdentity } from 'core/socket';
 import logger from 'util/logger.util';
+import type { PresenceActivity } from 'util/activity.util';
 import { DEVICE_ROOM } from './devices.constants';
 import { authenticateDevice } from './devices.auth.middleware';
 import { verifyDeviceAccess } from './devices.token';
@@ -12,6 +13,7 @@ type DeviceEvents = {
     'attendance:device:create': { device: ShapedDevice };
     'attendance:device:modify': { device: ShapedDevice };
     'attendance:device:remove': { id: string };
+    'attendance:device:activity': { devices: { id: string; activity: PresenceActivity }[] };
     'attendance:device:screensavers:create': { device_id: string; screensaver: ShapedScreensaver };
     'attendance:device:screensavers:modify': { device_id: string; screensaver: ShapedScreensaver };
     'attendance:device:screensavers:remove': { device_id: string; id: string };
@@ -43,6 +45,14 @@ export async function emitDeviceEvent<Event extends keyof DeviceEvents>(
     }
 }
 
+export const emitDeviceModify = (device: ShapedDevice): void => {
+    try {
+        getDeviceNamespace()?.to(DEVICE_ROOM(device.id)).emit(DEVICE_MODIFY_EVENT, { device });
+    } catch (error) {
+        logger.warn(`[Devices] Could not emit ${DEVICE_MODIFY_EVENT}: ${(error as Error).message}`);
+    }
+};
+
 export async function disconnectDeviceSockets(deviceId: string, keepPairingId?: string): Promise<void> {
     const namespace = getDeviceNamespace();
     if (!namespace) return;
@@ -56,6 +66,6 @@ export async function disconnectDeviceSockets(deviceId: string, keepPairingId?: 
 }
 
 export const verifyDeviceSocket = async (token: string | null, deviceId: string): Promise<DeviceSocketIdentity> => {
-    const { token: decoded } = await authenticateDevice(token, deviceId, verifyDeviceAccess);
-    return { deviceId, pairingId: decoded.sid, room: DEVICE_ROOM(deviceId) };
+    const { device, token: decoded } = await authenticateDevice(token, deviceId, verifyDeviceAccess);
+    return { deviceId, pairingId: decoded.sid, room: DEVICE_ROOM(deviceId), device };
 };

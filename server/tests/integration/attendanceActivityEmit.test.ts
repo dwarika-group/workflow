@@ -166,7 +166,7 @@ describe('attendance made overnight from app activity', () => {
 
 it('keeps and broadcasts the newest activity when writes complete out of order', async () => {
     const employee = await createEmployee(scope, 'cached employee activity');
-    expect((await loadActivitySnapshots([employee.id])).get(employee.id)).toHaveProperty('createdAt');
+    expect((await loadActivitySnapshots([employee.id])).get(employee.id)?.activityAt).toBeUndefined();
 
     await recordActivity(employee.id);
     const latest = (await loadActivitySnapshots([employee.id])).get(employee.id)?.activityAt;
@@ -174,11 +174,18 @@ it('keeps and broadcasts the newest activity when writes complete out of order',
     expect(await cacheLatestActivity(employee.id, new Date(latest! - 1000))).toEqual(new Date(latest!));
     expect(emissions).toContainEqual({
         event: 'employees:activity',
-        data: { employees: [{ id: employee.id, activity: { status: 'ONLINE', expires_at: latest! / 1000 + 300 } }] },
+        data: {
+            employees: [
+                {
+                    id: employee.id,
+                    activity: { status: 'ONLINE', active_at: latest! / 1000, connected: false, at: expect.any(Number) },
+                },
+            ],
+        },
     });
 });
 
-it('receives Idle interaction and acknowledged lock Undo on the authenticated socket', async () => {
+it('shows a connected socket as Idle and acknowledges lock Undo', async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'activity-socket-test-access');
     vi.stubEnv('JWT_REFRESH_SECRET', 'activity-socket-test-refresh');
     const employee = await createEmployee(scope, 'activity socket');
@@ -208,20 +215,23 @@ it('receives Idle interaction and acknowledged lock Undo on the authenticated so
         await request(poll, '40');
         expect(await request(poll)).toMatch(/^40/);
 
-        await request(poll, '421["employees:interaction","activity"]');
-        expect(await request(poll)).toContain('431[true]');
         expect(await prisma.employeeActivity.count({ where: { employee_id: employee.id } })).toBe(0);
-        expect((await withLatestEmployeeActivity([employee]))[0]?.activity.status).toBe('IDLE');
+        expect((await withLatestEmployeeActivity([employee]))[0]?.activity).toMatchObject({
+            status: 'IDLE',
+            active_at: null,
+            connected: true,
+        });
 
         await recordActivity(employee.id);
-        await request(poll, '422["employees:interaction","lock-undo"]');
-        expect(await request(poll)).toContain('432[true]');
+        await request(poll, '421["employees:lock-undo"]');
+        expect(await request(poll)).toContain('431[true]');
         const rows = await prisma.employeeActivity.findMany({ where: { employee_id: employee.id } });
         expect(rows.map((row) => row.is_lock_undo).sort()).toEqual([false, true]);
         const presence = (await withLatestEmployeeActivity([employee]))[0]?.activity;
         expect(presence).toMatchObject({
             status: 'ONLINE',
-            expires_at: rows.find((row) => !row.is_lock_undo)!.created_at.getTime() / 1000 + 300,
+            active_at: rows.find((row) => !row.is_lock_undo)!.created_at.getTime() / 1000,
+            connected: true,
         });
     } finally {
         await io.close();

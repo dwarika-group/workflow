@@ -50,7 +50,7 @@ class DeviceRepository @Inject constructor(
     init {
         scope.launch(Dispatchers.IO) {
             val stored = credentials.read()
-            state.value = stored?.let { SessionState.Paired(it.id, it.name) } ?: SessionState.Unpaired(null)
+            state.value = stored?.let { SessionState.Paired(it.id, it.name, it.timezone) } ?: SessionState.Unpaired(null)
         }
     }
 
@@ -92,7 +92,7 @@ class DeviceRepository @Inject constructor(
         )
         credentials.save(stored)
         AppLog.info("Device paired")
-        state.value = SessionState.Paired(stored.id, stored.name)
+        state.value = SessionState.Paired(stored.id, stored.name, stored.timezone)
         PairingResult.Paired(device.name)
     }
 
@@ -108,6 +108,21 @@ class DeviceRepository @Inject constructor(
     override fun refreshAfter(failedToken: String?): String? = refresher.tokenAfter(failedToken)
 
     suspend fun refreshAccess(): String? = withContext(Dispatchers.IO) { refresher.tokenAfter(accessToken()) }
+
+    fun applyDeviceEvent(payload: String) {
+        val shaped = runCatching { json.decodeFromString(PairedDeviceDto.serializer(), payload).device }.getOrNull()
+        val stored = credentials.read()
+        if (shaped == null || stored == null || shaped.id != stored.id) {
+            AppLog.warn("Device event ignored")
+            return
+        }
+        credentials.updateAccess(stored.accessToken, shaped.name, shaped.timezone)
+        val current = state.value
+        if (current is SessionState.Paired) {
+            AppLog.info("Device details updated")
+            state.value = current.copy(deviceName = shaped.name, timezone = shaped.timezone)
+        }
+    }
 
     override fun onDeviceGone(message: String) {
         endSession(message)
@@ -130,7 +145,7 @@ class DeviceRepository @Inject constructor(
             AppLog.warn("Token refresh failed", error)
             return null
         }
-        if (response.code() == 401 || response.code() == 404) {
+        if (response.code() == 401 || response.code() == 403 || response.code() == 404) {
             endSession(decodeError(response.errorBody())?.message)
             return null
         }
@@ -146,8 +161,8 @@ class DeviceRepository @Inject constructor(
         credentials.updateAccess(token, shaped?.name ?: device.name, shaped?.timezone ?: device.timezone)
         if (shaped != null) {
             val current = state.value
-            if (current is SessionState.Paired && current.deviceName != shaped.name) {
-                state.value = current.copy(deviceName = shaped.name)
+            if (current is SessionState.Paired) {
+                state.value = current.copy(deviceName = shaped.name, timezone = shaped.timezone)
             }
         }
         AppLog.info("Access token refreshed")

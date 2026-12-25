@@ -100,6 +100,10 @@ class DeviceSocket @Inject constructor(
             AppLog.info("Socket event: $EVENT_DEACTIVATE")
             launch { employees.applyRemovalEvent(args.firstOrNull()?.toString().orEmpty()) }
         }
+        next.on(EVENT_DEVICE_MODIFY) { args ->
+            AppLog.info("Socket event: $EVENT_DEVICE_MODIFY")
+            launch { devices.applyDeviceEvent(args.firstOrNull()?.toString().orEmpty()) }
+        }
         listOf(EVENT_SCREENSAVER_CREATE, EVENT_SCREENSAVER_MODIFY).forEach { event ->
             next.on(event) { args -> AppLog.info("Socket event: $event"); launch { screensavers.applyUpsertEvent(args.firstOrNull()?.toString().orEmpty()) } }
         }
@@ -167,6 +171,7 @@ class DeviceSocket @Inject constructor(
         const val EVENT_MODIFY = "employees:modify"
         const val EVENT_REACTIVATE = "employees:reactivate"
         const val EVENT_DEACTIVATE = "employees:deactivate"
+        const val EVENT_DEVICE_MODIFY = "device:modify"
         const val EVENT_SCREENSAVER_CREATE = "screensavers:create"
         const val EVENT_SCREENSAVER_MODIFY = "screensavers:modify"
         const val EVENT_SCREENSAVER_REMOVE = "screensavers:remove"

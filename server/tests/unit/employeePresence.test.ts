@@ -101,16 +101,26 @@ import { buildUserShape } from 'util/user.util';
 import { refreshAccessToken } from 'modules/authenticate/token/token.service';
 import { trackActivity } from 'middleware/activity.middleware';
 import employeesRoutes from 'modules/employees/employees.routes';
-import { recordInteraction } from 'modules/attendance/activity/activity.service';
+import { publishEmployeePresence } from 'modules/attendance/activity/activity.service';
 
 const at = new Date('2026-11-18T10:00:00.000Z');
 const latestRows = () => [
     { id: 'recent', activities: [{ created_at: at }] },
     { id: 'never', activities: [] },
 ];
+const snapshot = (status: string, activeAt: Date | null, now = at) => ({
+    status,
+    active_at: activeAt ? activeAt.getTime() / 1000 : null,
+    connected: false,
+    at: now.getTime() / 1000,
+});
+const emitted = (status: string, activeAt: Date | null) => ({
+    id: 'recent',
+    activity: { ...snapshot(status, activeAt), at: expect.any(Number) },
+});
 const expected = [
-    { id: 'recent', activity: { status: 'ONLINE', expires_at: at.getTime() / 1000 + 300 } },
-    { id: 'never', activity: { status: 'OFFLINE', expires_at: null } },
+    { id: 'recent', activity: snapshot('ONLINE', at) },
+    { id: 'never', activity: snapshot('OFFLINE', null) },
 ];
 
 beforeEach(() => {
@@ -149,7 +159,7 @@ describe('employee presence data', () => {
         await expect(withLatestEmployeeActivity([{ id: 'recent' }, { id: 'never' }])).resolves.toEqual(expected);
     });
 
-    it('uses account creation for never-active employees in list, detail, and mutation payloads', () => {
+    it('shapes the latest activity in list, detail, and mutation payloads', () => {
         for (const activities of [[{ created_at: at }], []]) {
             const employee: Parameters<typeof shapeEmployee>[0] = {
                 id: 'employee',
@@ -181,9 +191,7 @@ describe('employee presence data', () => {
                 pin_hash: null,
                 locked_at: null,
             };
-            const presence = activities.length
-                ? { activity: { status: 'ONLINE', expires_at: at.getTime() / 1000 + 300 } }
-                : { activity: { status: 'OFFLINE', expires_at: employee.created_at.getTime() / 1000 } };
+            const presence = { activity: activities.length ? snapshot('ONLINE', at) : snapshot('OFFLINE', null) };
             const outputs = [shapeListEmployee(employee), shapeSocketEmployee(employee), shapeEmployee(employee)];
             for (const output of outputs) {
                 expect(output).toMatchObject(presence);
@@ -207,8 +215,6 @@ describe('employee presence data', () => {
         expect(mocks.findMany).toHaveBeenCalledTimes(1);
 
         vi.setSystemTime(at.getTime() + 5 * 60_000 + 1);
-        expect((await read('recent')).activity.status).toBe('IDLE');
-        vi.setSystemTime(at.getTime() + 15 * 60_000 + 1);
         expect((await read('recent')).activity.status).toBe('OFFLINE');
         expect(mocks.findMany).toHaveBeenCalledTimes(1);
     });
@@ -233,9 +239,7 @@ describe('employee presence data', () => {
         };
         expect(buildUserShape(user)).toMatchObject({ ...expected[0], phone_code: '+44' });
         expect(buildUserShape({ ...user, note: richTextNote }).note).toBe(JSON.stringify(richTextNote));
-        expect(buildUserShape({ ...user, activities: [] })).toMatchObject({
-            activity: { status: 'OFFLINE', expires_at: null },
-        });
+        expect(buildUserShape({ ...user, activities: [] })).toMatchObject({ activity: snapshot('OFFLINE', null) });
         const account = {
             id: 'recent',
             name: 'Employee',
@@ -244,7 +248,7 @@ describe('employee presence data', () => {
             designation: 'Tester',
             note: '',
             is_owner: false,
-            activity: { status: 'OFFLINE' as const, expires_at: null },
+            activity: { status: 'OFFLINE' as const, active_at: null, connected: false, at: at.getTime() / 1000 },
         };
         mocks.findMany.mockImplementation(async (args: { select?: { settings?: unknown } }) =>
             args.select?.settings
@@ -276,28 +280,24 @@ describe('employee presence data', () => {
     });
 
     it.each([
-        [0, 'ONLINE'],
-        [5 * 60_000, 'ONLINE'],
-        [5 * 60_000 + 1, 'IDLE'],
-        [15 * 60_000, 'IDLE'],
-        [15 * 60_000 + 1, 'OFFLINE'],
-    ])('classifies activity %i milliseconds old as %s', (age, status) => {
-        expect(getActivityStatus(new Date(at.getTime() - age).toISOString(), at.getTime())).toBe(status);
+        [0, false, 'ONLINE'],
+        [5 * 60_000, false, 'ONLINE'],
+        [5 * 60_000 + 1, true, 'IDLE'],
+        [5 * 60_000 + 1, false, 'OFFLINE'],
+        [86_400_000, true, 'IDLE'],
+    ] as const)('classifies activity %i milliseconds old with connected=%s as %s', (age, connected, status) => {
+        expect(getActivityStatus(at.getTime() - age, connected, at.getTime())).toBe(status);
     });
 
-    it('treats missing and invalid last activity as offline', () => {
-        expect(getActivityStatus(null)).toBe('OFFLINE');
-        expect(getActivityStatus('invalid')).toBe('OFFLINE');
+    it('uses the socket connection when there is no activity', () => {
+        expect(getActivityStatus(undefined, true)).toBe('IDLE');
+        expect(getActivityStatus(undefined, false)).toBe('OFFLINE');
     });
 
-    it.each([
-        [5 * 60_000, 'ONLINE', 300],
-        [5 * 60_000 + 1, 'IDLE', 900],
-        [15 * 60_000, 'IDLE', 900],
-        [15 * 60_000 + 1, 'OFFLINE', 900],
-    ])('returns the correct status and transition expiry at age %i (%s)', (age, status, offset) => {
-        expect(employeePresence([{ created_at: at }], at.getTime() + age)).toEqual({
-            activity: { status, expires_at: at.getTime() / 1000 + offset },
+    it('returns the last activity, connection and snapshot time', () => {
+        const later = new Date(at.getTime() + 5 * 60_000 + 1);
+        expect(employeePresence([{ created_at: at }], true, later.getTime())).toEqual({
+            activity: { status: 'IDLE', active_at: at.getTime() / 1000, connected: true, at: later.getTime() / 1000 },
         });
     });
 });
@@ -319,12 +319,19 @@ describe('activity tracking', () => {
         return { req, res };
     };
     const user = { id: 'recent' } as Request['user'];
+    const recordActivityThenAdvance = async () => {
+        request('/api/v1/employees/list', 'GET', user).res.emit('finish');
+        await vi.waitFor(() => expect(mocks.emitToAll).toHaveBeenCalledTimes(1));
+        vi.setSystemTime(at.getTime() + 6 * 60_000);
+    };
 
     it.each([
         ['empty', '', Prisma.DbNull],
         ['rich-text', JSON.stringify(richTextNote), richTextNote],
     ])('tracks the authenticated note route once while saving a %s note', async (_format, content, storedNote) => {
         vi.useRealTimers();
+        const now = new Date();
+        mocks.createActivity.mockResolvedValue({ created_at: now });
         const app = express();
         app.use(trackActivity);
         app.use(express.json());
@@ -353,7 +360,9 @@ describe('activity tracking', () => {
             expect(mocks.emitToUser).toHaveBeenCalledExactlyOnceWith('recent', 'employees:note:modify', {
                 content,
             });
-            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] });
+            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', {
+                employees: [emitted('ONLINE', now)],
+            });
             expect(mocks.findMany).not.toHaveBeenCalled();
             expect(mocks.cacheDel).not.toHaveBeenCalled();
             expect(mocks.dropByPattern).not.toHaveBeenCalled();
@@ -363,21 +372,11 @@ describe('activity tracking', () => {
         }
     });
 
-    it('records explicit lock Undo but ordinary interaction only refreshes Idle in Redis', async () => {
-        await recordInteraction('recent');
-        expect(mocks.createActivity).not.toHaveBeenCalled();
+    it('publishes the cached activity with the connection state', async () => {
+        await recordActivityThenAdvance();
+        await publishEmployeePresence('recent');
         expect(mocks.emitToAll).toHaveBeenLastCalledWith('employees:activity', {
-            employees: [{ id: 'recent', activity: { status: 'IDLE', expires_at: at.getTime() / 1000 + 900 } }],
-        });
-        vi.advanceTimersByTime(10_000);
-        mocks.createActivity.mockResolvedValueOnce({ created_at: new Date(Date.now()) });
-        await recordInteraction('recent', true);
-        expect(mocks.createActivity).toHaveBeenCalledExactlyOnceWith({
-            data: { employee_id: 'recent', is_lock_undo: true },
-            select: { created_at: true },
-        });
-        expect(mocks.emitToAll).toHaveBeenLastCalledWith('employees:activity', {
-            employees: [{ id: 'recent', activity: { status: 'IDLE', expires_at: Date.now() / 1000 + 900 } }],
+            employees: [emitted('OFFLINE', at)],
         });
         expect(mocks.findMany).not.toHaveBeenCalled();
     });
@@ -423,7 +422,9 @@ describe('activity tracking', () => {
         expect(mocks.emitToAll).not.toHaveBeenCalled();
         persist({ created_at: at });
         await vi.waitFor(() =>
-            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', { employees: [expected[0]] }),
+            expect(mocks.emitToAll).toHaveBeenCalledExactlyOnceWith('employees:activity', {
+                employees: [emitted('ONLINE', at)],
+            }),
         );
         expect(mocks.findMany).not.toHaveBeenCalled();
         expect(mocks.cacheDel).not.toHaveBeenCalled();
@@ -475,14 +476,12 @@ describe('activity tracking', () => {
             Array.from({ length: 2 }, () => [
                 'employees:activity',
                 {
-                    employees: [
-                        { id: 'recent', activity: { status: 'ONLINE', expires_at: later.getTime() / 1000 + 300 } },
-                    ],
+                    employees: [emitted('ONLINE', later)],
                 },
             ]),
         );
-        expect((await withLatestEmployeeActivity([{ id: 'recent' }]))[0]?.activity.expires_at).toBe(
-            later.getTime() / 1000 + 300,
+        expect((await withLatestEmployeeActivity([{ id: 'recent' }]))[0]?.activity.active_at).toBe(
+            later.getTime() / 1000,
         );
         expect(mocks.findMany).not.toHaveBeenCalled();
     });

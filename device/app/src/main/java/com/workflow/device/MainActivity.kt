@@ -21,6 +21,7 @@ import com.workflow.device.data.face.FaceAnalyzerFactory
 import com.workflow.device.data.scan.QrAnalyzerFactory
 import com.workflow.device.data.log.AppLog
 import com.workflow.device.data.sound.SoundEffects
+import com.workflow.device.data.system.BatteryMonitor
 import com.workflow.device.data.speech.MessageSpeaker
 import com.workflow.device.domain.session.SessionSource
 import com.workflow.device.domain.session.SessionState
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var sessions: SessionSource
     @Inject lateinit var speaker: MessageSpeaker
     @Inject lateinit var sounds: SoundEffects
+    @Inject lateinit var battery: BatteryMonitor
 
     private val viewModel: MainViewModel by viewModels()
 
@@ -62,6 +64,7 @@ class MainActivity : ComponentActivity() {
                     faceAnalyzers = faceAnalyzers,
                     speaker = speaker,
                     sounds = sounds,
+                    battery = battery,
                 )
             }
         }

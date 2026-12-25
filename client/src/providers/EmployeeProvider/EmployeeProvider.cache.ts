@@ -2,7 +2,7 @@ import { updateStoredList } from 'services/indexedDb';
 import type { IndexedDbStore } from 'services/indexedDb';
 import { jsonEqual } from 'utils/pagination';
 import type { Employee } from './EmployeeProvider.types';
-import { latestEmployeeActivity } from './employeePresence';
+import { latestActivity } from 'utils/presence';
 
 export const EMPLOYEES_STORE: IndexedDbStore = 'ListEmployees';
 
@@ -12,7 +12,7 @@ export const fromStoredEmployee = ({ created_at: _created_at, updated_at: _updat
     employee as Employee;
 
 const toStoredEmployee = (employee: Employee, existing: StoredEmployee | undefined, now: number): StoredEmployee => {
-    const next = { ...employee, activity: latestEmployeeActivity(existing?.activity, employee.activity) };
+    const next = { ...employee, activity: latestActivity(existing?.activity, employee.activity) };
     if (existing && jsonEqual(fromStoredEmployee(existing), next)) return existing;
     return { ...next, created_at: existing?.created_at ?? now, updated_at: now };
 };

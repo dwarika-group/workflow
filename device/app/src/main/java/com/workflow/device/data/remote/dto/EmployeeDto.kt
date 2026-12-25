@@ -2,7 +2,6 @@ package com.workflow.device.data.remote.dto
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class EmployeePageDto(
@@ -21,28 +20,13 @@ data class PaginationDto(
 data class EmployeeDto(
     val id: String,
     val name: String? = null,
-    @SerialName("phone_code") val phoneCode: String? = null,
-    val phone: String? = null,
     val designation: String? = null,
-    val department: String? = null,
-    val email: String? = null,
-    @SerialName("start_time") val startTime: String? = null,
-    val avatar: String? = null,
     val photo: String? = null,
-    val activity: JsonElement? = null,
-    val permissions: JsonElement? = null,
-    @SerialName("working_hours") val workingHours: Int? = null,
-    @SerialName("break_duration") val breakDuration: Int? = null,
     val gender: String? = null,
-    val qualification: String? = null,
-    @SerialName("blood_group") val bloodGroup: String? = null,
-    @SerialName("marital_status") val maritalStatus: String? = null,
-    val nationality: String? = null,
-    val religion: String? = null,
-    @SerialName("is_owner") val isOwner: Boolean? = null,
-    @SerialName("is_deleted") val isDeleted: Boolean? = null,
     @SerialName("birth_date") val birthDate: String? = null,
+    @SerialName("deleted_at") val deletedAt: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @Serializable
@@ -50,7 +34,12 @@ data class SocketEmployeeDto(
     val id: String,
     val name: String? = null,
     val designation: String? = null,
+    val gender: String? = null,
+    @SerialName("birth_date") val birthDate: String? = null,
     val photo: String? = null,
+    @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @Serializable
@@ -61,4 +50,5 @@ data class SocketEmployeeEventDto(
 @Serializable
 data class SocketRemovalDto(
     val id: String,
+    @SerialName("deleted_at") val deletedAt: String? = null,
 )

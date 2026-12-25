@@ -3,6 +3,7 @@ package com.workflow.device.ui.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -84,14 +86,21 @@ class MainViewModel @Inject constructor(
     private val setupFrames = mutableListOf<SetupFrame>()
     private val lighting = LightingDebouncer()
 
-    val time: StateFlow<String> = flow {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val time: StateFlow<String> = sessions.session
+        .map { (it as? SessionState.Paired)?.timezone }
+        .distinctUntilChanged()
+        .flatMapLatest { ticks() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), "")
+
+    private fun ticks(): Flow<String> = flow {
         while (true) {
             val now = clock.instant()
             emit(TIME_FORMAT.format(now.atZone(zone.zoneId())))
             val elapsed = now.toEpochMilli() % MINUTE_MILLIS
             delay(MINUTE_MILLIS - elapsed)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), "")
+    }
 
     val date: StateFlow<String> = time
         .map { DATE_FORMAT.format(clock.instant().atZone(zone.zoneId())) }
@@ -446,7 +455,7 @@ class MainViewModel @Inject constructor(
         val idleAllowed = permitted && mode == KioskMode.ATTENDANCE && located && !local.cameraFailed && !local.faceInView
         return MainUiState(
             mode = mode,
-            cameraOn = permitted && mode != KioskMode.LOADING,
+            cameraOn = AppPermission.CAMERA !in missing && mode != KioskMode.LOADING,
             lens = lens,
             cameraAttempt = local.cameraAttempt,
             faceScanEnabled = permitted && mode == KioskMode.ATTENDANCE && located &&
@@ -460,6 +469,7 @@ class MainViewModel @Inject constructor(
             idleAllowed = idleAllowed,
             screensavers = videos,
             screensaverOn = idleAllowed && local.idle && videos.isNotEmpty(),
+            deviceName = (session as? SessionState.Paired)?.deviceName,
         )
     }
 

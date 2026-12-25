@@ -126,7 +126,7 @@ fun MessageSnackbar(
                 text = item.text,
                 modifier = Modifier.weight(1f),
                 textAlign = if (action == null) TextAlign.Center else TextAlign.Start,
-                color = Ink,
+                color = item.tone.color(),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
                 maxLines = 1,

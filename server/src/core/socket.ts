@@ -2,7 +2,7 @@ import type { Server as HttpServer } from 'http';
 import { Server, type Socket } from 'socket.io';
 import { cookieValues, isCurrentSession, verifyAccess, verifyFirst } from 'util/token.util';
 import logger from 'util/logger.util';
-import { recordInteraction } from 'modules/attendance/activity/activity.service';
+import { createActivity } from 'modules/attendance/activity/activity.model';
 import { clientOrigin } from 'util/origin.util';
 import type { PublicFormNames, PublicFormResult } from 'modules/chainlists/timeline/timeline.types';
 
@@ -24,6 +24,7 @@ export interface PublicFormTarget {
 }
 
 export const FORM_CHANGE_EVENT = 'forms:change';
+export const DEVICE_MODIFY_EVENT = 'device:modify';
 
 export type PublicFormMessage =
     { kind: 'form'; form: PublicFormResult } | { kind: 'locked'; names: PublicFormNames | null } | { kind: 'gone' };
@@ -34,13 +35,33 @@ export interface DeviceSocketIdentity {
     deviceId: string;
     pairingId: string;
     room: string;
+    device: unknown;
 }
 
 type DeviceSocketVerifier = (token: string | null, deviceId: string) => Promise<DeviceSocketIdentity>;
 
+export type PresenceKind = 'employee' | 'device';
+
+type PresenceListener = (kind: PresenceKind, id: string) => void;
+
 let io: Server | undefined;
 let resolvePublicForm: PublicFormResolver | undefined;
 let verifyDeviceSocket: DeviceSocketVerifier | undefined;
+let presenceListener: PresenceListener | undefined;
+
+export const setPresenceListener = (listener: PresenceListener): void => {
+    presenceListener = listener;
+};
+
+const notifyPresence = (kind: PresenceKind, id: string): void => {
+    try {
+        presenceListener?.(kind, id);
+    } catch (error) {
+        logger.warn(`[Socket] Could not publish ${kind} presence: ${(error as Error).message}`);
+    }
+};
+
+const roomSize = (namespace: string, room: string): number => io?.of(namespace).adapter.rooms.get(room)?.size ?? 0;
 
 export const setDeviceSocketVerifier = (verifier: DeviceSocketVerifier): void => {
     verifyDeviceSocket = verifier;
@@ -97,8 +118,10 @@ export const setup = (httpServer: HttpServer): Server => {
     });
 
     io.on('connection', (socket) => {
-        socket.join(`user:${socket.userId}`);
-        logger.info(`[Socket] ${socket.id} connected → user:${socket.userId}`);
+        const userRoom = `user:${socket.userId}`;
+        socket.join(userRoom);
+        logger.info(`[Socket] ${socket.id} connected → ${userRoom}`);
+        if (socket.userId && roomSize('/', userRoom) === 1) notifyPresence('employee', socket.userId);
 
         let watchedForm: string | undefined;
         socket.on('chainlists:form:watch', (payload: unknown) => {
@@ -109,35 +132,29 @@ export const setup = (httpServer: HttpServer): Server => {
             if (watchedForm) socket.join(watchedForm);
         });
 
-        let lastInteraction = -Infinity;
         let lastUndo = -Infinity;
-        socket.on('employees:interaction', async (kind: unknown, ack: unknown) => {
-            if (kind !== 'activity' && kind !== 'lock-undo') return;
+        socket.on('employees:lock-undo', async (ack: unknown) => {
             const respond = (ok: boolean) => {
                 if (typeof ack === 'function') ack(ok);
             };
             const origin = socket.handshake.headers.origin;
             if (origin && origin !== clientOrigin()) return respond(false);
             const now = Date.now();
-            if (kind === 'activity') {
-                if (now - lastInteraction < 120_000) return respond(true);
-                lastInteraction = now;
-            } else {
-                if (now - lastUndo < 5_000) return respond(false);
-                lastUndo = now;
-            }
+            if (now - lastUndo < 5_000) return respond(false);
+            lastUndo = now;
             try {
                 if (!socket.userId || !(await isCurrentSession(socket.data.session))) return respond(false);
-                await recordInteraction(socket.userId, kind === 'lock-undo');
+                await createActivity(socket.userId, true);
                 respond(true);
             } catch (error) {
-                logger.warn(`[Socket] Could not record interaction: ${(error as Error).message}`);
+                logger.warn(`[Socket] Could not record lock undo: ${(error as Error).message}`);
                 respond(false);
             }
         });
 
         socket.on('disconnect', (reason) => {
             logger.info(`[Socket] ${socket.id} disconnected (${reason})`);
+            if (socket.userId && roomSize('/', userRoom) === 0) notifyPresence('employee', socket.userId);
         });
     });
 
@@ -154,11 +171,14 @@ export const setup = (httpServer: HttpServer): Server => {
     });
 
     devices.on('connection', (socket) => {
-        const { room } = socket.data.device as DeviceSocketIdentity;
+        const { deviceId, room, device } = socket.data.device as DeviceSocketIdentity;
         socket.join(room);
         logger.info(`[Socket] ${socket.id} connected → ${room}`);
+        socket.emit(DEVICE_MODIFY_EVENT, { device });
+        if (roomSize(DEVICE_NAMESPACE, room) === 1) notifyPresence('device', deviceId);
         socket.on('disconnect', (reason) => {
             logger.info(`[Socket] ${socket.id} disconnected (${reason})`);
+            if (roomSize(DEVICE_NAMESPACE, room) === 0) notifyPresence('device', deviceId);
         });
     });
 
@@ -188,6 +208,10 @@ export const setup = (httpServer: HttpServer): Server => {
 };
 
 export const getIo = (): Server | undefined => io;
+
+export const isEmployeeConnected = (employeeId: string): boolean => roomSize('/', `user:${employeeId}`) > 0;
+
+export const isDeviceConnected = (room: string): boolean => roomSize(DEVICE_NAMESPACE, room) > 0;
 
 export const getPublicNamespace = () => io?.of(PUBLIC_NAMESPACE);
 

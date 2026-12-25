@@ -27,7 +27,10 @@ const fake = vi.hoisted(() => {
             id: string;
             locked_at?: string;
         },
-        employees: [] as Array<{ id: string; activity?: { status: string; expires_at: number | null } }>,
+        employees: [] as Array<{
+            id: string;
+            activity?: { status: string; active_at: number | null; connected: boolean; at: number };
+        }>,
         presence: 'online',
         authScreenOpen: false,
         values: new Map<string, string>(),
@@ -219,7 +222,12 @@ beforeEach(() => {
     fake.user = { id: 'self', ...metadata };
     fake.authScreenOpen = false;
     fake.presence = 'online';
-    fake.employees = [{ id: 'self', activity: { status: 'ONLINE', expires_at: timestamp / 1000 + 300 } }];
+    fake.employees = [
+        {
+            id: 'self',
+            activity: { status: 'ONLINE', active_at: timestamp / 1000, connected: true, at: timestamp / 1000 },
+        },
+    ];
     fake.enqueue.mockReset().mockImplementation(() => vi.fn());
     fake.updateUser.mockReset();
     fake.onSignout.mockReset();
@@ -362,7 +370,7 @@ describe('PIN screen lock lifecycle', () => {
         expect(hasSavedReceipt()).toBe(false);
     });
 
-    it('keeps an interacting device unlocked and throttles socket updates', () => {
+    it('keeps an interacting device unlocked without sending socket updates', () => {
         storeAccount({ auto_lock_mode: AutoLockMode.IDLE, auto_lock_ttl: null });
         storeReceipt();
         render();
@@ -370,8 +378,7 @@ describe('PIN screen lock lifecycle', () => {
             input();
             vi.advanceTimersByTime(30_000);
         }
-        expect(fake.interaction).toHaveBeenCalledTimes(8);
-        expect(fake.interaction).toHaveBeenLastCalledWith('employees:interaction', 'activity');
+        expect(fake.interaction).not.toHaveBeenCalled();
         expect(fake.enqueue).not.toHaveBeenCalled();
         expect(render().context.locked).toBe(false);
     });
@@ -431,7 +438,7 @@ describe('PIN screen lock lifecycle', () => {
         vi.advanceTimersByTime(29 * 60_000);
         const warning = fake.enqueue.mock.lastCall?.[0];
         warning.onUndo();
-        expect(fake.undo).toHaveBeenCalledExactlyOnceWith('employees:interaction', 'lock-undo');
+        expect(fake.undo).toHaveBeenCalledExactlyOnceWith('employees:lock-undo');
         expect(render().context.locked).toBe(false);
 
         vi.advanceTimersByTime(30 * 60_000);

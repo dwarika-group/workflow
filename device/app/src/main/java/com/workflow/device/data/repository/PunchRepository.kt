@@ -4,12 +4,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.workflow.device.data.local.db.AppDatabase
-import com.workflow.device.data.local.db.PunchQueueEntity
+import com.workflow.device.data.local.db.QueueEntity
 import com.workflow.device.data.log.AppLog
 import com.workflow.device.data.remote.ApiFactory
 import com.workflow.device.data.remote.dto.PunchDto
 import com.workflow.device.domain.attendance.PunchLedger
 import com.workflow.device.domain.attendance.PunchStatus
+import com.workflow.device.domain.attendance.PunchTimestampFormatter
 import com.workflow.device.domain.attendance.RecordedPunch
 import com.workflow.device.domain.queue.QueueBackoffPolicy
 import com.workflow.device.domain.queue.SendOutcome
@@ -33,16 +34,16 @@ class PunchRepository @Inject constructor(
     override suspend fun lastPunchAt(employeeId: String): Instant? =
         queue.lastCreatedAt(employeeId)?.let(Instant::ofEpochMilli)
 
-    override suspend fun lastStatus(employeeId: String, date: String): PunchStatus? =
-        queue.lastStatus(employeeId, date)?.let { runCatching { PunchStatus.valueOf(it) }.getOrNull() }
+    override suspend fun lastStatus(employeeId: String, from: Instant, until: Instant): PunchStatus? =
+        queue.lastStatus(employeeId, from.toEpochMilli(), until.toEpochMilli())?.let { runCatching { PunchStatus.valueOf(it) }.getOrNull() }
 
     override suspend fun record(punch: RecordedPunch) {
         val at = punch.punchedAt.toEpochMilli()
         queue.insert(
-            PunchQueueEntity(
+            QueueEntity(
                 employeeId = punch.employeeId,
                 status = punch.status.name,
-                checkedAt = punch.checkedAt,
+                checkedAt = punch.checkedAt.toEpochMilli(),
                 createdAt = at,
                 updatedAt = at,
             ),
@@ -55,7 +56,8 @@ class PunchRepository @Inject constructor(
         val batch = queue.pending(QueueBackoffPolicy.BATCH_SIZE)
         if (batch.isEmpty()) return@withContext SendOutcome.EMPTY
         AppLog.info("Queue: sending ${batch.size} punches (ids ${batch.map { it.id }})")
-        val body = batch.map { PunchDto(it.employeeId, it.status, it.checkedAt) }
+        val zone = devices.zoneId()
+        val body = batch.map { PunchDto(it.employeeId, it.status, PunchTimestampFormatter.format(Instant.ofEpochMilli(it.checkedAt), zone)) }
         val response = try {
             apis.device(device.api).createRecords(device.id, body)
         } catch (error: CancellationException) {

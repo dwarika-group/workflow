@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { emitToAll } from 'core/emitter';
 import { err } from 'util/errors.util';
+import logger from 'util/logger.util';
 import { sendSuccess } from 'util/response.util';
 import { sendStoredFile } from 'util/file.util';
 import type { DeviceParam } from 'modules/attendance/attendance.validation';
@@ -34,22 +35,27 @@ import {
     modifyDeviceScreensaver,
     hasDeviceScreensaverFile,
 } from './devices.service';
-import { emitDeviceEvent } from './devices.socket';
-import { findDeviceEmployeePhoto } from './devices.employees';
+import { emitDeviceEvent, emitDeviceModify } from './devices.socket';
+import { findDeviceEmployeePhoto, pickDeviceListEmployee } from './devices.employees';
 import { recordDevicePunches } from './devices.punches';
+import { recordDeviceActivity, withDeviceActivity } from './devices.activity';
 import { DEVICE_APP, DEVICE_APP_PATH } from './devices.constants';
 import { rotateDeviceAccessToken } from './devices.token';
 
 export const listDevices = async (req: Request, res: Response) => {
     const { page, order } = req.query as unknown as ListQuery;
-    const result = await fetchDevices(page, order);
-    return sendSuccess(res).data(result).send();
+    const { devices, pagination } = await fetchDevices(page, order);
+    return sendSuccess(res)
+        .data({ devices: await withDeviceActivity(devices), pagination })
+        .send();
 };
 
 export const searchDevices = async (req: Request, res: Response) => {
     const { q, page, order } = req.query as unknown as SearchQuery;
-    const result = await fetchDeviceSearch(q, page, order);
-    return sendSuccess(res).data(result).send();
+    const { devices, pagination } = await fetchDeviceSearch(q, page, order);
+    return sendSuccess(res)
+        .data({ devices: await withDeviceActivity(devices), pagination })
+        .send();
 };
 
 export const createDevice = async (req: Request, res: Response) => {
@@ -62,6 +68,7 @@ export const updateDevice = async (req: Request, res: Response) => {
     const { device_id: id } = req.params as unknown as DeviceParam;
     const device = await modifyDevice(id, req.body as DeviceFormBody);
     await emitDeviceEvent('attendance:device:modify', { device });
+    if (device.status === 'ENABLED') emitDeviceModify(device);
     return sendSuccess(res).message('Device updated.').data(device).send();
 };
 
@@ -99,8 +106,9 @@ export const refreshDeviceToken = (req: Request, res: Response) => {
 
 export const listDeviceEmployees = async (req: Request, res: Response) => {
     const { page } = req.query as unknown as DeviceEmployeesQuery;
+    const { employees, pagination } = await listEmployees(page);
     return sendSuccess(res)
-        .data(await listEmployees(page))
+        .data({ employees: employees.map(pickDeviceListEmployee), pagination })
         .send();
 };
 
@@ -113,8 +121,12 @@ export const showDeviceEmployeePhoto = async (req: Request, res: Response) => {
 };
 
 export const createDevicePunches = async (req: Request, res: Response) => {
-    const records = await recordDevicePunches(req.device!.device, req.body as PunchEntry[]);
+    const { device } = req.device!;
+    const records = await recordDevicePunches(device, req.body as PunchEntry[]);
     records.forEach((record) => emitToAll('attendance:records:create', { record }));
+    recordDeviceActivity(device.id, new Date()).catch((error: Error) =>
+        logger.warn(`[Devices] Could not record activity for ${device.id}: ${error.message}`),
+    );
     return sendSuccess(res).message('Punches recorded.').send();
 };
 

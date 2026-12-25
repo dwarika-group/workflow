@@ -1,15 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Employee } from './EmployeeProvider.types';
-import { getEmployeePresence, getEmployeePresenceLabel, PRESENCE_REFRESH_MS } from './employeePresence';
+import { usePresenceClock } from 'hooks/usePresenceClock';
+import { getPresenceDetails, OFFLINE_PRESENCE } from 'utils/presence';
+import type { PresenceDetails } from 'utils/presence';
 import type { EmployeePresence } from './employeePresence';
 
-interface EmployeePresenceDetails {
-    status: EmployeePresence;
-    label: string;
-}
-
-const OFFLINE_PRESENCE: EmployeePresenceDetails = { status: 'offline', label: 'Offline' };
+type EmployeePresenceDetails = PresenceDetails;
 const PresenceContext = createContext<ReadonlyMap<string, EmployeePresenceDetails>>(new Map());
 
 export function useEmployeePresenceRegistry() {
@@ -26,32 +23,10 @@ export function useEmployeePresence(employeeId: string | undefined): EmployeePre
 }
 
 export function EmployeePresenceProvider({ employees, children }: { employees: Employee[]; children: ReactNode }) {
-    const [now, setNow] = useState(() => Date.now());
-
-    useEffect(() => {
-        const refresh = () => setNow(Date.now());
-        const timer = window.setInterval(refresh, PRESENCE_REFRESH_MS);
-        // Recompute immediately after a suspended/hidden tab is brought back.
-        window.addEventListener('focus', refresh);
-        document.addEventListener('visibilitychange', refresh);
-        return () => {
-            window.clearInterval(timer);
-            window.removeEventListener('focus', refresh);
-            document.removeEventListener('visibilitychange', refresh);
-        };
-    }, []);
+    const now = usePresenceClock();
 
     const presence = useMemo(
-        () =>
-            new Map(
-                employees.map((employee) => [
-                    employee.id,
-                    {
-                        status: getEmployeePresence(employee.activity, now),
-                        label: getEmployeePresenceLabel(employee.activity, now),
-                    },
-                ]),
-            ),
+        () => new Map(employees.map((employee) => [employee.id, getPresenceDetails(employee.activity, now)])),
         [employees, now],
     );
 

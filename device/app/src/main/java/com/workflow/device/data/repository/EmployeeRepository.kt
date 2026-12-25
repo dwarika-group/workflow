@@ -60,7 +60,7 @@ class EmployeeRepository @Inject constructor(
             } ?: return@withContext SyncResult.FAILED
             if (revision != directoryRevision.get()) return@withContext SyncResult.STALE
             if (devices.device()?.id != device.id) return@withContext SyncResult.UNPAIRED
-            val plan = dao.reconcile(all, clock.millis())
+            val plan = dao.reconcile(all)
             AppLog.info("Employees synced: ${all.size} total, ${plan.upserts.size} changed, ${plan.removedIds.size} removed")
             plan.removedIds.forEach { faces.deleteEmployee(it) }
             refreshGallery(device.id, dao.getAll(), plan.photoChangedIds.toSet())
@@ -101,8 +101,8 @@ class EmployeeRepository @Inject constructor(
             .onFailure { AppLog.warn("Employee event could not be read", it) }
             .getOrNull() ?: return@withContext
         val existing = dao.get(event.employee.id)
-        val row = dao.put(EmployeeMapper.fromSocket(event.employee, existing, device.api), clock.millis())
-        val changed = existing == null || existing.photoUrl != row.photoUrl || existing.isDeleted
+        val row = dao.put(EmployeeMapper.fromSocket(event.employee, existing, device.api))
+        val changed = existing == null || existing.photo != row.photo || existing.deletedAt != null
         refreshGallery(device.id, listOf(row), if (changed) setOf(row.id) else emptySet())
     }
 
@@ -112,7 +112,7 @@ class EmployeeRepository @Inject constructor(
             .onFailure { AppLog.warn("Employee removal could not be read", it) }
             .getOrNull() ?: return@withContext
         val existing = dao.get(event.id) ?: return@withContext
-        dao.put(existing.copy(isDeleted = true), clock.millis())
+        dao.put(existing.copy(deletedAt = EmployeeMapper.millis(event.deletedAt) ?: clock.millis()))
         processedPhotos.remove(event.id)
         faces.deleteEmployee(event.id)
     }
@@ -121,7 +121,7 @@ class EmployeeRepository @Inject constructor(
         rows.forEach { row ->
             if (devices.device()?.id != deviceId) return
             try {
-                if (row.isDeleted) {
+                if (row.deletedAt != null) {
                     processedPhotos.remove(row.id)
                     faces.deleteEmployee(row.id)
                     return@forEach
@@ -137,15 +137,15 @@ class EmployeeRepository @Inject constructor(
     }
 
     private suspend fun refreshPhoto(row: EmployeeEntity) {
-        if (row.photoUrl.isEmpty()) {
+        if (row.photo.isEmpty()) {
             faces.removeServerPhoto(row.id)
-            processedPhotos[row.id] = row.photoUrl
+            processedPhotos[row.id] = row.photo
             return
         }
-        if (processedPhotos[row.id] == row.photoUrl) return
+        if (processedPhotos[row.id] == row.photo) return
         val device = devices.device() ?: return
         val response = try {
-            apis.device(device.api).photo(row.photoUrl)
+            apis.device(device.api).photo(row.photo)
         } catch (error: IOException) {
             AppLog.warn("Employee photo could not be downloaded", error)
             return
@@ -154,11 +154,11 @@ class EmployeeRepository @Inject constructor(
             response.isSuccessful -> {
                 val bytes = response.body()?.bytes() ?: return
                 faces.setServerPhoto(row.id, bytes)
-                processedPhotos[row.id] = row.photoUrl
+                processedPhotos[row.id] = row.photo
             }
             response.code() == 404 -> {
                 faces.removeServerPhoto(row.id)
-                processedPhotos[row.id] = row.photoUrl
+                processedPhotos[row.id] = row.photo
             }
             else -> AppLog.warn("Employee photo returned ${response.code()}")
         }

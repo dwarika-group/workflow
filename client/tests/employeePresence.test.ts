@@ -1,37 +1,34 @@
 import { matchesSearchFields, searchKeywords } from 'utils/searchKeywords';
 import { describe, expect, it } from 'vitest';
-import {
-    applyEmployeeActivities,
-    getEmployeePresence,
-    getEmployeePresenceLabel,
-    latestEmployeeActivity,
-    preserveEmployeeActivities,
-} from 'providers/EmployeeProvider/employeePresence';
+import { applyEmployeeActivities, preserveEmployeeActivities } from 'providers/EmployeeProvider/employeePresence';
 import type { EmployeeActivity } from 'providers/EmployeeProvider/employeePresence';
 import type { Employee } from 'providers/EmployeeProvider';
+import { getPresence, getPresenceLabel, latestActivity } from 'utils/presence';
 
 const at = Date.parse('2026-11-18T10:00:00.000Z');
-const presence = (status: EmployeeActivity['status'], lastActivity = at): EmployeeActivity => ({
+const presence = (
+    status: EmployeeActivity['status'],
+    activeAt: number | null = at,
+    connected = status !== 'OFFLINE',
+    snapshotAt = activeAt ?? at,
+): EmployeeActivity => ({
     status,
-    expires_at: lastActivity / 1000 + (status === 'ONLINE' ? 300 : 900),
+    active_at: activeAt === null ? null : activeAt / 1000,
+    connected,
+    at: snapshotAt / 1000,
 });
 
-describe('employee presence tooltip', () => {
+describe('presence tooltip', () => {
     it('keeps online and idle labels concise and missing activity honest', () => {
-        expect(getEmployeePresenceLabel(presence('ONLINE'), at)).toBe('Online');
-        expect(getEmployeePresenceLabel(presence('IDLE'), at + 10 * 60_000)).toBe('Idle');
-        expect(getEmployeePresenceLabel(undefined, at)).toBe('Offline');
-        expect(getEmployeePresenceLabel({ status: 'OFFLINE', expires_at: null }, at)).toBe('Offline');
+        expect(getPresenceLabel(presence('ONLINE'), at)).toBe('Online');
+        expect(getPresenceLabel(presence('IDLE'), at + 10 * 60_000)).toBe('Idle');
+        expect(getPresenceLabel(undefined, at)).toBe('Offline');
+        expect(getPresenceLabel(presence('OFFLINE', null), at)).toBe('Offline');
     });
 
-    it.each(['ONLINE', 'IDLE', 'OFFLINE'] as const)(
-        'measures offline duration from the same cutoff for a %s snapshot',
-        (status) => {
-            expect(getEmployeePresenceLabel(presence(status), at + 15 * 60_000 + 5_000)).toBe(
-                'Offline: since 5 seconds',
-            );
-        },
-    );
+    it('counts the offline duration from the last activity', () => {
+        expect(getPresenceLabel(presence('OFFLINE'), at + 5 * 60_000 + 5_000)).toBe('Offline: since 5 minutes');
+    });
 
     it.each([
         ['second', 1_000],
@@ -44,16 +41,16 @@ describe('employee presence tooltip', () => {
         ['year', 365.25 * 86_400_000],
         ['decade', 365.25 * 10 * 86_400_000],
     ] as const)('uses singular and plural %s units', (unit, duration) => {
-        const activity = { status: 'OFFLINE', expires_at: at / 1000 } as const;
-        expect(getEmployeePresenceLabel(activity, at + duration)).toBe(`Offline: since 1 ${unit}`);
-        // Three seconds/hours/days/weeks/months/years and two decades remain in their original unit.
+        const activity = presence('OFFLINE', at - 10 * 60_000);
+        const offlineAt = at - 10 * 60_000;
+        if (duration > 10 * 60_000) {
+            expect(getPresenceLabel(activity, offlineAt + duration)).toBe(`Offline: since 1 ${unit}`);
+        }
         const count = unit === 'decade' ? 2 : unit === 'week' ? 1 : unit === 'fortnight' ? 1 : 3;
-        const label = getEmployeePresenceLabel(activity, at + duration * count);
-        expect(label).toBe(`Offline: since ${count} ${unit}${count === 1 ? '' : 's'}`);
-    });
-
-    it('never reports negative offline duration for a future server cutoff', () => {
-        expect(getEmployeePresenceLabel(presence('OFFLINE'), at)).toBe('Offline: since 0 seconds');
+        if (duration * count > 5 * 60_000) {
+            const label = getPresenceLabel(activity, offlineAt + duration * count);
+            expect(label).toBe(`Offline: since ${count} ${unit}${count === 1 ? '' : 's'}`);
+        }
     });
 });
 const employee = (id: string, activity?: EmployeeActivity): Employee => ({
@@ -65,46 +62,21 @@ const employee = (id: string, activity?: EmployeeActivity): Employee => ({
     activity,
 });
 
-describe('employee presence expiration', () => {
+describe('presence rules', () => {
     it.each([
-        [0, 'online'],
-        [5 * 60_000, 'online'],
-        [5 * 60_000 + 1, 'idle'],
-        [15 * 60_000, 'idle'],
-        [15 * 60_000 + 1, 'offline'],
-    ] as const)('ages an online snapshot after %i ms to %s even without more socket messages', (elapsed, status) => {
-        expect(getEmployeePresence(presence('ONLINE'), at + elapsed)).toBe(status);
+        [0, true, 'online'],
+        [5 * 60_000, false, 'online'],
+        [5 * 60_000 + 1, true, 'idle'],
+        [5 * 60_000 + 1, false, 'offline'],
+        [3 * 86_400_000, true, 'idle'],
+    ] as const)('activity %i ms ago with connected=%s is %s', (elapsed, connected, status) => {
+        expect(getPresence(presence('ONLINE', at, connected), at + elapsed)).toBe(status);
     });
 
-    it('ages an idle snapshot at its expiry without going back online', () => {
-        expect(getEmployeePresence(presence('IDLE'), at)).toBe('idle');
-        expect(getEmployeePresence(presence('IDLE'), at + 15 * 60_000)).toBe('idle');
-        expect(getEmployeePresence(presence('IDLE'), at + 15 * 60_000 + 1)).toBe('offline');
-    });
-
-    it('extends Idle after genuine interaction without extending or shortening the Online window', () => {
-        const at = Date.now();
-        const current = presence('ONLINE', at);
-        const next = latestEmployeeActivity(current, presence('IDLE', at + 120_000));
-        expect(next?.expires_at).toBe(current.expires_at);
-        expect(getEmployeePresence(next, at + 5 * 60_000)).toBe('online');
-        expect(getEmployeePresence(next, at + 16 * 60_000)).toBe('idle');
-        expect(getEmployeePresence(next, at + 18 * 60_000)).toBe('offline');
-    });
-
-    it('uses the later API expiry when an older Offline cutoff is longer', () => {
-        const at = Date.now();
-        const current = { ...presence('ONLINE', at), offline_at: at / 1000 + 17 * 60 };
-        const next = latestEmployeeActivity(current, presence('ONLINE', at + 60_000));
-        expect(next?.expires_at).toBe(at / 1000 + 6 * 60);
-        expect(next?.offline_at).toBe(current.offline_at);
-    });
-
-    it('shows missing activity, invalid expiry, and offline snapshots as offline', () => {
-        expect(getEmployeePresence(undefined, at)).toBe('offline');
-        expect(getEmployeePresence({ status: 'OFFLINE', expires_at: null }, at)).toBe('offline');
-        expect(getEmployeePresence({ status: 'ONLINE', expires_at: NaN }, at)).toBe('offline');
-        expect(getEmployeePresence(presence('OFFLINE'), at)).toBe('offline');
+    it('shows a connected socket without activity as idle and a disconnected one as offline', () => {
+        expect(getPresence(presence('IDLE', null, true), at)).toBe('idle');
+        expect(getPresence(presence('OFFLINE', null, false), at)).toBe('offline');
+        expect(getPresence(undefined, at)).toBe('offline');
     });
 });
 
@@ -115,21 +87,29 @@ describe('central employee activity updates', () => {
         expect(preserveEmployeeActivities([live], [delayed])).toEqual([{ ...delayed, activity: live.activity }]);
     });
 
-    it('does not regress a status for the same last activity', () => {
-        const idle = presence('IDLE');
-        const offline = presence('OFFLINE');
-        expect(latestEmployeeActivity(idle, presence('ONLINE'))).toBe(idle);
-        expect(latestEmployeeActivity(offline, presence('IDLE'))).toBe(offline);
-        expect(latestEmployeeActivity(idle, offline)).toBe(offline);
+    it('takes the connection state from the newer snapshot and the latest activity from either', () => {
+        const disconnected = presence('OFFLINE', at, false, at + 120_000);
+        const staleConnected = presence('ONLINE', at + 60_000, true, at + 60_000);
+        const merged = latestActivity(disconnected, staleConnected);
+        expect(merged).toEqual({
+            status: 'OFFLINE',
+            active_at: (at + 60_000) / 1000,
+            connected: false,
+            at: (at + 120_000) / 1000,
+        });
     });
 
-    it('accepts renewed online activity even though its expiry is earlier than the old idle expiry', () => {
-        const renewed = presence('ONLINE', at + 60_000);
-        for (const status of ['IDLE', 'OFFLINE'] as const) {
-            const current = presence(status);
-            expect(renewed.expires_at).toBeLessThan(current.expires_at!);
-            expect(latestEmployeeActivity(current, renewed)).toBe(renewed);
-        }
+    it('replaces a cached snapshot that is not in the current shape', () => {
+        const cached = { status: 'ONLINE', expires_at: at / 1000 + 300 } as unknown as EmployeeActivity;
+        const live = presence('IDLE', at, true, at + 60_000);
+        expect(latestActivity(cached, live)).toBe(live);
+        expect(latestActivity(live, cached)).toBe(live);
+        expect(latestActivity(cached, undefined)).toBeUndefined();
+    });
+
+    it('returns the current snapshot when nothing changes', () => {
+        const current = presence('IDLE', at, true, at + 60_000);
+        expect(latestActivity(current, presence('IDLE', at, true, at))).toBe(current);
     });
 
     it('does not erase activity when a partial profile update omits it', () => {

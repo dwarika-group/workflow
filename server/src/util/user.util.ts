@@ -5,6 +5,7 @@ import type { AuthUser, Permission } from './types.util';
 import { EMPLOYEE_SETTING_TYPE, readSetting, toPermission } from './types.util';
 import { readCachedPermissions, readCachedUser } from './token.util';
 import { employeePresence, LATEST_ACTIVITY_SELECT } from './activity.util';
+import { isEmployeeConnected } from 'core/socket';
 import { shapePinMetadata } from './pin.util';
 import { PHOTO_RECORD_SELECT, imageNames } from 'modules/employees/employees.record';
 
@@ -37,7 +38,7 @@ export const buildUserShape = (dbUser: DbUser): AuthUser =>
             is_owner: readSetting(dbUser.settings, EMPLOYEE_SETTING_TYPE.IS_OWNER),
             deleted_at: dbUser.deleted_at,
         }),
-        ...employeePresence(dbUser.activities, undefined, dbUser.created_at),
+        ...employeePresence(dbUser.activities, isEmployeeConnected(dbUser.id)),
         ...shapePinMetadata(dbUser),
     }) as AuthUser;
 

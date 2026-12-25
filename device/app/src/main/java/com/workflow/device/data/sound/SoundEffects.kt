@@ -13,6 +13,7 @@ enum class SoundEffect(val resource: Int, val millis: Long) {
     SUCCESS(R.raw.sfx_success, 600),
     WARNING(R.raw.sfx_warning, 450),
     ERROR(R.raw.sfx_error, 550),
+    LOW_BATTERY(R.raw.sfx_low_battery, 1200),
 }
 
 @Singleton

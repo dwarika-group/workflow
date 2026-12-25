@@ -33,7 +33,6 @@ app.use(
             'certificate',
             'X-CSRF-Token',
             'X-Client-Time',
-            'X-Activity',
             'X-Device-Id',
             'X-Form-Password',
             'Idempotency-Key',

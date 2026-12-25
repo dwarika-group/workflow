@@ -1,7 +1,6 @@
 export const LATEST_ACTIVITY_SELECT = {
     created_at: true,
     activities: {
-        where: { is_lock_undo: false },
         orderBy: { created_at: 'desc' as const },
         take: 1,
         select: { created_at: true },

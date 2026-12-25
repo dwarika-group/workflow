@@ -230,7 +230,7 @@ it('shows a connected socket as Idle and acknowledges lock Undo', async () => {
         const presence = (await withLatestEmployeeActivity([employee]))[0]?.activity;
         expect(presence).toMatchObject({
             status: 'ONLINE',
-            active_at: rows.find((row) => !row.is_lock_undo)!.created_at.getTime() / 1000,
+            active_at: Math.max(...rows.map((row) => row.created_at.getTime())) / 1000,
             connected: true,
         });
     } finally {

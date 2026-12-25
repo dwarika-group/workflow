@@ -222,7 +222,7 @@ export function useEmployeeViewModel(): EmployeeContextValue {
             const owner = employeeIdRef.current;
             const request = Symbol();
             profileRequests.current.set(id, request);
-            void EmployeeService.getEmployee(id, true)
+            void EmployeeService.getEmployee(id)
                 .then((employee) => {
                     if (employeeIdRef.current !== owner || profileRequests.current.get(id) !== request) return;
                     const { birth_date, nationality, religion, marital_status } = employee;

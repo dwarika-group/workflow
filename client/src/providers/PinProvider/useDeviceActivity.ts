@@ -3,7 +3,6 @@ import { LocalKey, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
 import type { useLocalStorage } from 'hooks/useLocalStorage';
 import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
-import { markForegroundIntent } from 'services/foregroundActivity';
 import { socket } from 'services/socketClient';
 import { autoLockDeadline } from './pinLock';
 import type { AutoLock } from './pinLock';
@@ -117,7 +116,6 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
                 return;
             }
             lastActivity.current = now;
-            if (event.type !== 'pointermove') markForegroundIntent(now);
             if (now - lastSaved.current >= STORAGE_INTERVAL_MS) persist();
             dismiss();
             evaluate(now);

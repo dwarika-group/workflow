@@ -20,6 +20,8 @@ import {
 } from 'features/attendance/devices/Device.cache';
 import {
     applyDeviceActivities,
+    clearDeviceActivities,
+    forgetDeviceActivity,
     keepDeviceActivities,
     mergeDeviceActivities,
 } from 'features/attendance/devices/devicePresence';
@@ -59,7 +61,12 @@ export function useAttendanceDevices({
     const ownerIdRef = useRef(ownerId);
     useEffect(() => {
         ownerIdRef.current = ownerId;
+        return clearDeviceActivities;
     }, [ownerId]);
+    const canManageDevicesRef = useRef(canManageDevices);
+    useEffect(() => {
+        canManageDevicesRef.current = canManageDevices;
+    }, [canManageDevices]);
     const setDevices = useCallback((update: (list: AttendanceDevice[]) => AttendanceDevice[]) => {
         const owner = ownerIdRef.current;
         if (owner) void updateDevices(owner, (list) => keepDeviceActivities(list, update(list)));
@@ -86,6 +93,7 @@ export function useAttendanceDevices({
     const removeLocal = useCallback(
         (id: string) => {
             setDevices((prev) => prev.filter((device) => device.id !== id));
+            forgetDeviceActivity(id);
             const owner = ownerIdRef.current;
             if (owner) void updateDeviceScreensavers(owner, (list) => list.filter((item) => item.device_id !== id));
             onDeviceRemovedRef.current(id);
@@ -170,7 +178,7 @@ export function useAttendanceDevices({
             },
             'attendance:device:activity': ({ devices }) => {
                 applyDeviceActivities(devices);
-                setDevices((prev) => mergeDeviceActivities(prev, devices));
+                if (canManageDevicesRef.current) setDevices((prev) => mergeDeviceActivities(prev, devices));
             },
             'attendance:device:remove': ({ id }) => {
                 removeLocal(id);

@@ -60,41 +60,38 @@ function FormSubmitSession({
     const request = useRef({ latestId: 0 });
     const attemptedPassword = useRef<string | null>(null);
 
-    const load = useCallback(
-        async (passive = false) => {
-            const id = ++request.current.latestId;
-            const attempt = attemptedPassword.current;
-            const res = await ChainlistService.getForm(projectId, blueprintId, attempt, passive);
-            if (id !== request.current.latestId) return;
-            const remaining = minimumLoadingUntil.current - performance.now();
-            if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
-            if (id !== request.current.latestId) return;
-            setUnlocking(false);
-            if (res.success && res.data) {
-                setState({ kind: 'ready', form: res.data.form, password: attempt });
-            } else if (
-                res.httpStatus === 403 &&
-                typeof (res.error as { form_password?: unknown } | undefined)?.form_password === 'string'
-            ) {
-                attemptedPassword.current = null;
-                setState((previous) => ({
-                    kind: 'password',
-                    message: attempt ? INCORRECT_PASSWORD : previous.kind === 'password' ? previous.message : '',
-                }));
-            } else {
-                const message =
-                    res.httpStatus === 404
-                        ? NOT_FOUND_MESSAGE.subtitle
-                        : res.httpStatus === 403
-                          ? NOT_ACCEPTING_MESSAGE.subtitle
-                          : res.httpStatus === 409
-                            ? res.message || MAX_ENTRIES_MESSAGE.subtitle
-                            : res.message;
-                setState({ kind: 'error', message: message || 'Failed to open the form.' });
-            }
-        },
-        [projectId, blueprintId],
-    );
+    const load = useCallback(async () => {
+        const id = ++request.current.latestId;
+        const attempt = attemptedPassword.current;
+        const res = await ChainlistService.getForm(projectId, blueprintId, attempt);
+        if (id !== request.current.latestId) return;
+        const remaining = minimumLoadingUntil.current - performance.now();
+        if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
+        if (id !== request.current.latestId) return;
+        setUnlocking(false);
+        if (res.success && res.data) {
+            setState({ kind: 'ready', form: res.data.form, password: attempt });
+        } else if (
+            res.httpStatus === 403 &&
+            typeof (res.error as { form_password?: unknown } | undefined)?.form_password === 'string'
+        ) {
+            attemptedPassword.current = null;
+            setState((previous) => ({
+                kind: 'password',
+                message: attempt ? INCORRECT_PASSWORD : previous.kind === 'password' ? previous.message : '',
+            }));
+        } else {
+            const message =
+                res.httpStatus === 404
+                    ? NOT_FOUND_MESSAGE.subtitle
+                    : res.httpStatus === 403
+                      ? NOT_ACCEPTING_MESSAGE.subtitle
+                      : res.httpStatus === 409
+                        ? res.message || MAX_ENTRIES_MESSAGE.subtitle
+                        : res.message;
+            setState({ kind: 'error', message: message || 'Failed to open the form.' });
+        }
+    }, [projectId, blueprintId]);
 
     useSocketEvents(
         {
@@ -104,7 +101,7 @@ function FormSubmitSession({
                         ? change.blueprint.id === blueprintId
                         : change.projectId === projectId && change.blueprintId === blueprintId
                 ) {
-                    void load(true);
+                    void load();
                 }
             },
         },
@@ -119,7 +116,7 @@ function FormSubmitSession({
         };
         const reconnect = () => {
             watch();
-            void load(true);
+            void load();
         };
         socket.on('connect', reconnect);
         if (socket.connected) watch();

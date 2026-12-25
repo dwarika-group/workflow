@@ -145,7 +145,6 @@ describe('employee presence data', () => {
     it('selects only the newest activity when the directory cache needs it', async () => {
         for (const select of [LIST_SELECT, DETAIL_SELECT]) {
             expect(select.activities).toEqual({
-                where: { is_lock_undo: false },
                 orderBy: { created_at: 'desc' },
                 take: 1,
                 select: { created_at: true },
@@ -381,9 +380,10 @@ describe('activity tracking', () => {
         expect(mocks.findMany).not.toHaveBeenCalled();
     });
 
-    it('skips passive reads and token renewal', () => {
+    it('skips token renewal but records reads marked passive', () => {
         const { res } = request('/api/v1/authenticate/token/refresh', 'POST', user);
         res.emit('finish');
+        expect(mocks.createActivity).not.toHaveBeenCalled();
         const passive = new EventEmitter();
         trackActivity(
             {
@@ -396,7 +396,7 @@ describe('activity tracking', () => {
             vi.fn(),
         );
         passive.emit('finish');
-        expect(mocks.createActivity).not.toHaveBeenCalled();
+        expect(mocks.createActivity).toHaveBeenCalledOnce();
     });
 
     it.each([

@@ -6,7 +6,7 @@ import { ContentCard } from 'components';
 import { isTempDeviceId } from 'features/attendance/shared/service/AttendanceService';
 import { findCountryForTimezone } from 'features/attendance/devices/dialog/Device';
 import { deviceDescription, deviceStatusChip } from './DeviceItem.model';
-import { useDevicePresence } from 'features/attendance/devices/devicePresence';
+import { useDevicePresence } from 'features/attendance/devices/useDevicePresence';
 
 export default memo(function DeviceItem({ item, isMenuOpen, index, pending, onMenuOpen }: DeviceItemProps) {
     const dateLabel = item.created_at ? formatShortDate(item.created_at) : '—';

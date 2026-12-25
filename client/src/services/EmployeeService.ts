@@ -333,12 +333,8 @@ export const EmployeeService = {
         return all;
     },
 
-    async getEmployee(id: string, passive = false): Promise<Employee> {
-        const res = passive
-            ? await api.get<ServerDetailItem>(endpointPath(ApiEndpoint.employee.getEmployee, { id }), true, {
-                  'X-Activity': 'passive',
-              })
-            : await apiCall<ServerDetailItem>(ApiEndpoint.employee.getEmployee, { params: { id } });
+    async getEmployee(id: string): Promise<Employee> {
+        const res = await apiCall<ServerDetailItem>(ApiEndpoint.employee.getEmployee, { params: { id } });
         if (!res.success || !res.data) throwOnFailure(res, 'Failed to load employee');
         return fromServer(res.data);
     },

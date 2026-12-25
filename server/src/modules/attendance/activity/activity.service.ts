@@ -10,8 +10,8 @@ const publish = (employeeId: string, activityAt: number | undefined) => {
     });
 };
 
-export async function recordActivity(employeeId: string): Promise<void> {
-    const activity = await createActivity(employeeId);
+export async function recordActivity(employeeId: string, lockUndo = false): Promise<void> {
+    const activity = await createActivity(employeeId, lockUndo);
     const latest = await cacheLatestActivity(employeeId, activity.created_at);
     publish(employeeId, latest.getTime());
 }

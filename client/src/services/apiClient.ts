@@ -8,7 +8,6 @@ import {
     updateQueuedFailure,
 } from 'services/indexedDb';
 import { newCuid } from 'utils/cuid';
-import { hasRecentForegroundIntent } from './foregroundActivity';
 import { API_ORIGIN, apiUrl } from 'services/apiOrigin';
 import { Restriction } from '@shared/restriction';
 import { APP_KEY } from 'config/env';
@@ -280,7 +279,7 @@ async function fetchFile(path: string): Promise<Blob | null> {
                 fetch(apiUrl(path), {
                     credentials: 'include',
                     cache: 'no-store',
-                    headers: { ...headers, 'X-Activity': 'passive' },
+                    headers,
                 }),
             true,
         );
@@ -430,7 +429,6 @@ async function sendRequest<T>(
     includeAuth: boolean,
     extraHeaders?: Record<string, string>,
 ): Promise<ApiResponse<T>> {
-    const passive = (method === 'GET' || method === 'HEAD') && !hasRecentForegroundIntent();
     if (includeAuth && !(await apiInterceptor.acquireToken())) {
         return { success: false, message: apiInterceptor.tokenUnavailableMessage() };
     }
@@ -442,7 +440,6 @@ async function sendRequest<T>(
             'Content-Type': 'application/json',
             certificate: APP_KEY,
             'X-Client-Time': String(Date.now()),
-            ...(passive && { 'X-Activity': 'passive' }),
             ...extraHeaders,
         };
         if (method !== 'GET' && method !== 'HEAD') {

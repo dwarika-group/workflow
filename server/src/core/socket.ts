@@ -2,7 +2,7 @@ import type { Server as HttpServer } from 'http';
 import { Server, type Socket } from 'socket.io';
 import { cookieValues, isCurrentSession, verifyAccess, verifyFirst } from 'util/token.util';
 import logger from 'util/logger.util';
-import { createActivity } from 'modules/attendance/activity/activity.model';
+import { recordActivity } from 'modules/attendance/activity/activity.service';
 import { clientOrigin } from 'util/origin.util';
 import type { PublicFormNames, PublicFormResult } from 'modules/chainlists/timeline/timeline.types';
 
@@ -144,7 +144,7 @@ export const setup = (httpServer: HttpServer): Server => {
             lastUndo = now;
             try {
                 if (!socket.userId || !(await isCurrentSession(socket.data.session))) return respond(false);
-                await createActivity(socket.userId, true);
+                await recordActivity(socket.userId, true);
                 respond(true);
             } catch (error) {
                 logger.warn(`[Socket] Could not record lock undo: ${(error as Error).message}`);

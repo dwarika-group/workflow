@@ -1,7 +1,5 @@
-import { useSyncExternalStore } from 'react';
-import { usePresenceClock } from 'hooks/usePresenceClock';
-import { getPresenceDetails, latestActivity } from 'utils/presence';
-import type { PresenceActivity, PresenceDetails } from 'utils/presence';
+import { latestActivity } from 'utils/presence';
+import type { PresenceActivity } from 'utils/presence';
 
 export interface DeviceActivityUpdate {
     id: string;
@@ -11,14 +9,19 @@ export interface DeviceActivityUpdate {
 let activities: ReadonlyMap<string, PresenceActivity> = new Map();
 const listeners = new Set<() => void>();
 
-const subscribe = (listener: () => void) => {
+const publish = (next: ReadonlyMap<string, PresenceActivity>) => {
+    activities = next;
+    listeners.forEach((listener) => listener());
+};
+
+export const subscribeDeviceActivities = (listener: () => void) => {
     listeners.add(listener);
     return () => {
         listeners.delete(listener);
     };
 };
 
-const readActivities = () => activities;
+export const readDeviceActivity = (deviceId: string): PresenceActivity | undefined => activities.get(deviceId);
 
 export function applyDeviceActivities(updates: readonly { id: string; activity?: PresenceActivity }[]): void {
     let next: Map<string, PresenceActivity> | undefined;
@@ -29,9 +32,18 @@ export function applyDeviceActivities(updates: readonly { id: string; activity?:
         next ??= new Map(activities);
         next.set(id, merged);
     }
-    if (!next) return;
-    activities = next;
-    listeners.forEach((listener) => listener());
+    if (next) publish(next);
+}
+
+export function forgetDeviceActivity(deviceId: string): void {
+    if (!activities.has(deviceId)) return;
+    const next = new Map(activities);
+    next.delete(deviceId);
+    publish(next);
+}
+
+export function clearDeviceActivities(): void {
+    if (activities.size) publish(new Map());
 }
 
 export function keepDeviceActivities<T extends { id: string; activity?: PresenceActivity }>(
@@ -64,10 +76,4 @@ export function mergeDeviceActivities<T extends { id: string; activity?: Presenc
         return { ...device, activity };
     });
     return changed ? next : devices;
-}
-
-export function useDevicePresence(deviceId: string, stored: PresenceActivity | undefined): PresenceDetails {
-    const live = useSyncExternalStore(subscribe, readActivities).get(deviceId);
-    const now = usePresenceClock();
-    return getPresenceDetails(latestActivity(stored, live), now);
 }

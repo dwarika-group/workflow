@@ -92,7 +92,7 @@ describe('central employee activity updates', () => {
         const staleConnected = presence('ONLINE', at + 60_000, true, at + 60_000);
         const merged = latestActivity(disconnected, staleConnected);
         expect(merged).toEqual({
-            status: 'OFFLINE',
+            status: 'ONLINE',
             active_at: (at + 60_000) / 1000,
             connected: false,
             at: (at + 120_000) / 1000,
@@ -108,8 +108,8 @@ describe('central employee activity updates', () => {
     });
 
     it('returns the current snapshot when nothing changes', () => {
-        const current = presence('IDLE', at, true, at + 60_000);
-        expect(latestActivity(current, presence('IDLE', at, true, at))).toBe(current);
+        const current = presence('IDLE', null, true, at + 60_000);
+        expect(latestActivity(current, presence('IDLE', null, true, at))).toBe(current);
     });
 
     it('does not erase activity when a partial profile update omits it', () => {

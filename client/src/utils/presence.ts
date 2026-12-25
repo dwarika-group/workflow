@@ -62,6 +62,14 @@ export const getPresenceDetails = (activity: PresenceActivity | undefined, now: 
     label: getPresenceLabel(activity, now),
 });
 
+const STATUS_BY_PRESENCE = { online: 'ONLINE', idle: 'IDLE', offline: 'OFFLINE' } as const;
+
+const snapshotStatus = (active_at: number | null, connected: boolean, at: number): PresenceStatus =>
+    STATUS_BY_PRESENCE[getPresence({ status: 'OFFLINE', active_at, connected, at }, at * SECOND)];
+
+const sameActivity = (a: PresenceActivity, b: PresenceActivity) =>
+    a.status === b.status && a.active_at === b.active_at && a.connected === b.connected && a.at === b.at;
+
 const isPresenceActivity = (activity: PresenceActivity | undefined): activity is PresenceActivity =>
     !!activity &&
     Number.isFinite(activity.at) &&
@@ -74,21 +82,12 @@ export function latestActivity(
 ): PresenceActivity | undefined {
     if (!isPresenceActivity(incoming)) return isPresenceActivity(current) ? current : undefined;
     if (!isPresenceActivity(current)) return incoming;
-    const newer = incoming.at >= current.at ? incoming : current;
+    const connected = (incoming.at >= current.at ? incoming : current).connected;
     const active_at =
         current.active_at === null ? incoming.active_at : Math.max(current.active_at, incoming.active_at ?? -Infinity);
-    const merged: PresenceActivity = {
-        status: newer.status,
-        active_at,
-        connected: newer.connected,
-        at: Math.max(current.at, incoming.at),
-    };
-    if (
-        merged.status === current.status &&
-        merged.active_at === current.active_at &&
-        merged.connected === current.connected &&
-        merged.at === current.at
-    )
-        return current;
+    const at = Math.max(current.at, incoming.at);
+    const merged: PresenceActivity = { status: snapshotStatus(active_at, connected, at), active_at, connected, at };
+    if (sameActivity(merged, current)) return current;
+    if (sameActivity(merged, incoming)) return incoming;
     return merged;
 }

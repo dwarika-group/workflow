@@ -7,8 +7,7 @@ export const trackActivity = (req: Request, res: Response, next: NextFunction): 
     if (
         req.path === '/api/v1/ws' ||
         req.path.startsWith('/api/v1/ws/') ||
-        req.path === '/api/v1/authenticate/token/refresh' ||
-        ((req.method === 'GET' || req.method === 'HEAD') && req.headers?.['x-activity'] === 'passive')
+        req.path === '/api/v1/authenticate/token/refresh'
     ) {
         next();
         return;

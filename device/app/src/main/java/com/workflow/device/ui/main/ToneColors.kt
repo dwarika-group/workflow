@@ -23,3 +23,4 @@ fun Tone.contentColor(): Color = when (this) {
     Tone.WARNING -> OnWarning
     Tone.ERROR -> OnError
 }
+

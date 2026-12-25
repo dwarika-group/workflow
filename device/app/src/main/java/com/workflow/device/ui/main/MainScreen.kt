@@ -14,7 +14,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +71,7 @@ fun MainScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val time by viewModel.time.collectAsStateWithLifecycle()
+    val date by viewModel.date.collectAsStateWithLifecycle()
     val snackbars = state.message?.let { snackbarItems(it) }.orEmpty()
     val spoken = spokenReply(state.message)
     LaunchedEffect(state.message) {
@@ -179,6 +190,7 @@ fun MainScreen(
                 KioskMessage.NotRecognised, KioskMessage.NotLive -> ViewfinderIcon.FACE_OFF
                 else -> null
             },
+            date = date,
             clock = time.takeIf { state.mode == KioskMode.ATTENDANCE && state.cameraOn && state.message != KioskMessage.CameraFailed && !state.faceInView },
             onCameraStarted = viewModel::onCameraStarted,
             onCameraFailed = viewModel::onCameraFailed,
@@ -186,15 +198,27 @@ fun MainScreen(
                 .align(Alignment.TopCenter)
                 .offset(y = maxHeight / 2 - maxHeight / 2 / 3 - side / 2),
         )
-        if (snackbars.isNotEmpty()) {
+        val density = LocalDensity.current
+        val below = with(density) { SNACKBAR_BOTTOM.roundToPx() } + WindowInsets.navigationBars.getBottom(density)
+        AnimatedContent(
+            targetState = snackbars,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = SNACKBAR_BOTTOM),
+            transitionSpec = {
+                val enter = slideInVertically(tween(SNACKBAR_IN_MILLIS, delayMillis = SNACKBAR_OUT_MILLIS, easing = SnackbarRise)) { it + below }
+                val exit = slideOutVertically(tween(SNACKBAR_OUT_MILLIS, easing = FastOutLinearInEasing)) { it + below }
+                (enter togetherWith exit).using(SizeTransform(clip = false))
+            },
+            contentAlignment = Alignment.BottomCenter,
+            label = "snackbars",
+        ) { items ->
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                snackbars.forEach { item ->
+                items.forEach { item ->
                     MessageSnackbar(item = item, onPermissionAction = viewModel::onPermissionAction, onConfirm = viewModel::onConfirmSetup)
                 }
             }
@@ -212,3 +236,7 @@ fun MainScreen(
 private const val SCAN_BRIGHTNESS = 1f
 private const val SCREENSAVER_BRIGHTNESS = 0.75f
 private const val CLOCK_BRIGHTNESS = 0.5f
+private const val SNACKBAR_IN_MILLIS = 460
+private const val SNACKBAR_OUT_MILLIS = 220
+private val SNACKBAR_BOTTOM = 24.dp
+private val SnackbarRise = CubicBezierEasing(0.34f, 1.25f, 0.64f, 1f)

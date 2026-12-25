@@ -93,6 +93,10 @@ class MainViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), "")
 
+    val date: StateFlow<String> = time
+        .map { DATE_FORMAT.format(clock.instant().atZone(zone.zoneId())) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), "")
+
     val effect: Flow<MainEffect> = effects.receiveAsFlow()
 
     val state: StateFlow<MainUiState> = MutableStateFlow(MainUiState()).also { target ->
@@ -398,7 +402,7 @@ class MainViewModel @Inject constructor(
         feedbackJob?.cancel()
         local.update { it.copy(feedback = message) }
         feedbackJob = viewModelScope.launch {
-            delay(FEEDBACK_DURATION.toMillis())
+            delay(feedbackDuration(message).toMillis())
             local.update { it.copy(feedback = null) }
         }
     }
@@ -517,6 +521,11 @@ class MainViewModel @Inject constructor(
 
     companion object {
         val FEEDBACK_DURATION: Duration = Duration.ofMillis(1_500)
+        val SUCCESS_DURATION: Duration = Duration.ofMillis(3_000)
+        val RESULT_DURATION: Duration = Duration.ofMillis(2_000)
+
+        fun feedbackDuration(message: KioskMessage): Duration =
+            if (message.tone == Tone.SUCCESS) SUCCESS_DURATION else RESULT_DURATION
         val RETRY_SAME_QR: Duration = Duration.ofSeconds(5)
         val FACE_RELEASE: Duration = Duration.ofSeconds(1)
         val CAMERA_RETRY: Duration = Duration.ofSeconds(3)
@@ -524,6 +533,7 @@ class MainViewModel @Inject constructor(
         val SETUP_ABANDON: Duration = Duration.ofSeconds(10)
         const val CAPTURE_TICKS = 50
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+        val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE MMM d, yyyy", Locale.ENGLISH)
         private const val MINUTE_MILLIS = 60_000L
         const val MAX_PERMISSION_PROMPTS = 2
     }

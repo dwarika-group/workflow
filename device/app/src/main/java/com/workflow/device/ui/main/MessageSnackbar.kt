@@ -3,38 +3,45 @@ package com.workflow.device.ui.main
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.remember
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.workflow.device.R
 import com.workflow.device.domain.attendance.Greeting
 import com.workflow.device.domain.attendance.PunchStatus
 import com.workflow.device.domain.face.LightingIssue
 import com.workflow.device.domain.system.AppPermission
+import com.workflow.device.ui.theme.Graphite
+import com.workflow.device.ui.theme.Hairline
+import com.workflow.device.ui.theme.Ink
+import com.workflow.device.ui.theme.InkMuted
+import com.workflow.device.ui.theme.White
 
 data class SnackbarItem(
     val text: String,
@@ -79,127 +86,129 @@ fun MessageSnackbar(
     modifier: Modifier = Modifier,
 ) {
     val card = item.card
-    if (card != null) {
-        Snackbar(
-            modifier = modifier,
-            shape = CircleShape,
-            containerColor = item.tone.color(),
-            contentColor = item.tone.contentColor(),
-            actionContentColor = item.tone.contentColor(),
-            action = if (item.confirm) {
-                {
-                    TextButton(onClick = onConfirm) {
-                        Text(
-                            stringResource(R.string.action_confirm),
-                            color = item.tone.contentColor(),
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            } else {
-                null
-            },
-        ) {
-            EmployeeCard(card)
-        }
-        return
-    }
     val request = item.request
-    ToneSnackbar(
-        text = item.text,
-        tone = item.tone,
-        modifier = modifier,
-        action = request?.let {
-            {
-                TextButton(onClick = { onPermissionAction(it) }) {
+    val action: (@Composable () -> Unit)? = when {
+        card != null && item.confirm -> {
+            { PillButton(stringResource(R.string.action_confirm), item.tone, onConfirm) }
+        }
+        request != null -> {
+            { PillButton(stringResource(R.string.action_allow), item.tone) { onPermissionAction(request) } }
+        }
+        else -> null
+    }
+    Pill(modifier = modifier, action = action, leading = card != null) {
+        if (card != null) {
+            Avatar(card)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = card.name,
+                    color = Ink,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                card.designation?.let {
                     Text(
-                        stringResource(R.string.action_allow),
-                        color = item.tone.contentColor(),
+                        text = it,
+                        color = InkMuted,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         maxLines = 1,
-                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        },
-    )
+        } else {
+            Text(
+                text = item.text,
+                modifier = Modifier.weight(1f),
+                textAlign = if (action == null) TextAlign.Center else TextAlign.Start,
+                color = Ink,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
-private fun EmployeeCard(card: EmployeeBadge) {
-    val avatar = remember(card.avatar) { card.avatar?.let { BitmapFactory.decodeFile(it) }?.asImageBitmap() }
+private fun Pill(
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+    leading: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .widthIn(max = PILL_MAX_WIDTH)
+            .fillMaxWidth()
+            .heightIn(min = PILL_HEIGHT)
+            .clip(CircleShape)
+            .background(Graphite)
+            .border(1.dp, Hairline, CircleShape)
+            .padding(start = if (leading) PILL_INSET else PILL_TEXT_END, end = if (action == null) PILL_TEXT_END else PILL_INSET),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.width(AVATAR_SIZE).height(AVATAR_SLOT), contentAlignment = Alignment.Center) {
-            if (avatar != null) {
-                Image(
-                    bitmap = avatar,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.requiredSize(AVATAR_SIZE).clip(CircleShape),
-                )
-            } else {
-                Box(Modifier.requiredSize(AVATAR_SIZE).clip(CircleShape).background(AVATAR_PLACEHOLDER))
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = card.name,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
+        content()
+        action?.invoke()
+    }
+}
+
+@Composable
+private fun Avatar(card: EmployeeBadge) {
+    val avatar = remember(card.avatar) { card.avatar?.let { BitmapFactory.decodeFile(it) }?.asImageBitmap() }
+    Box(
+        modifier = Modifier
+            .size(AVATAR_SIZE)
+            .clip(CircleShape)
+            .background(AVATAR_PLACEHOLDER),
+    ) {
+        if (avatar != null) {
+            Image(
+                bitmap = avatar,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
-            card.designation?.let {
-                Text(
-                    text = it,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    modifier = Modifier.alpha(DESIGNATION_ALPHA),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                )
-            }
         }
     }
 }
 
-private val AVATAR_SIZE = 44.dp
-private val AVATAR_SLOT = 36.dp
-private val AVATAR_PLACEHOLDER = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.12f)
-private const val DESIGNATION_ALPHA = 0.7f
-
 @Composable
-private fun ToneSnackbar(
-    text: String,
-    tone: Tone,
-    modifier: Modifier = Modifier,
-    action: (@Composable () -> Unit)? = null,
-) {
-    Snackbar(
-        modifier = modifier,
-        shape = CircleShape,
-        containerColor = tone.color(),
-        contentColor = tone.contentColor(),
-        actionContentColor = tone.contentColor(),
-        action = action,
+private fun PillButton(text: String, tone: Tone, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .height(BUTTON_HEIGHT)
+            .clip(CircleShape)
+            .background(tone.color())
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            modifier = Modifier.fillMaxWidth(),
+            color = tone.contentColor(),
             fontWeight = FontWeight.Bold,
-            textAlign = if (action == null) TextAlign.Center else TextAlign.Start,
+            fontSize = 15.sp,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Clip,
         )
     }
 }
+
+private val PILL_HEIGHT = 60.dp
+private val PILL_MAX_WIDTH = 560.dp
+private val PILL_INSET = 8.dp
+private val PILL_TEXT_END = 24.dp
+private val AVATAR_SIZE = 40.dp
+private val BUTTON_HEIGHT = 44.dp
+private val AVATAR_PLACEHOLDER = White.copy(alpha = 0.12f)
 
 @Composable
 private fun greetingText(greeting: Greeting, name: String): String = stringResource(

@@ -738,7 +738,7 @@ export function useWorkspaceViewModel({
                     if (task) patchActiveTask(taskId, { attachments: task.attachments });
                     else dropGoneTask(existing);
                 },
-                'Failed to upload files',
+                'Failed to upload files.',
             );
         },
         [activeBucket, enqueue, patchActiveTask, dropGoneTask],

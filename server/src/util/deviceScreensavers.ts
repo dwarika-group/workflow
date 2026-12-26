@@ -1,3 +1,5 @@
+import { FILE_COUNT_MESSAGE, FILE_REQUIRED_MESSAGE, FILE_SIZE_MESSAGE, FILE_TYPE_MESSAGE } from './uploadLimits';
+
 export const DEVICE_SCREENSAVER_MAX = 10;
 export const DEVICE_SCREENSAVER_NAME_MAX = 50;
 export const DEVICE_SCREENSAVER_SIZE_MAX = 300 * 1024 * 1024;
@@ -7,12 +9,12 @@ export const DEVICE_SCREENSAVER_TYPE = 'video/mp4';
 export const DEVICE_SCREENSAVER_FILE = /^\d{26}\.mp4$/;
 
 export const SCREENSAVER_MESSAGES = {
-    limit: 'Screensaver limit reached.',
+    limit: FILE_COUNT_MESSAGE,
     name: 'Please enter a name.',
-    file: 'Please upload a screensaver.',
-    missingFile: 'Screensaver file is required.',
-    type: 'Only MP4 files are allowed.',
-    size: 'Screensaver exceeds 300 MB.',
+    file: FILE_REQUIRED_MESSAGE,
+    missingFile: FILE_REQUIRED_MESSAGE,
+    type: FILE_TYPE_MESSAGE,
+    size: FILE_SIZE_MESSAGE,
     dimensions: `Screensaver must be ${DEVICE_SCREENSAVER_WIDTH}x${DEVICE_SCREENSAVER_HEIGHT}.`,
     unreadable: 'Screensaver could not be read.',
 } as const;

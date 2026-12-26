@@ -36,6 +36,7 @@
             "@shared/device-countries": ["../../server/src/util/deviceCountries.json"],
             "@shared/device-order": ["../../server/src/util/deviceOrder"],
             "@shared/storage-limits": ["../../server/src/util/storageLimits"],
+            "@shared/upload-limits": ["../../server/src/util/uploadLimits"],
             "@shared/step-colors": ["../../server/src/util/stepColors"],
             "*": ["./*"]
         }

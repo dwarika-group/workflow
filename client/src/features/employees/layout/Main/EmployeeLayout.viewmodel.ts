@@ -185,7 +185,7 @@ export function useEmployeeLayoutViewModel() {
                     },
                     (err: Error) => {
                         failedAvatarFile = avatarFile;
-                        enqueue({ message: failureMessage(err, 'Failed to upload photo'), immediate: true });
+                        enqueue({ message: failureMessage(err, 'Failed to upload file.'), immediate: true });
                     },
                 ),
             );

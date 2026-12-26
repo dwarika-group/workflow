@@ -107,6 +107,7 @@ import {
     CHAINLIST_FOLDER_TYPE,
 } from 'util/storage.util';
 import type { ChainlistFile } from 'util/storage.util';
+import { FILE_COUNT_MESSAGE } from 'util/uploadLimits';
 
 type AttachmentType = 'photo' | 'document';
 
@@ -534,7 +535,7 @@ const validateFormData = (form: FormField[], formData: FormDataEntry[]) => {
                 fail(`${field.label} is required.`);
                 continue;
             }
-            if (field.max !== undefined && files.length > field.max) fail(`${field.label} exceeds file limit.`);
+            if (field.max !== undefined && files.length > field.max) fail(FILE_COUNT_MESSAGE);
             continue;
         }
 
@@ -860,7 +861,7 @@ export const addTaskAttachments = async (
 
     const currentAttachments = toTaskAttachments(existing.attachments);
     if (currentAttachments.length + files.length > MAX_STEP_FILES) {
-        throw err('File limit has been reached.', 409);
+        throw err(FILE_COUNT_MESSAGE, 409);
     }
 
     const folder = { projectId: existing.project_id, blueprintId: existing.blueprint_id, stepId: existing.step_id };
@@ -869,7 +870,7 @@ export const addTaskAttachments = async (
     let task: TaskRow;
     try {
         const updated = await changeTaskAttachments(taskId, (attachments) => {
-            if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err('File limit has been reached.', 409);
+            if (attachments.length + uploaded.length > MAX_STEP_FILES) throw err(FILE_COUNT_MESSAGE, 409);
             return [...attachments, ...uploaded];
         });
         if (!updated) throw taskGone();

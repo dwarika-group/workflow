@@ -50,7 +50,7 @@ export const StorageService = {
         const form = new FormData();
         files.forEach((file) => form.append('files', file));
         const res = await apiUpload<StorageUploadResult>(ApiEndpoint.storage.create, form);
-        if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files');
+        if (!res.success || !res.data) throwOnFailure(res, 'Failed to upload files.');
         return res.data;
     },
 

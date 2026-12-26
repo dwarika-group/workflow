@@ -106,7 +106,7 @@ On the Records, Account, Members and Address tabs:
 
 Click the avatar to upload a photo. It is optional.
 
-- Allowed types: JPEG or PNG, up to 10 MB. A larger photo is refused straight away with _Photo must be 10 MB or smaller_.
+- Allowed types: JPEG or PNG, up to 10 MB. A larger photo is refused straight away with _File exceeds the size limit._
 - A _Profile photo_ window opens. Drag the photo to position it, or use the arrow keys. Zoom with the mouse wheel or a two-finger pinch (up to four times). Use the circle and grid as guides, then select **Save** to return to the employee form. **Cancel** discards the photo.
 - If the photo cannot be opened, the window reads _Could not open this photo._
 - It is uploaded after the employee is saved, which is after the undo window described in 3.11.

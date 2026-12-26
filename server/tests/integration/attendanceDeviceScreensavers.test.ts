@@ -252,7 +252,7 @@ describe('web screensaver routes', () => {
             expect((await create(device.id, `Loop ${i}`)).status).toBe(201);
         const res = await create(device.id, 'One too many');
         expect(res.status).toBe(409);
-        expect(res.json!.message).toBe('Screensaver limit reached.');
+        expect(res.json!.message).toBe('File exceeds the count limit.');
         expect(await prisma.attendanceDeviceScreensaver.count({ where: { device_id: device.id } })).toBe(
             DEVICE_SCREENSAVER_MAX,
         );

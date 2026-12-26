@@ -61,7 +61,7 @@ export const ChainlistService = {
             true,
             formPasswordHeaders(password),
         );
-        const uploaded = writeResult(res, 'Failed to upload files')?.files;
+        const uploaded = writeResult(res, 'Failed to upload files.')?.files;
         if (!uploaded) return null;
         uploaded.forEach((file, i) =>
             cacheProtectedBlob(blueprintFileUrl(projectId, blueprintId, file), files[i], ownerId),
@@ -145,7 +145,7 @@ export const ChainlistService = {
             stepId,
             type,
         });
-        const task = writeResult(res, 'Failed to upload files')?.task;
+        const task = writeResult(res, 'Failed to upload files.')?.task;
         if (!task) return null;
         const uploaded = task.attachments.filter((a): a is ChainlistFile => a.type === type);
         uploaded

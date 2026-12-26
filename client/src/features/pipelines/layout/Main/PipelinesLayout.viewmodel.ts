@@ -319,7 +319,7 @@ export function usePipelinesLayoutViewModel() {
         try {
             parsed = await parseBlueprintImportFile(file);
         } catch (error) {
-            enqueue({ message: failureMessage(error, 'Failed to read file'), immediate: true });
+            enqueue({ message: failureMessage(error, 'Failed to read file.'), immediate: true });
             return;
         }
 

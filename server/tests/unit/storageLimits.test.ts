@@ -53,7 +53,9 @@ describe('storage byte labels', () => {
                 100,
             ),
         ).toBe(STORAGE_MESSAGES.count);
-        expect(storageUploadProblem([{ size: 1024 ** 3 + 1 }], 5 * 1024 ** 3)).toBe(STORAGE_MESSAGES.size);
+        expect(storageUploadProblem([{ size: 5 * 1024 ** 3 + 1 }], 10 * 1024 ** 3)).toBe(STORAGE_MESSAGES.size);
+        expect(storageUploadProblem([{ size: 5 * 1024 ** 3 }], 10 * 1024 ** 3)).toBeNull();
+        expect(STORAGE_MESSAGES.size).toBe('File exceeds the size limit.');
         expect(storageUploadProblem([{ size: 60 }, { size: 50 }], 100)).toBe('Only 100 B left.');
         expect(storageUploadProblem([{ size: 60 }, { size: 40 }], 100)).toBeNull();
     });

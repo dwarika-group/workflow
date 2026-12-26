@@ -7,6 +7,7 @@ import type { PreviewFile } from 'providers/PreviewProvider';
 import type { TaskAttachment } from 'features/chainlists/shared/series/Task.types';
 import { taskFilesPreviewKey } from './ProjectTaskRow.model';
 import { failureMessage } from 'services/apiClient';
+import { FILE_COUNT_MESSAGE } from '@shared/upload-limits';
 
 const MAX_STEP_FILES = 10;
 
@@ -83,7 +84,7 @@ export function useTaskAttachmentsViewModel({
     const handleFilesSelected = (files: File[]) => {
         if (files.length === 0) return;
         if (fileCount + files.length > MAX_STEP_FILES) {
-            enqueue({ message: 'File limit has been reached' });
+            enqueue({ message: FILE_COUNT_MESSAGE });
             return;
         }
         setUploading(true);

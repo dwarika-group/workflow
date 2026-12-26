@@ -1110,7 +1110,7 @@ export function useTimelineViewModel({
                         });
                     else dropGoneRow(selectedProjectId, selectedBlueprintId, row.id);
                 },
-                'Failed to upload files',
+                'Failed to upload files.',
             );
         },
         [selectedProjectId, selectedBlueprintId, rows, enqueue, patchStepEdit, dropGoneRow],

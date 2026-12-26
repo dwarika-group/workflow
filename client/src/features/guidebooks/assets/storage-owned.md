@@ -47,7 +47,7 @@ Who can do what:
 Tap the **+** button (_Upload files_) to pick files from your device, or drag files onto the **Owned** tab. While you drag, the tab is covered by a **Ready to upload** screen with a picture and _Release to add your files_. Folders cannot be dropped.
 
 - You can upload up to **10 files** at once.
-- Each file can be up to **1 GB**.
+- Each file can be up to **5 GB**.
 - Any type of file can be uploaded. It is stored exactly as it is, with no compression.
 
 ## 2.2 Storage Limit

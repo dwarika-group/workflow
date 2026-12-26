@@ -1,6 +1,8 @@
+import { FILE_COUNT_MESSAGE, FILE_REQUIRED_MESSAGE, FILE_SIZE_MESSAGE } from './uploadLimits';
+
 export const STORAGE_GB = 1024 ** 3;
 export const STORAGE_FILES_MAX = 10;
-export const STORAGE_FILE_SIZE_MAX = STORAGE_GB;
+export const STORAGE_FILE_SIZE_MAX = 5 * STORAGE_GB;
 export const STORAGE_NAME_MAX = 100;
 
 const UNITS = ['B', 'KB', 'MB', 'GB'] as const;
@@ -17,9 +19,9 @@ export const formatStorageBytes = (bytes: number): string => {
 };
 
 export const STORAGE_MESSAGES = {
-    missing: 'Please choose a file.',
-    count: `Up to ${STORAGE_FILES_MAX} files can be uploaded at once.`,
-    size: `File exceeds ${formatStorageBytes(STORAGE_FILE_SIZE_MAX)}.`,
+    missing: FILE_REQUIRED_MESSAGE,
+    count: FILE_COUNT_MESSAGE,
+    size: FILE_SIZE_MESSAGE,
     full: 'Storage is full.',
     amount: 'Storage must be at least 1 GB.',
 } as const;

@@ -400,7 +400,7 @@ export const EmployeeService = {
             type: 'photo',
             filename: employeeFileName(currentUrl) ?? NEW_FILE,
         });
-        const uploaded = writeResult(res, 'Failed to upload file');
+        const uploaded = writeResult(res, 'Failed to upload file.');
         return uploaded?.name ? employeeAvatarUrl(id, uploaded.name)! : null;
     },
 
@@ -424,7 +424,7 @@ export const EmployeeService = {
             type: 'document',
             filename: employeeFileName(currentUrl) ?? NEW_FILE,
         });
-        const uploaded = writeResult(res, 'Failed to upload file');
+        const uploaded = writeResult(res, 'Failed to upload file.');
         return uploaded?.name ? employeeRecordUrl(id, uploaded.name)! : null;
     },
 

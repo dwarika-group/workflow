@@ -392,7 +392,7 @@ export function useStorageLayoutViewModel() {
         };
         enqueueUndoable(enqueue, {
             message: 'Files will be uploaded',
-            failure: 'Failed to upload files',
+            failure: 'Failed to upload files.',
             commit: () => StorageService.create(files),
             onSuccess: ({ files: created, storage }) => {
                 created.forEach((file) => rememberChange('OWNED', file.id, file));

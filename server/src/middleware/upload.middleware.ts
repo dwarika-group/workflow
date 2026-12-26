@@ -6,6 +6,7 @@ import { err } from 'util/errors.util';
 import type { HttpError } from 'util/errors.util';
 import { DEVICE_SCREENSAVER_SIZE_MAX, DEVICE_SCREENSAVER_TYPE, SCREENSAVER_MESSAGES } from 'util/deviceScreensavers';
 import { STORAGE_FILES_MAX, STORAGE_FILE_SIZE_MAX } from 'util/storageLimits';
+import { FILE_COUNT_MESSAGE, FILE_SIZE_MESSAGE, FILE_TYPE_MESSAGE } from 'util/uploadLimits';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 const MAX_STEP_FILES = 10;
@@ -13,8 +14,8 @@ const IMAGE_MAX_SIZE = 10 * 1024 * 1024;
 const PDF_MAX_SIZE = 100 * 1024 * 1024;
 
 const MULTER_MESSAGES: Partial<Record<multer.ErrorCode, string>> = {
-    LIMIT_FILE_SIZE: 'Uploaded file is too large.',
-    LIMIT_FILE_COUNT: 'Too many files were uploaded.',
+    LIMIT_FILE_SIZE: FILE_SIZE_MESSAGE,
+    LIMIT_FILE_COUNT: FILE_COUNT_MESSAGE,
     LIMIT_UNEXPECTED_FILE: 'Unexpected file was uploaded.',
 };
 
@@ -100,8 +101,8 @@ const makeMultiUpload = (field: string, maxCount: number, types: string[], error
     };
 };
 
-const avatarUpload = makeUpload('file', ALLOWED_TYPES, 'This image format is unsupported.', IMAGE_MAX_SIZE);
-const documentUpload = makeUpload('file', ['application/pdf'], 'Only PDF files are allowed.', PDF_MAX_SIZE);
+const avatarUpload = makeUpload('file', ALLOWED_TYPES, FILE_TYPE_MESSAGE, IMAGE_MAX_SIZE);
+const documentUpload = makeUpload('file', ['application/pdf'], FILE_TYPE_MESSAGE, PDF_MAX_SIZE);
 
 export const screensaverUpload = makeDiskUpload(
     'file',
@@ -130,14 +131,14 @@ const chainlistPhotosUpload = makeMultiUpload(
     'files',
     MAX_STEP_FILES,
     ALLOWED_TYPES,
-    'This image format is unsupported.',
+    FILE_TYPE_MESSAGE,
     IMAGE_MAX_SIZE,
 );
 const chainlistDocumentsUpload = makeMultiUpload(
     'files',
     MAX_STEP_FILES,
     ['application/pdf'],
-    'Only PDF files are allowed.',
+    FILE_TYPE_MESSAGE,
     PDF_MAX_SIZE,
 );
 

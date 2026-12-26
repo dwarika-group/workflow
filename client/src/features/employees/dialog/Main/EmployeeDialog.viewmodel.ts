@@ -62,6 +62,7 @@ import type { EmployeeDialogProps, TabId } from './EmployeeDialog.types';
 import { failureMessage } from 'services/apiClient';
 import { useEmployeeIdCard } from './useEmployeeIdCard';
 import { employeeFileName } from 'utils/attachmentUrl';
+import { FILE_SIZE_MESSAGE } from '@shared/upload-limits';
 
 export function useEmployeeDialogViewModel({
     isOpen,
@@ -419,7 +420,7 @@ export function useEmployeeDialogViewModel({
         e.target.value = '';
         if (!file) return;
         if (file.size > 10 * 1024 * 1024) {
-            enqueue({ message: 'Photo must be 10 MB or smaller' });
+            enqueue({ message: FILE_SIZE_MESSAGE });
             return;
         }
 
@@ -502,7 +503,7 @@ export function useEmployeeDialogViewModel({
                 pendingRecordFilesRef.current[index] = copy;
                 setPendingRecordIndexes((prev) => new Set([...prev, index]));
             })
-            .catch(() => enqueue({ message: 'Failed to read file' }));
+            .catch(() => enqueue({ message: 'Failed to read file.' }));
     };
 
     const handleRecordFileDelete = (recordId: string) => {

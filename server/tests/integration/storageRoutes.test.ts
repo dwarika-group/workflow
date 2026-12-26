@@ -246,7 +246,7 @@ describe('storage uploads', () => {
         const owner = await signin('storage empty upload');
         const none = await owner.upload([]);
         expect(none.status).toBe(422);
-        expect((await json(none)).message).toBe('Please choose a file.');
+        expect((await json(none)).message).toBe('File is required.');
 
         const many = await owner.upload(Array.from({ length: 11 }, (_, index) => ({ name: `f${index}.pdf` })));
         expect(many.status).toBe(413);

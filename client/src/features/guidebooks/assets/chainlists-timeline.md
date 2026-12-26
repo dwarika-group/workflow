@@ -234,7 +234,7 @@ If the step allows file uploads:
 
 More about files:
 
-- If a selection would take the step past 10 files, none of it is uploaded. The toast "File limit has been reached" tells you. **Upload** is greyed out once the step has 10 files.
+- If a selection would take the step past 10 files, none of it is uploaded. The toast "File exceeds the count limit." tells you. **Upload** is greyed out once the step has 10 files.
 - You can keep adding files after answering **Yes**, but not after **No**.
 - **Preview** is greyed out until something is attached.
 - In the preview, the file's **Options** button offers **Download**. With write access to Chainlists it also offers **Remove**. You are asked "Do you really want to remove this file?" Uploading only needs you to be the doer.

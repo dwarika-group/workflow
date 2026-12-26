@@ -336,7 +336,8 @@ async function fetchWithTokenRenewal(
     includeAuth: boolean,
 ): Promise<Response | null> {
     const res = await makeFetch();
-    if (res.status !== 401 || (await reportCertificateMismatch(res)) || !includeAuth) return res;
+    const lostCsrf = res.status === 403 && includeAuth && !getCsrfToken();
+    if ((res.status !== 401 && !lostCsrf) || (await reportCertificateMismatch(res)) || !includeAuth) return res;
     apiInterceptor.triggerRefresh();
     if (!(await apiInterceptor.acquireToken())) return null;
     const retried = await makeFetch();

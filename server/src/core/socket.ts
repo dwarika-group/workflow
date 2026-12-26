@@ -223,6 +223,14 @@ export const setup = (httpServer: HttpServer): Server => {
 
 export const getIo = (): Server | undefined => io;
 
+export const disconnectSession = async (userId: string, sessionId: string): Promise<void> => {
+    if (!io) return;
+    const sockets = await io.in(`user:${userId}`).fetchSockets();
+    for (const socket of sockets) {
+        if ((socket.data.session as { sid?: string } | undefined)?.sid === sessionId) socket.disconnect(true);
+    }
+};
+
 export const isEmployeeConnected = (employeeId: string): boolean => roomSize('/', `user:${employeeId}`) > 0;
 
 export const isDeviceConnected = (room: string): boolean => roomSize(DEVICE_NAMESPACE, room) > 0;

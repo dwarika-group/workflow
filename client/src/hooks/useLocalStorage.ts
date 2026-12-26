@@ -6,6 +6,7 @@ export { STORAGE_KEY_PREFIX };
 const localRegistry = {
     auth: {
         account: null,
+        pin: null,
         restrict: null,
     },
 } as const;
@@ -106,9 +107,11 @@ export function useLocalStorage() {
             get: (key: LocalKey, defaultValue: string) => safeGet(`${STORAGE_KEY_PREFIX}:${key}`, defaultValue),
             set: (key: LocalKey, value: string) => safeSet(`${STORAGE_KEY_PREFIX}:${key}`, value),
             remove: (key: LocalKey) => safeRemove(`${STORAGE_KEY_PREFIX}:${key}`),
-            clear: () => {
+            clear: (keep: readonly LocalKey[] = []) => {
                 try {
-                    ALL_LOCAL_KEYS.forEach((key) => localStorage.removeItem(`${STORAGE_KEY_PREFIX}:${key}`));
+                    ALL_LOCAL_KEYS.filter((key) => !keep.includes(key as LocalKey)).forEach((key) =>
+                        localStorage.removeItem(`${STORAGE_KEY_PREFIX}:${key}`),
+                    );
                 } catch {
                     return;
                 }

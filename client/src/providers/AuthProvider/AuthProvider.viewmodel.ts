@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
-import { apiInterceptor, AVAILABILITY_MESSAGES, operationQueue } from 'services/apiClient';
+import { apiInterceptor, AVAILABILITY_MESSAGES, operationQueue, queueSignal } from 'services/apiClient';
 import { useLocalStorage, LocalKey } from 'hooks/useLocalStorage';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { AuthService } from 'services/AuthService';
@@ -7,7 +7,9 @@ import { SigninMode } from 'components/Dialog/SigninDialog';
 import { DEFAULT_COUNTDOWN_MS } from 'components/Dialog/RestrictDialog/RestrictDialog.model';
 import type { AuthContextValue, AuthUser, Permission } from './AuthProvider.types';
 import { Restriction } from '@shared/restriction';
-import { isFlushed, readAccount, writeAccount } from './authAccount';
+import { isFlushed, readAccount, SESSION_STORAGE_KEY, writeAccount } from './authAccount';
+import { TAB_SYNC_HALT, TabSyncOrder, useTabSync } from 'services/tabSync';
+import type { TabSyncResult } from 'services/tabSync';
 
 type RestrictionType = Restriction;
 
@@ -105,47 +107,48 @@ export function useAuthViewModel() {
         [user, resolvedAvatarUrl],
     );
 
+    const userIdRef = useRef<string | null>(null);
+    const remoteRefreshRef = useRef<Promise<void> | null>(null);
     useEffect(() => {
+        userIdRef.current = user?.id ?? null;
         operationQueue.setEmployeeId(user?.id ?? null);
     }, [user?.id]);
 
+    const clearAuthState = useCallback(() => {
+        apiInterceptor.forceExpire();
+        setUser(null);
+        setPermissions(undefined);
+        setPendingPermissions(null);
+        setSigninMode(SigninMode.OTP_GENERATE);
+        setSigninPhone('');
+        setSigninServerMessage('');
+        setOtpExpiresAt(undefined);
+        setSigninError(false);
+        setPhoneRejected(false);
+        setSigninOpen(true);
+    }, []);
+
     const resetAuthState = useCallback(
         (explicitSignout = false) => {
-            apiInterceptor.forceExpire();
             if (explicitSignout) {
                 const active = readRestrictions(storage);
                 const { id, auto_lock_mode, auto_lock_ttl } = readAccount(storage);
-                storage.clear();
-                writeAccount(storage, { id, flushed_at: Date.now(), auto_lock_mode, auto_lock_ttl });
+                storage.clear([LocalKey.auth.account]);
+                writeAccount(storage, { id, phone: null, flushed_at: Date.now(), auto_lock_mode, auto_lock_ttl });
                 writeRestrictions(storage, active);
                 restrictionsRef.current = active;
                 setRestrictions(active);
             } else {
                 writeAccount(storage, { locked_at: null, entered_at: null });
             }
-
-            setUser(null);
-            setPermissions(undefined);
-            setPendingPermissions(null);
-            setSigninMode(SigninMode.OTP_GENERATE);
-            setSigninPhone('');
-            setSigninServerMessage('');
-            setOtpExpiresAt(undefined);
-            setSigninError(false);
-            setPhoneRejected(false);
-            setSigninOpen(true);
+            clearAuthState();
         },
-        [storage],
+        [storage, clearAuthState],
     );
 
     const signout = useCallback(() => {
         void AuthService.signout();
         resetAuthState(true);
-        try {
-            const ch = new BroadcastChannel('app:auth');
-            ch.postMessage({ type: 'signout' });
-            ch.close();
-        } catch {}
     }, [resetAuthState]);
 
     const applySession = useCallback(
@@ -202,14 +205,32 @@ export function useAuthViewModel() {
         void attemptSessionRefresh();
     }, [attemptSessionRefresh, storage]);
 
-    useEffect(() => {
-        const channel = new BroadcastChannel('app:auth');
-        channel.onmessage = (event) => {
-            if (event.data?.type !== 'signout') return;
-            resetAuthState(true);
+    const reconcileSession = useCallback((): TabSyncResult => {
+        const wipeTab = () => {
+            queueSignal.requestClear();
+            queueSignal.requestSessionWipe();
         };
-        return () => channel.close();
-    }, [resetAuthState]);
+        const { id, flushed_at } = readAccount(storage);
+        if (flushed_at !== null) {
+            if (!userIdRef.current) return TAB_SYNC_HALT;
+            wipeTab();
+            clearAuthState();
+            return TAB_SYNC_HALT;
+        }
+        if (!id || id === userIdRef.current) return;
+        if (userIdRef.current) wipeTab();
+        if (!remoteRefreshRef.current)
+            remoteRefreshRef.current = attemptSessionRefresh().finally(() => {
+                remoteRefreshRef.current = null;
+            });
+        return TAB_SYNC_HALT;
+    }, [clearAuthState, attemptSessionRefresh, storage]);
+
+    useTabSync(
+        TabSyncOrder.session,
+        (key) => key === null || key === SESSION_STORAGE_KEY,
+        (reason) => (reason === 'hide' ? undefined : reconcileSession()),
+    );
 
     useEffect(() => {
         apiInterceptor.setTokenRefresher(async () => {
@@ -323,7 +344,14 @@ export function useAuthViewModel() {
                 setSigninError(true);
                 return false;
             }
-            writeAccount(storage, { flushed_at: null, locked_at: null, entered_at: null });
+            const sameAccount = readAccount(storage).id === res.session.employee.id;
+            writeAccount(storage, {
+                id: res.session.employee.id,
+                flushed_at: null,
+                locked_at: null,
+                entered_at: null,
+                ...(sameAccount ? {} : { active_at: null, auto_lock_mode: null, auto_lock_ttl: null }),
+            });
             applySession(res.session);
             setSigninOpen(false);
             setOtpExpiresAt(undefined);

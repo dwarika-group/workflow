@@ -4,17 +4,18 @@ import type { ReactNode } from 'react';
 import { useAuthContext } from 'providers/AuthProvider';
 import { useEmployeeContext } from 'providers/EmployeeProvider';
 import { latestActivity } from 'utils/presence';
-import { LocalKey, STORAGE_KEY_PREFIX, useLocalStorage } from 'hooks/useLocalStorage';
+import { useLocalStorage } from 'hooks/useLocalStorage';
 import { useSocketEvents } from 'hooks/useSocketEvents';
 import { PinService } from 'services/PinService';
 import type { PinMetadata, PinPurpose, PinRemoval } from 'services/PinService';
-import { failureMessage } from 'services/apiClient';
+import { apiInterceptor, failureMessage } from 'services/apiClient';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
 import { MobileStatusBar } from 'providers/LayoutProvider/MobileStatusBar';
-import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
+import { isAccountStorageKey, isFlushed, readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
 import { hasPinUnlock, readAutoLock, readPinReceipt } from './pinLock';
 import type { AutoLock, PinUnlockReceipt } from './pinLock';
 import { useDeviceActivity } from './useDeviceActivity';
+import { TAB_SYNC_HALT, TabSyncOrder, useTabSync } from 'services/tabSync';
 
 const SigninDialog = lazy(() =>
     import('components/Dialog/SigninDialog').then(({ SigninDialog }) => ({ default: SigninDialog })),
@@ -100,7 +101,9 @@ export function PinProvider({
             if (changedAt) latestChange.current = changedAt;
             if (sameMetadata(current, next)) return true;
             metadataRevision.current++;
-            clearReceipt();
+            const saved = readPinReceipt(readAccount(storage));
+            if (saved && nextLockedAt && saved.locked_at === Date.parse(nextLockedAt)) setReceipt(saved);
+            else clearReceipt();
             setFlow(null);
             const nextMetadata = { locked_at: nextLockedAt };
             metadataRef.current = nextMetadata;
@@ -108,7 +111,7 @@ export function PinProvider({
             updateUser(nextMetadata);
             return true;
         },
-        [updateUser, clearReceipt],
+        [updateUser, clearReceipt, storage],
     );
 
     useEffect(() => {
@@ -117,25 +120,29 @@ export function PinProvider({
 
     useEffect(() => {
         mounted.current = true;
-        const onStorage = (event: StorageEvent) => {
-            if (event.key !== null && event.key !== `${STORAGE_KEY_PREFIX}:${LocalKey.auth.account}`) return;
-            const account = readAccount(storage);
-            const next = readPinReceipt(account);
-            setReceipt((current) =>
-                current?.employee_id === next?.employee_id &&
-                current?.locked_at === next?.locked_at &&
-                current?.entered_at === next?.entered_at
-                    ? current
-                    : next,
-            );
-            setAutoLock(readAutoLock(account));
-        };
-        window.addEventListener('storage', onStorage);
         return () => {
             mounted.current = false;
-            window.removeEventListener('storage', onStorage);
         };
-    }, [storage]);
+    }, []);
+
+    useTabSync(TabSyncOrder.pin, isAccountStorageKey, (reason) => {
+        if (reason === 'hide') return;
+        if (isFlushed(storage)) return TAB_SYNC_HALT;
+        const account = readAccount(storage);
+        const next = readPinReceipt(account);
+        setReceipt((current) =>
+            current?.employee_id === next?.employee_id &&
+            current?.locked_at === next?.locked_at &&
+            current?.entered_at === next?.entered_at
+                ? current
+                : next,
+        );
+        setAutoLock(readAutoLock(account));
+        const current = metadataRef.current.locked_at;
+        const currentLockedAt = current ? Date.parse(current) : null;
+        const stale = next ? next.locked_at !== currentLockedAt : reason === 'wake' && currentLockedAt !== null;
+        if (stale) apiInterceptor.triggerRefresh();
+    });
 
     useSocketEvents(
         {

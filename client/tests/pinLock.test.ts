@@ -3,7 +3,8 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PinProvider } from 'providers/PinProvider/PinProvider';
 import { AutoLockMode, DEFAULT_AUTO_LOCK, hasPinUnlock, readPinReceipt } from 'providers/PinProvider/pinLock';
-import { parseAccount } from 'providers/AuthProvider/authAccount';
+import { parseAccount, readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
+import type { AuthAccount } from 'providers/AuthProvider/authAccount';
 import type { AutoLock, PinUnlockReceipt } from 'providers/PinProvider/pinLock';
 import type { PinMetadata } from 'services/PinService';
 import { SigninMode } from 'components/Dialog/SigninDialog/SigninDialog.model';
@@ -112,7 +113,7 @@ vi.mock('providers/EmployeeProvider', () => ({
     useEmployeePresence: () => fake.presence,
 }));
 vi.mock('hooks/useLocalStorage', () => ({
-    LocalKey: { auth: { account: 'auth:account' } },
+    LocalKey: { auth: { account: 'auth:account', pin: 'auth:pin' } },
     STORAGE_KEY_PREFIX: 'test',
     useLocalStorage: () => fake.storage,
 }));
@@ -141,6 +142,7 @@ vi.mock('services/PinService', () => ({
     },
 }));
 vi.mock('services/apiClient', () => ({
+    apiInterceptor: { triggerRefresh: vi.fn() },
     failureMessage: (cause: unknown, fallback: string) => (cause instanceof Error ? cause.message : fallback),
 }));
 
@@ -199,16 +201,15 @@ async function settle() {
     for (let i = 0; i < 8; i++) await Promise.resolve();
 }
 
-function storeAccount(changes: Record<string, unknown>) {
-    const current: unknown = JSON.parse(fake.values.get('auth:account') ?? '{}');
-    fake.values.set('auth:account', JSON.stringify({ ...(current as object), ...changes }));
+function storeAccount(changes: Partial<AuthAccount>) {
+    writeAccount(fake.storage as unknown as Parameters<typeof writeAccount>[0], changes);
 }
 
 function storeReceipt(value = receipt) {
     storeAccount({ id: value.employee_id, locked_at: value.locked_at, entered_at: value.entered_at });
 }
 
-const savedAccount = () => parseAccount(fake.values.get('auth:account') ?? '');
+const savedAccount = () => readAccount(fake.storage as unknown as Parameters<typeof readAccount>[0]);
 const hasSavedReceipt = () => readPinReceipt(savedAccount()) !== null;
 
 beforeEach(() => {
@@ -309,7 +310,7 @@ describe('PIN screen lock lifecycle', () => {
             locked_at: Date.parse(metadata.locked_at!),
             entered_at: timestamp,
         });
-        expect(fake.values.get('auth:account')).not.toContain('0123');
+        expect([...fake.values.values()].join()).not.toContain('0123');
     });
 
     it('removes the unlocked workspace while a global auth screen is open', () => {

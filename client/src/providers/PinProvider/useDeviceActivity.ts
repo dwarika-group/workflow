@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from 'react';
-import { LocalKey, STORAGE_KEY_PREFIX } from 'hooks/useLocalStorage';
 import type { useLocalStorage } from 'hooks/useLocalStorage';
-import { readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
+import { isAccountStorageKey, isFlushed, readAccount, writeAccount } from 'providers/AuthProvider/authAccount';
 import type { ToastContextValue } from 'providers/ToastProvider/ToastProvider.types';
 import { socket } from 'services/socketClient';
+import { joinTabSync, TabSyncOrder } from 'services/tabSync';
 import { autoLockDeadline } from './pinLock';
 import type { AutoLock } from './pinLock';
 import { TOAST_TTL } from 'config/env';
@@ -27,7 +27,6 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
 
     useLayoutEffect(() => {
         if (!active) return;
-        const storageKey = `${STORAGE_KEY_PREFIX}:${LocalKey.auth.account}`;
         const readSaved = (now: number) => {
             const { id, active_at } = readAccount(storage);
             return id === employeeId && active_at !== null && active_at <= now ? active_at : 0;
@@ -43,11 +42,13 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
             close?.();
         };
         const lockNow = () => {
+            if (isFlushed(storage)) return;
             locked = true;
             dismiss();
             lock();
         };
         const persist = () => {
+            if (isFlushed(storage)) return;
             const now = Date.now();
             const saved = readSaved(now);
             if (lastActivity.current > saved) writeAccount(storage, { active_at: lastActivity.current });
@@ -121,6 +122,7 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
             evaluate(now);
         };
         const onResume = () => {
+            if (isFlushed(storage)) return;
             if (document.visibilityState === 'hidden') {
                 persist();
                 return;
@@ -133,27 +135,20 @@ export function useDeviceActivity({ employeeId, active, unlockedAt, preference, 
             }
             evaluate(now);
         };
-        const onStorage = (event: StorageEvent) => {
-            if (event.key === storageKey) onResume();
-        };
 
         onResume();
         for (const event of INPUT_EVENTS) window.addEventListener(event, onInput, { passive: true, capture: true });
-        document.addEventListener('visibilitychange', onResume);
-        document.addEventListener('resume', onResume);
-        window.addEventListener('pageshow', onResume);
-        window.addEventListener('pagehide', persist);
-        window.addEventListener('storage', onStorage);
+        const leaveTabSync = joinTabSync({
+            order: TabSyncOrder.activity,
+            watches: isAccountStorageKey,
+            reconcile: (reason) => (reason === 'hide' ? persist() : onResume()),
+        });
         socket.on('connect', onResume);
         return () => {
             clearTimeout(timer);
             dismiss();
             for (const event of INPUT_EVENTS) window.removeEventListener(event, onInput, true);
-            document.removeEventListener('visibilitychange', onResume);
-            document.removeEventListener('resume', onResume);
-            window.removeEventListener('pageshow', onResume);
-            window.removeEventListener('pagehide', persist);
-            window.removeEventListener('storage', onStorage);
+            leaveTabSync();
             socket.off('connect', onResume);
         };
     }, [active, employeeId, enqueue, lock, preference, storage, unlockedAt]);

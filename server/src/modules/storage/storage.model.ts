@@ -174,6 +174,20 @@ export const updateStorageFileRow = (
         return { status: 'saved', row, before, after: row.recipients.map((recipient) => recipient.recipient_id) };
     });
 
+export type StorageLeaveWrite = { status: 'missing' } | { status: 'left'; row: StorageFileRow };
+
+export const leaveStorageFileRow = (id: string, recipientId: string): Promise<StorageLeaveWrite> =>
+    prisma.$transaction(async (tx): Promise<StorageLeaveWrite> => {
+        const [locked] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "StorageFile" WHERE id = ${id} FOR UPDATE`;
+        if (!locked) return { status: 'missing' };
+        const { count } = await tx.storageFileRecipient.deleteMany({
+            where: { file_id: id, recipient_id: recipientId },
+        });
+        if (!count) return { status: 'missing' };
+        const row = await tx.storageFile.findUniqueOrThrow({ where: { id }, select: STORAGE_FILE_SELECT });
+        return { status: 'left', row };
+    });
+
 export type StorageDeleteWrite =
     | { status: 'missing' }
     | { status: 'foreign'; isRecipient: boolean }

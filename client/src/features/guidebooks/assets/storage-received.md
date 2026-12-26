@@ -15,15 +15,15 @@ Each card on **Received** shows:
 
 - an icon for the type of file;
 - the file name;
-- the name of the colleague who owns it;
+- the file size;
 - the **date chip**, with the day the file was uploaded;
-- the **status chip**, which reads _Received_, or **Unavailable** while the owner's Storage is switched off (Chapter 4).
+- the **status chip**, which reads _Received_, or **Unavailable** while the owner's Storage is switched off (Chapter 4). Point at it to see who shared the file.
 
-Files shared with you do not count towards your storage limit.
+Received files do not use any of your space. A file only counts towards its owner's storage limit, however many people it is shared with.
 
 The list updates live. When a colleague shares a file with you, renames it, stops sharing it or removes it, your screen changes without a refresh. An empty **Received** tab reads **Nothing here yet** and _Received files will appear here_.
 
-The options menu on a received card has **Download**, and **Preview** for files the app can open. You cannot rename, share or remove a file someone else owns. An **Unavailable** card has no options.
+The options menu on a received card has **Preview** for files the app can open, **Download** and **Remove**. **Remove** takes you off the file's share list: the card leaves your **Received** tab, and the owner sees the change at once. It does not delete the file from the owner's storage, and it frees none of their space. You cannot rename or share a file someone else owns. An **Unavailable** card has no options.
 
 ## 3.2 Download
 

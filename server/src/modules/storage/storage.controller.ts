@@ -58,9 +58,13 @@ export const modify = async (req: Request, res: Response) => {
 export const remove = async (req: Request, res: Response) => {
     const { file_id: id } = req.params as unknown as FileParam;
     const removed = await removeStorageFile(id, req.user!.id);
-    if (removed) {
+    if (removed?.kind === 'deleted') {
         emitStorageEvent('storage:owned:remove', [req.user!.id], { id, ...(await storageOf(req.user!.id)) });
         emitStorageEvent('storage:received:remove', removed.recipient_ids, { id });
+    }
+    if (removed?.kind === 'left') {
+        emitStorageEvent('storage:received:remove', [req.user!.id], { id });
+        emitStorageEvent('storage:owned:modify', [removed.file.employee_id], { file: removed.file });
     }
     return res.status(204).end();
 };

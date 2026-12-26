@@ -4,6 +4,7 @@ import { Avatar, Badge, Box, Card, CardContent, Checkbox, Chip, Tooltip, Typogra
 import MoreVertIcon from '@mui/icons-material/MoreVertTwoTone';
 import { TooltipButton } from 'components';
 import { EmployeeAvatar } from 'components/EmployeeAvatar';
+import { EmployeeTooltip } from 'components/EmployeeTooltip/EmployeeTooltip';
 import { PresenceBadge } from 'components/PresenceBadge';
 import { useProtectedFile } from 'hooks/useProtectedFile';
 import { spaceBetween, statusBadgeSlotProps } from 'config/theme';
@@ -60,6 +61,12 @@ function ChipSlot({ chips, bg }: { chips: ContentCardChip[]; bg: string }) {
         ) : (
             el
         );
+        if (chip.employees?.length)
+            return (
+                <EmployeeTooltip key={i} employees={chip.employees}>
+                    {decorated}
+                </EmployeeTooltip>
+            );
         return chip.tooltip ? (
             <Tooltip key={i} title={chip.tooltip} enterDelay={300}>
                 {decorated}

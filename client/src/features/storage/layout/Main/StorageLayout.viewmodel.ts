@@ -502,22 +502,24 @@ export function useStorageLayoutViewModel() {
     };
 
     const handleRemove = (id: string) => {
-        const target = findOwnedFile(id);
+        const target = findFile(id);
         if (!target) return;
-        const listIndex = ownedFiles.findIndex((file) => file.id === id);
+        const from: StorageTabId = isOwnedFile(target) ? 'OWNED' : 'RECEIVED';
+        const listIndex = (from === 'OWNED' ? ownedFiles : receivedFiles).findIndex((file) => file.id === id);
         const searchIndex = searchResults?.files.findIndex((file) => file.id === id) ?? -1;
         const scope = searchScopeRef.current;
 
-        updateEverywhere((list) => list.filter((file) => file.id !== id));
+        setFiles(from, (list) => list.filter((file) => file.id !== id));
+        setSearchResults((prev) => (prev ? { ...prev, files: prev.files.filter((file) => file.id !== id) } : prev));
 
         enqueueUndoable(enqueue, {
             message: 'File will be removed',
             failure: 'Failed to remove file',
             commit: () => StorageService.remove(id),
-            onSuccess: () => removeFile('OWNED', id),
-            pending: [{ employeeId, store: STORAGE_STORE.OWNED, ids: [id] }],
+            onSuccess: () => removeFile(from, id),
+            pending: [{ employeeId, store: STORAGE_STORE[from], ids: [id] }],
             revert: () => {
-                if (listIndex !== -1) setFiles('OWNED', (list) => restoreById(list, target, listIndex));
+                if (listIndex !== -1) setFiles(from, (list) => restoreById(list, target, listIndex));
                 if (searchIndex !== -1 && searchScopeRef.current === scope)
                     setSearchResults((prev) =>
                         prev ? { ...prev, files: restoreById(prev.files, target, searchIndex) } : prev,

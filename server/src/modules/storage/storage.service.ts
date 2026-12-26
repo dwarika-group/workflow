@@ -8,6 +8,7 @@ import {
     countActiveEmployees,
     createStorageFileRows,
     deleteStorageFileRow,
+    leaveStorageFileRow,
     findOrderedStorageFileIds,
     findStorageFileAccess,
     findStorageFilesByIds,
@@ -148,23 +149,32 @@ export const modifyStorageFile = async (
     return { file: shapeStorageFile(saved.row), added, removed, kept };
 };
 
-export const removeStorageFile = async (
-    id: string,
-    employeeId: string,
-): Promise<{ id: string; recipient_ids: string[] } | null> => {
+export type StorageRemoval =
+    { kind: 'deleted'; id: string; recipient_ids: string[] } | { kind: 'left'; id: string; file: ShapedStorageFile };
+
+const leaveStorageFile = async (id: string, employeeId: string): Promise<StorageRemoval | null> => {
+    const left = await leaveStorageFileRow(id, employeeId);
+    if (left.status === 'missing') return null;
+    await Promise.all([
+        cacheStorageFiles([left.row]),
+        invalidateStorageSearches('owned', [left.row.employee_id]),
+        invalidateStorageSearches('received', [employeeId]),
+        invalidateStorageLists('received', [employeeId]),
+    ]);
+    return { kind: 'left', id, file: shapeStorageFile(left.row) };
+};
+
+export const removeStorageFile = async (id: string, employeeId: string): Promise<StorageRemoval | null> => {
     const removed = await deleteStorageFileRow(id, employeeId);
     if (removed.status === 'missing') return null;
-    if (removed.status === 'foreign') {
-        if (removed.isRecipient) throw err('Only owner can remove.', 403);
-        return null;
-    }
+    if (removed.status === 'foreign') return removed.isRecipient ? leaveStorageFile(id, employeeId) : null;
     await Promise.all([
         queueStorageFileDeletions(employeeId, [removed.data]),
         dropStorageFileCache(id),
         invalidateStorageLists('owned', [employeeId]),
         invalidateStorageLists('received', removed.recipient_ids),
     ]);
-    return { id, recipient_ids: removed.recipient_ids };
+    return { kind: 'deleted', id, recipient_ids: removed.recipient_ids };
 };
 
 export const authorizeStorageFile = async (id: string, viewerId: string | null): Promise<StorageAccessRow> => {

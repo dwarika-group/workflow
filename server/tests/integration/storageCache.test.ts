@@ -156,11 +156,31 @@ describe('storage cache', () => {
         await listStorageFiles(owner.id);
         await listStorageFiles(recipient.id, 'received');
 
-        expect(await removeStorageFile(file.id, owner.id)).toEqual({ id: file.id, recipient_ids: [recipient.id] });
+        expect(await removeStorageFile(file.id, owner.id)).toEqual({
+            kind: 'deleted',
+            id: file.id,
+            recipient_ids: [recipient.id],
+        });
         expect(await redis.exists(STORAGE_ITEM_KEY(file.id))).toBe(0);
         expect(await redis.exists(ownedKey(owner.id))).toBe(0);
         expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
         expect(await removeStorageFile(file.id, owner.id)).toBeNull();
+    });
+
+    it('drops the recipient list and refreshes the item when a recipient removes themselves', async () => {
+        const owner = await storageEmployee('cache leave owner');
+        const recipient = await storageEmployee('cache leave recipient');
+        const file = await upload(owner.id, 'leave.pdf');
+        await modifyStorageFile(file.id, owner.id, { recipient_ids: [recipient.id] });
+        await listStorageFiles(recipient.id, 'received');
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(1);
+
+        const left = await removeStorageFile(file.id, recipient.id);
+        expect(left).toMatchObject({ kind: 'left', id: file.id, file: { recipient_ids: [] } });
+        expect(await redis.exists(receivedKey(recipient.id))).toBe(0);
+        expect(await redis.exists(STORAGE_ITEM_KEY(file.id))).toBe(1);
+        expect(await removeStorageFile(file.id, recipient.id)).toBeNull();
+        expect(await prisma.storageFile.count({ where: { id: file.id } })).toBe(1);
     });
 
     it('drops storage searches when an employee name changes and never touches the deletion queue', async () => {

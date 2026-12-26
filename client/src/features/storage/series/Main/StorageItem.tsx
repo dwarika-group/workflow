@@ -25,12 +25,12 @@ export default memo(function StorageItem({ record, isMenuOpen, index, pending, o
                 tooltip: received ? undefined : stepColorLabel(record.color),
             }}
             primaryText={record.name}
-            secondaryText={received ? (owner?.name ?? '') : formatStorageBytes(record.size)}
+            secondaryText={formatStorageBytes(record.size)}
             isMenuOpen={isMenuOpen}
             onMenuOpen={onMenuOpen}
             menuDisabled={!!pending || record.id.startsWith('temp_') || suspended}
             leftChip={{ label: formatShortDate(record.created_at) }}
-            rightChip={{ label: storageStatusLabel(record) }}
+            rightChip={{ label: storageStatusLabel(record), employees: owner ? [owner] : undefined }}
             sx={suspended ? { bgcolor: 'action.disabledBackground', color: 'text.disabled' } : undefined}
         />
     );

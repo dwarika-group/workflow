@@ -8,7 +8,7 @@
 - On **Owned**, each card's menu has **Rename**, **Download**, **Share** and **Remove**, plus **Preview** for files the app can open. Uploads, **Rename**, **Share** and **Remove** can be undone for a few seconds.
 - In **Share file**, pick active colleagues with Storage switched on in **Recipients**. They can preview and download the file, and it doesn't count against their space.
 - Turn on **Public Link** in **Share file** to get a **File Link** anyone can download from without logging in. Turning it off stops the link, and turning it back on brings back the same link.
-- Cards on **Received** show the owner's name and a **Received** chip, and offer **Preview** and **Download**.
+- Cards on **Received** show the file size and a **Received** chip that shows who shared the file when you point at it, and offer **Preview**, **Download** and **Remove**, which takes you off the share.
 - Previewing a Storage file opens it inside the app with no options menu. Use **Download** on the card to save it.
 - If the owner's Storage is switched off or the owner is deactivated, their shared files turn grey, show **Unavailable** and their public links stop working. Nothing is deleted, and it all works again when Storage is switched back on.
 - Search Storage by file name, file type, upload date or people, or type **Private**, **Shared**, **Public** or **Received**. One search covers both tabs.

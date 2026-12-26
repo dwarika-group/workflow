@@ -492,7 +492,7 @@ describe('storage suspension', () => {
 });
 
 describe('storage remove', () => {
-    it('lets only the owner remove, queues the file deletion and frees the space at once', async () => {
+    it('lets the owner remove, queues the file deletion and frees the space at once', async () => {
         const owner = await signin('storage remove owner');
         const recipient = await signin('storage remove recipient');
         const file = await uploadOne(owner, 'remove.pdf', 'remove-bytes');
@@ -500,10 +500,6 @@ describe('storage remove', () => {
         const { data } = (await prisma.storageFile.findUnique({ where: { id: file.id }, select: { data: true } }))!;
         const stored = path.join(UPLOADS, owner.employee.id, data);
         expect((await readStorageSummary(owner.employee.id))?.used).toBe(12);
-
-        const byRecipient = await recipient.call('DELETE', `/${file.id}/remove`);
-        expect(byRecipient.status).toBe(403);
-        expect((await json(byRecipient)).message).toBe('Only owner can remove.');
 
         emitToUsers.mockClear();
         expect((await owner.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
@@ -519,6 +515,33 @@ describe('storage remove', () => {
         expect(fs.existsSync(stored)).toBe(true);
         await drainFileDeletions();
         expect(fs.existsSync(stored)).toBe(false);
+    });
+
+    it('lets a recipient remove themselves from the share and tells the owner', async () => {
+        const owner = await signin('storage leave owner');
+        const recipient = await signin('storage leave recipient');
+        const other = await signin('storage leave other');
+        const file = await uploadOne(owner, 'leave.pdf', 'leave-bytes');
+        await share(owner, file.id, [recipient.employee.id, other.employee.id]);
+
+        emitToUsers.mockClear();
+        expect((await recipient.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
+        expect(emitToUsers).toHaveBeenCalledWith([recipient.employee.id], 'storage:received:remove', { id: file.id });
+        expect(emitToUsers).toHaveBeenCalledWith([owner.employee.id], 'storage:owned:modify', {
+            file: expect.objectContaining({ id: file.id, recipient_ids: [other.employee.id] }),
+        });
+        expect(emitToUsers).not.toHaveBeenCalledWith(expect.anything(), 'storage:owned:remove', expect.anything());
+
+        const row = await prisma.storageFile.findUnique({ where: { id: file.id }, select: { recipients: true } });
+        expect(row?.recipients.map((r) => r.recipient_id)).toEqual([other.employee.id]);
+        expect(ids((await listOf(recipient, 'tab=received')).files)).not.toContain(file.id);
+        expect(ids((await listOf(other, 'tab=received')).files)).toContain(file.id);
+        const owned = (await listOf(owner, 'tab=owned')).files as { id: string; recipient_ids: string[] }[];
+        expect(owned.find((item) => item.id === file.id)?.recipient_ids).toEqual([other.employee.id]);
+
+        emitToUsers.mockClear();
+        expect((await recipient.call('DELETE', `/${file.id}/remove`)).status).toBe(204);
+        expect(emitToUsers).not.toHaveBeenCalled();
     });
 });
 

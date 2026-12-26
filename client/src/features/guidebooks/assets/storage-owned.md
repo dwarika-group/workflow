@@ -91,7 +91,8 @@ Select **Share** to open the **Share file** form.
 
 - Pick colleagues in the **Recipients** field. Only active employees who have Storage switched on are listed.
 - Remove a colleague from the field to stop sharing with them.
-- People you share with can only view and download the file. They cannot rename, share or remove it, and they cannot see who else it is shared with or its public link.
+- People you share with can only view and download the file. They cannot rename, share or delete it, and they cannot see who else it is shared with or its public link.
+- A colleague can remove themselves from the share. They leave the **Recipients** field at once, even while your **Share file** form is open, and the chip turns _Private_ when nobody is left and the public link is off.
 - Files they receive do not count towards their storage.
 
 Tap **Save**. A **{{UNDO_SECONDS}}-second undo window** opens with the notice _File sharing will be updated_.

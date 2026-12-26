@@ -26,6 +26,20 @@ export const isShareDraftEdited = (draft: ShareDialogDraft, baseline: ShareDialo
     draft.recipientIds.length !== baseline.recipientIds.length ||
     draft.recipientIds.some((id) => !baseline.recipientIds.includes(id));
 
+export const rebaseShareDraft = (
+    draft: ShareDialogDraft,
+    previous: ShareDialogDraft,
+    incoming: ShareDialogDraft,
+): ShareDialogDraft => {
+    const removed = previous.recipientIds.filter((id) => !incoming.recipientIds.includes(id));
+    const added = incoming.recipientIds.filter((id) => !previous.recipientIds.includes(id));
+    const kept = draft.recipientIds.filter((id) => !removed.includes(id));
+    return {
+        isPublic: draft.isPublic === previous.isPublic ? incoming.isPublic : draft.isPublic,
+        recipientIds: [...kept, ...added.filter((id) => !kept.includes(id))],
+    };
+};
+
 export const shareOptions = (employees: Employee[], file: StorageFileData): Employee[] =>
     employees.filter(
         (employee) =>

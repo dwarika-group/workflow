@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import type { CardProps, SxProps, Theme, TooltipProps } from '@mui/material';
 import type { PresenceDetails } from 'utils/presence';
+import type { EmployeeTooltipPerson } from 'components/EmployeeTooltip/EmployeeTooltip';
 
 type CardWidth = 'constrained' | 'auto';
 type CardHeight = 'full' | 'auto';
@@ -22,6 +23,7 @@ export type ContentCardLeading =
 export interface ContentCardChip {
     label?: ReactNode;
     tooltip?: string;
+    employees?: EmployeeTooltipPerson[];
     icon?: ReactElement;
     color?: 'default' | 'warning' | 'error';
     badge?: { content: ReactNode; color: 'warning' | 'error'; label: string };

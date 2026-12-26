@@ -6,7 +6,13 @@ import { useToastContext } from 'providers/ToastProvider';
 import { copyText } from 'utils/clipboard';
 import { flattenFieldErrors } from 'utils/fieldErrors';
 import { storageFileLink } from 'features/storage/layout/Main/StorageLayout.model';
-import { isShareDraftEdited, selectedEmployees, shareDraftOf, shareOptions } from './ShareDialog.model';
+import {
+    isShareDraftEdited,
+    rebaseShareDraft,
+    selectedEmployees,
+    shareDraftOf,
+    shareOptions,
+} from './ShareDialog.model';
 import type { ShareDialogDraft, ShareDialogProps } from './ShareDialog.types';
 
 export function useShareDialogViewModel({
@@ -21,10 +27,14 @@ export function useShareDialogViewModel({
     const [draft, setDraft] = useState<ShareDialogDraft>(() => shareDraftOf(file));
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const initialRef = useRef<ShareDialogDraft>(shareDraftOf(file));
-    const syncVersion = useDialogSourceSync({
+    useDialogSourceSync({
         isOpen,
         source: shareDraftOf(file),
         isDirty: () => isShareDraftEdited(draft, initialRef.current),
+        onChange: (incoming, previous) => {
+            setDraft((current) => rebaseShareDraft(current, previous, incoming));
+            initialRef.current = incoming;
+        },
     });
 
     useEffect(() => {
@@ -34,7 +44,7 @@ export function useShareDialogViewModel({
         setDraft(initialData ?? baseline);
         setFieldErrors(flattenFieldErrors(serverFieldErrors));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, syncVersion]);
+    }, [isOpen]);
 
     const [copiedFields, setCopiedFields] = useState<ReadonlySet<string>>(new Set());
     const copyTimers = useRef(new Map<string, number | null>());

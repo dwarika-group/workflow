@@ -9,6 +9,12 @@ import PresentationIcon from '@mui/icons-material/SlideshowTwoTone';
 import DocumentIcon from '@mui/icons-material/ArticleTwoTone';
 import TextIcon from '@mui/icons-material/DescriptionTwoTone';
 import FileIcon from '@mui/icons-material/InsertDriveFileTwoTone';
+import CodeIcon from '@mui/icons-material/CodeTwoTone';
+import BookIcon from '@mui/icons-material/MenuBookTwoTone';
+import AndroidIcon from '@mui/icons-material/AndroidTwoTone';
+import FontIcon from '@mui/icons-material/FontDownloadTwoTone';
+import DiscIcon from '@mui/icons-material/AlbumTwoTone';
+import KeyIcon from '@mui/icons-material/KeyTwoTone';
 import { storageStatusLabel } from 'features/storage/layout/Main/StorageLayout.model';
 import { storageMimeIcon } from 'features/storage/series/Main/StorageItem.model';
 import type { ReceivedStorageFileData, StorageFileData } from 'features/storage/series/Main/StorageItem.types';
@@ -69,6 +75,28 @@ describe('storage model', () => {
         ['', FileIcon],
     ])('shows the right icon for %s', (mime, icon) => {
         expect(storageMimeIcon(mime)).toBe(icon);
+    });
+
+    it.each([
+        ['application/json', 'data.json', CodeIcon],
+        ['text/x-python', 'script.py', CodeIcon],
+        ['application/octet-stream', 'Main.kt', CodeIcon],
+        ['video/mp2t', 'index.ts', CodeIcon],
+        ['text/html', 'page.html', CodeIcon],
+        ['', 'deploy.sh', CodeIcon],
+        ['application/manifest+json', 'site.webmanifest', CodeIcon],
+        ['application/epub+zip', 'book.epub', BookIcon],
+        ['application/vnd.android.package-archive', 'app.apk', AndroidIcon],
+        ['font/ttf', 'Font.ttf', FontIcon],
+        ['application/octet-stream', 'disk.iso', DiscIcon],
+        ['application/x-zip-compressed', 'photos.zip', ArchiveIcon],
+        ['application/octet-stream', 'backup.tar.gz', ArchiveIcon],
+        ['application/x-x509-ca-cert', 'server.crt', KeyIcon],
+        ['application/vnd.oasis.opendocument.text', 'letter.odt', DocumentIcon],
+        ['text/plain', 'notes.txt', TextIcon],
+        ['application/octet-stream', 'blob.bin', FileIcon],
+    ])('shows the right icon for %s named %s', (mime, name, icon) => {
+        expect(storageMimeIcon(mime, name)).toBe(icon);
     });
 
     it('builds the download path for a file', () => {

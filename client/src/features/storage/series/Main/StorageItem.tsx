@@ -9,7 +9,7 @@ import type { StorageItemProps } from './StorageItem.types';
 
 export default memo(function StorageItem({ record, isMenuOpen, index, pending, onMenuOpen }: StorageItemProps) {
     const { getEmployeeById } = useEmployeeContext();
-    const icon = createElement(storageMimeIcon(record.mime), { fontSize: 'small' });
+    const icon = createElement(storageMimeIcon(record.mime, record.name), { fontSize: 'small' });
     const received = isReceivedStorageFile(record);
     const suspended = received && record.suspended;
     const owner = received ? getEmployeeById(record.employee_id) : undefined;

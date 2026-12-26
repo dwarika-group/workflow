@@ -31,3 +31,27 @@ export interface StorageItemProps {
     pending?: boolean;
     onMenuOpen?: (id: string, anchor: HTMLElement) => void;
 }
+
+export type StorageFileKind =
+    | 'image'
+    | 'video'
+    | 'audio'
+    | 'pdf'
+    | 'archive'
+    | 'spreadsheet'
+    | 'presentation'
+    | 'document'
+    | 'text'
+    | 'code'
+    | 'book'
+    | 'android'
+    | 'app'
+    | 'disc'
+    | 'font'
+    | 'calendar'
+    | 'contact'
+    | 'email'
+    | 'model'
+    | 'database'
+    | 'key'
+    | 'file';
